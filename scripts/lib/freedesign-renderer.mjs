@@ -1,14 +1,14 @@
 // 자유 디자인 HTML → PNG 렌더 + 검수 — 모듈(11-05). scripts/freedesign-render.mjs(CLI)와 server/freedesign.js(selfReview)가 같이 쓴다.
 //   renderFree(entry, outDir) : entry { specId, html, caseId?, brief?, rules?, notes?, kvFocus? } → audit(.html/.png/.measure.html/.audit.json 을 outDir 에 쓴다)
-//   html 의 {{KV}}·{{LOGO}} 는 caseId 의 그림 file:// 로 치환(dataURL 이 이미 들어 있으면 그대로).
+//   html 의 {{KV}}·{{LOGO}} 는 caseId 의 그림 data: 로 치환(11-27 — 전엔 file://, Chrome 158 이 못 읽음)(dataURL 이 이미 들어 있으면 그대로).
 //   측정(헤드리스 Chrome): measureDoc(글자·로고·그림 상자) + 자유 안 전용 — 글자 잉크 상자(Range)·행간 배수·낱말 안 줄바꿈·정보 블록 라벨(첫 자식 span/b)·키비주얼 실제 그려진 상자.
 //   판정: validateFreeHtml(계약) · lint(core/lint.js) · typoStats(청사진 분포) · infoBlockIssues(3항) · typoAuditNorms(4항, core/typoaudit.js) · 대비.
-import { readFileSync, writeFileSync, mkdirSync, statSync, existsSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, statSync, existsSync, rmSync, realpathSync } from 'node:fs';
 import { execFileSync, execFile } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
-import { ROOT, CHROME, caseOf } from './freedesign-case.mjs';
+import { ROOT, CHROME, caseOf, dataUrlOf } from './freedesign-case.mjs';
 import { MEASURE_JS } from './lint-extra.mjs';
 import { substituteAssets, validateFreeHtml, rulesForSpec, infoBlockIssues } from '../../server/freedesign.js';
 import { SPECS } from '../../core/contract.js';
@@ -18,6 +18,9 @@ import { TEMPLATE_NORMS } from '../../core/template-norms.js';
 import { typoAuditNorms, AI_TYPO_RULE, overlapAudit, subjectAudit, subjectBoxes, clipBoxOf } from '../../core/typoaudit.js';
 import { profileFocus } from '../../core/field.js';
 import * as F from '../../core/fonts.js';
+import { auditOne, mediaGateIssues } from '../media-audit.mjs';   // 11-27 L0 매체 독립 검수 → 게이트
+import { highlightIssues, badgeHighlightNotes } from '../../core/highlight.js';
+import { logoMinNeed, pointColorNotes, layoutQualityNotes, emphasisNotes } from '../../core/aiquality.js';
 
 export const LOGO_VISIBLE_MIN = 0.5;
 export const FACES = F.fontIds().filter(id => F.isBundledFont(id)).map(id => F.localFaceCss(id, pathToFileURL(path.join(ROOT, 'app')).href + '/')).join('');
@@ -185,6 +188,27 @@ addEventListener('error', e => __out({ error: String(e.error?.stack ?? e.message
   out.imgArea = Math.min(1, img / (W * H));
   const png = new Image(); await new Promise((res, rej) => { png.onload = res; png.onerror = () => rej(new Error('png load')); png.src = ${JSON.stringify(pngUrl)}; });
   const cv = document.createElement('canvas'); cv.width = png.naturalWidth; cv.height = png.naturalHeight; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(png, 0, 0);
+  // 11-25 로고 원본 크기(보이는 크기 = contain 환산 — core/aiquality.js logoMinNeed)
+  out.logoNat = await (async () => { const l = root.querySelector('img[data-logo]'); if (!l) return null; if (l.naturalWidth) return [l.naturalWidth, l.naturalHeight]; const i = new Image(); const ok = await new Promise(res => { i.onload = () => res(true); i.onerror = () => res(false); i.src = l.currentSrc || l.src; }); return ok && i.naturalWidth ? [i.naturalWidth, i.naturalHeight] : null; })();   /* 측정 페이지에선 로고가 아직 안 풀려 naturalWidth 0 — 새 Image 로 기다린다 */
+  // 11-24 하이라이트 면 — 글자 요소 안 단색 배경 요소마다 기준선(0 크기 탐침)과 canvas measureText 잉크로 위·아래 여백(core/highlight.js)
+  try { out.hl = (() => { const res = []; const mc = document.createElement('canvas').getContext('2d');
+    for (const f of root.querySelectorAll('[data-field]')) { let k = -1;
+      for (const el of f.querySelectorAll('*')) { const cs = getComputedStyle(el); const bg = cs.backgroundColor; if (cs.backgroundImage !== 'none' || !bg || /rgba\\(.*,\\s*0\\)$/.test(bg) || bg === 'transparent') continue;
+        if (!/background/i.test(el.getAttribute('style') ?? '')) continue; k++;
+        const r = el.getClientRects()[0]; if (!r) continue;
+        const probe = document.createElement('i'); probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'; el.insertBefore(probe, el.firstChild); const base = probe.getBoundingClientRect().top; probe.remove();
+        mc.font = cs.font; const t = (el.textContent || '가').trim() || '가'; const a = mc.measureText(t);
+        const c = bg.match(/[\\d.]+/g).map(Number); const hex = '#' + c.slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+        res.push({ role: f.getAttribute('data-field'), k, fs: parseFloat(cs.fontSize), h: +r.height.toFixed(1), inkTop: +(base - a.actualBoundingBoxAscent - r.top).toFixed(1), inkBot: +(base + a.actualBoundingBoxDescent - r.top).toFixed(1), color: c.length > 3 && c[3] < 1 ? bg : hex }); } }
+    return res; })(); } catch (e) { out.hl = null; }
+  // 11-24 AI 지면 대표색 — 메인 글자 상자 둘레 10~22px(글자·로고·그림 상자 제외) 채널별 중앙값(포인트색·지면색 참고 — core/aiquality.js)
+  try { out.aiGround = (() => { const Wc = cv.width, Hc = cv.height, data = cx.getImageData(0, 0, Wc, Hc).data; const mt = out.m.texts.find(t => t.role === 'main') ?? out.m.texts[0]; if (!mt) return null; const S0 = ${scale};
+    const ex = [...out.m.texts.map(t => t.bbox), out.m.logo?.bbox, ...(out.m.objects ?? []).map(o => o.bbox)].filter(Boolean).map(b => ({ x: b.x * S0 - 3, y: b.y * S0 - 3, w: b.w * S0 + 6, h: b.h * S0 + 6 }));
+    const inX = (x, y) => ex.some(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); const R = [], G = [], B = []; const b = mt.bbox;
+    for (const o of [10, 16, 22]) for (let i = 0; i <= 30; i++) { const t = i / 30; for (const [x, y] of [[b.x + b.w * t, b.y - o], [b.x + b.w * t, b.y + b.h + o], [b.x - o, b.y + b.h * t], [b.x + b.w + o, b.y + b.h * t]]) {
+      const X = Math.round(x * S0), Y = Math.round(y * S0); if (X < 0 || Y < 0 || X >= Wc || Y >= Hc || inX(X, Y)) continue; const p = (Y * Wc + X) * 4; if (data[p + 3] < 128) continue; R.push(data[p]); G.push(data[p + 1]); B.push(data[p + 2]); } }
+    if (R.length < 8) return null; const med = a => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
+    return '#' + [med(R), med(G), med(B)].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(); })(); } catch (e) { out.aiGround = null; }
   const S = ${scale}; const boxes = [...out.m.texts.map(t => t.bbox), out.m.logo?.bbox, ...(out.m.objects ?? []).map(o => o.bbox)].filter(Boolean).map(b => ({ x: b.x * S, y: b.y * S, w: b.w * S, h: b.h * S }));
   const pad = ${CANON.bgBanned.boxPad} * S; const inBox = (x, y) => boxes.some(b => x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad);
   const hex = d => '#' + [d[0], d[1], d[2]].map(n => n.toString(16).padStart(2, '0')).join('').toUpperCase();
@@ -239,11 +263,12 @@ function renderPrep(e, outDir, { kvFocus = null, kvKind = null, kvMeta = null } 
   const spec = SPECS[e.specId]; if (!spec) throw new Error('규격 없음: ' + e.specId);
   mkdirSync(outDir, { recursive: true });
   const K = e.caseId ? caseOf(e.caseId) : null;
-  const html = K ? substituteAssets(e.html, { kv: pathToFileURL(K.kvFile).href, logo: K.logoFile ? pathToFileURL(K.logoFile).href : null }) : e.html;
+  const html = K ? substituteAssets(e.html, { kv: dataUrlOf(K.kvFile), logo: K.logoFile ? dataUrlOf(K.logoFile) : null }) : e.html;   // data: — Chrome 158 헤드리스는 file:// 페이지에서 다른 file:// 그림을 못 읽는다(11-27 실측: KV·로고 빈 칸)
   const rules = e.rules ?? rulesForSpec(e.specId);
   const brief = e.brief ?? (K ? { client: K.fields.client, hiringType: K.fields.hiringType, season: K.fields.season, role: K.fields.role, startDate: K.fields.startDate, deadline: K.fields.deadline, slogan: K.fields.slogan, notice: K.fields.notice } : {});
   const v = validateFreeHtml(html, { specId: e.specId, rules, brief, kv: { dataUrl: 'x' }, logo: (K?.logoFile || /data-logo="1"/.test(html)) ? { dataUrl: 'x' } : null });
-  const base = path.join(path.resolve(outDir), e.name ?? e.specId);
+  mkdirSync(path.resolve(outDir), { recursive: true });
+  const base = path.join(realpathSync.native(path.resolve(outDir)), e.name ?? e.specId);   // 디스크 표기(macOS 한글 NFD) — NFC 경로 file:// 면 측정 페이지가 렌더 PNG 를 못 읽는다(11-27)
   const scale = spec.exportScale ?? 1;
   const doc = docOf(html);
   writeFileSync(base + '.html', doc);
@@ -251,7 +276,7 @@ function renderPrep(e, outDir, { kvFocus = null, kvKind = null, kvMeta = null } 
   // 글자(와 로고)만 지운 렌더(겹침·로고 보임 실측용) — 글자 뒤 판·스크림·라벨 바탕은 남는다
   writeFileSync(base + '.notext.html', doc.replace('</head>', '<style>[data-field],[data-field] *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;-webkit-text-stroke:0!important;text-decoration-color:transparent!important}[data-logo]{visibility:hidden!important}</style></head>'));
   const noTextArgs = [`--window-size=${spec.w},${spec.h}`, `--force-device-scale-factor=${scale}`, '--virtual-time-budget=6000', `--screenshot=${base}.notext.png`, pathToFileURL(base + '.notext.html').href];
-  const measureArgs = () => { writeFileSync(base + '.measure.html', doc.replace('</body>', MEASURE(pathToFileURL(base + '.png').href, scale, existsSync(base + '.notext.png') ? pathToFileURL(base + '.notext.png').href : null) + '</body>')); return [`--window-size=${spec.w + 40},${spec.h + 40}`, '--virtual-time-budget=10000', '--dump-dom', pathToFileURL(base + '.measure.html').href]; };
+  const measureArgs = () => { writeFileSync(base + '.measure.html', doc.replace('</body>', MEASURE(dataUrlOf(base + '.png'), scale, existsSync(base + '.notext.png') ? dataUrlOf(base + '.notext.png') : null)   /* data: — 위와 같은 이유(file:// 이면 png load 실패로 측정 절반이 빈다) */ + '</body>')); return [`--window-size=${spec.w + 40},${spec.h + 40}`, '--virtual-time-budget=10000', '--dump-dom', pathToFileURL(base + '.measure.html').href]; };
   return { e, spec, K, html, rules, brief, v, base, kvFocus, kvKind, kvMeta, shotArgs, noTextArgs, measureArgs, t0: Date.now() };
 }
 function renderFinish(P, dom) {
@@ -274,7 +299,14 @@ function renderFinish(P, dom) {
   // 로고 보임(11-09 6단계): 로고 불투명 픽셀의 절반 이상이 바탕과 2:1 이상이어야 한다
   const logoVis = q.logoVis && !q.logoVis.error ? q.logoVis : null;
   const logoIssues = logoVis && logoVis.visible < LOGO_VISIBLE_MIN ? [`로고 묻힘: 로고 픽셀 ${Math.round(logoVis.visible * 100)}%만 바탕과 구분(2:1 이상) — 로고 톤에 맞는 바탕(흰 로고는 어두운 바탕, 어두운 로고는 밝은 바탕)으로 자리를 옮기거나 로고 자리의 지면 톤을 맞춘다(판·박스는 금지 — 11-19)`] : [];
-  const audit = { logoVis, logoIssues, subject, overlap, specId: e.specId, caseId: e.caseId ?? null, png: base + '.png', ms: Date.now() - P.t0, bytes, kvLoaded: q.kvLoaded ?? null, validate: v, lint, typo, info, typoRules, free, contrast: q.contrast ?? null, lowContrast, imgArea: q.imgArea ?? null, measure, notes: e.notes ?? '' };
+  // 11-27 이식 — L0 매체 독립 검수(scripts/media-audit.mjs) · L3 하이라이트 면 · L1 로고 보이는 크기 · 참고(hint) 품질 문장
+  const hl = Array.isArray(q.hl) ? q.hl : [];
+  const logoMin = measure?.logo?.bbox ? logoMinNeed({ logo: measure.logo.bbox, logoNat: q.logoNat ?? null, W: spec.w, H: spec.h }) : null;
+  const kvPalette = km?.colors ?? null;
+  const hints = measure ? [...pointColorNotes({ html: e.html, kvPalette, aiGround: q.aiGround ?? null }), ...layoutQualityNotes({ texts: measure.texts, objects: measure.objects, W: spec.w, H: spec.h, specId: e.specId, regulated: !!rules?.regulated }), ...emphasisNotes(e.html, brief?.client), ...badgeHighlightNotes(hl)] : [];
+  const audit = { measureError: q.error ? String(q.error).slice(0, 300) : null, hl, hlIssues: highlightIssues(hl), logoNat: q.logoNat ?? null, logoMin, aiGround: q.aiGround ?? null, hints, logoVis, logoIssues, subject, overlap, specId: e.specId, caseId: e.caseId ?? null, png: base + '.png', ms: Date.now() - P.t0, bytes, kvLoaded: q.kvLoaded ?? null, validate: v, lint, typo, info, typoRules, free, contrast: q.contrast ?? null, lowContrast, imgArea: q.imgArea ?? null, measure, notes: e.notes ?? '' };
+  try { audit.mediaAudit = measure ? auditOne({ ...audit, html }) : null; } catch { audit.mediaAudit = null; }
+  audit.mediaIssues = mediaGateIssues(audit.mediaAudit, { lintCodes: (lint.issues ?? []).filter(i => i.level === 'block').map(i => i.code) });
   writeFileSync(base + '.audit.json', JSON.stringify(audit, null, 1));
   audit.verdict = !v.ok ? '계약✗' : lint.level === 'block' ? 'lint 차단' : lint.level === 'warn' ? 'lint 경고' : '통과';
   return audit;

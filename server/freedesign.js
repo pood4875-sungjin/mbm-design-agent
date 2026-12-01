@@ -27,8 +27,10 @@ import { TEMPLATE_NORMS } from '../core/template-norms.js';
 import { typoNormsFor, AI_TYPO_RULE as TYPO_RULE_FIXED, BP } from '../core/typoaudit.js';   // 11-20: AI 트랙은 정보 행 하한 0.15em(룰베이스와 갈림)
 import { kvTypeOf } from '../core/kvtypes.js';
 import { languageLines, languageOf, languageFromHtml, mergeLanguage } from '../core/freelang.js';
-import { fixStack, fixStackCandidates, fixLogoGap, fixKvGap, fixLogoPlate, fixLogoMono, stripLogoPlate, stripInfoBars, tightenInfoRows, fixTextSize, fixContrast, fixLogoSize } from '../core/freequick.js';
+import { fixStack, fixStackCandidates, fixLogoGap, fixKvGap, fixLogoPlate, fixLogoMono, stripLogoPlate, stripInfoBars, tightenInfoRows, fixTextSize, fixContrast, fixLogoSize, fixLogoGrow } from '../core/freequick.js';
 import { profileFocus } from '../core/field.js';
+import { mediaFix } from '../core/templatefix.js';
+import { applyHighlightFix } from '../core/highlight.js';
 import { CANON, contrastNeed } from '../core/canon.js';
 
 // 주인공 상자(원본 비율) — 앱 디자인 검수(core/adcheck.js)와 같은 profileFocus(meta.field). 사진에 focus 가 없으면 줄·열 프로필로 어림한 상자
@@ -94,6 +96,7 @@ export const TYPE_STYLES = {
 export const TYPE_OF_COMPOSITION = { bleed: 'mixed', diagonal: 'classic', axis: 'mixed', typehero: 'display', motif: 'round', frame: 'classic' };   // 11-20: 기본 3안이 bleed+typehero 를 같이 쓰게 돼 bleed 는 굵기 대비로
 export function typeStyleLines(compId, rules) {
   const t = TYPE_STYLES[TYPE_OF_COMPOSITION[compId]]; if (!t) return [];
+  if (rules?.template) return [`## 타이포 방향: 매체 고정(규정 매체 — 글꼴·크기·굵기·자간·색이 매체 틀 값으로 정해져 있다. 이 안의 차이는 줄바꿈·자리·지면으로만 낸다)`];   // 11-24 L0: 굵기 대비·크기 대비를 지시하면 규정 위반을 부른다
   const fo = rules?.fonts ?? {}; const allowed = fo.required ? [fo.required] : (fo.allowed ?? []);
   const fonts = t.fonts.filter(f => allowed.includes(f));
   return [`## 타이포 방향: ${t.name} — 다른 안과 글자 인상이 갈리게`, `- ${t.hint}`,
@@ -227,8 +230,14 @@ export function rulesForSpec(specId, { fontId = DEFAULT_FONT } = {}) {
   const fr = fontRuleOf(m, r);
   const allowed = fr.fixed && fr.requiredId ? [FONTS[fr.requiredId].family] : fontIds().filter(isBundledFont).map(id => FONTS[id].family);
   const eff = effectiveFontId(m, fontId, r);
-  const by = limitsByRole((r.textLimits ?? []).filter(inImage));
-  const textLimits = Object.entries(by).filter(([role]) => FIELD_ROLES.includes(role)).map(([role, s]) => ({ role, maxChars: s.maxChars, lines: s.lines, fields: s.fields }));
+  // 11-24 L0 「매체 가이드는 무조건」 — 「카피 전체 줄 수」 같은 묶음 규정은 역할 한도에 더하지 않는다(카카오 메인 6줄 버그). 행당 글자수는 따로(자소설 행당 15 × 2줄이 「최대 30자」로 읽히던 것)
+  const inImg = (r.textLimits ?? []).filter(inImage);
+  const groupLimits = inImg.filter(t => /전체|합계|총/.test(String(t.field ?? '')));
+  const by = limitsByRole(inImg.filter(t => !groupLimits.includes(t)));
+  const textLimits = Object.entries(by).filter(([role]) => FIELD_ROLES.includes(role)).map(([role, s]) => ({ role, maxChars: s.maxChars, perLine: s.maxCharsPerLine ?? null, lines: s.lines, fields: s.fields }));
+  const minFontPx = r.minFontPx ?? inImg.find(t => t.minFontPx)?.minFontPx ?? null;   // 블라인드 「이미지 안 글자 최소 48px」
+  const copyPx = inImg.find(t => t.minPx || t.maxPx) ?? null;                         // 카카오 카피 폭 240~526px
+  const choice = m.textColors?.main === '#000000' && (m.textColors.sub ?? []).includes('#FFFFFF');   // 리멤버 — 검정 또는 흰색 택1(메인 검정·서브 흰색이 아니다)
   const mold = r.safeArea?.measuredFromTemplate?.mold ? { source: String(r.safeArea.measuredFromTemplate.mold.source ?? '').slice(0, 200), note: String(r.safeArea.measuredFromTemplate.mold.note ?? '').slice(0, 600) } : null;
   const notes = [];
   if (r.safeArea?.note) notes.push(`안전영역 메모: ${r.safeArea.note}`);
@@ -245,11 +254,61 @@ export function rulesForSpec(specId, { fontId = DEFAULT_FONT } = {}) {
     logo: { count: r.logo?.count ?? null, w: r.logo?.w ?? null, h: r.logo?.h ?? null, forbidden: r.logo?.count === 0 },
     background: r.background ?? null,
     backgroundBanned: m.backgroundColors?.banned ?? [],
-    textColors: r.textColors ?? (m.textColors?.main && !/전용/.test(String(m.textColors.note ?? '')) ? { main: m.textColors.main, sub: m.textColors.sub ?? [] } : null),
-    textColorsUniform: !!m.textColors?.uniform,
+    textColors: r.textColors ?? (m.textColors?.main && !choice && !/전용|택1|중 하나|또는/.test(String(m.textColors.note ?? '')) ? { main: m.textColors.main, sub: m.textColors.sub ?? [] } : null),
+    textColorChoice: choice ? ['#000000', '#FFFFFF'] : null,
+    textColorsUniform: !!m.textColors?.uniform || choice,
     textCounting: m.textCounting ?? 'all-1',
+    textCountingNote: m.textCounting === 'half-latin' ? '영문·특수문자 2글자 = 1글자, 띄어쓰기 1글자' : null,
+    totalLines: groupLimits.length ? Math.min(...groupLimits.map(t => t.lines ?? 99)) : null,
+    minFontPx, copyWidth: copyPx ? { min: copyPx.minPx ?? null, max: copyPx.maxPx ?? null } : null,
+    transparentBg: /투명/.test(String(r.background ?? '')) && !/불가/.test(String(r.background ?? '')),
+    regulated: !!fr.fixed,   // 매체 규정 글꼴이 있는 매체(자소설·리멤버·카카오 비즈보드) — 글자 크기·굵기·색·자간 변경 불가(L0)
+    template: templateOf(spec, { regulated: !!fr.fixed }),
     mold, notes: notes.map(s => String(s).slice(0, 400)).slice(0, 10),
   };
+}
+// 앱이 보낸 rules(app/freedesign.js rulesFor — 매체 JSON 원문 모양)에 서버가 읽은 L0 칸을 덮는다(11-27 이식). 앱 rules 의 textLimits 는 역할이 없어 검증이 안 돌았고,
+//   리멤버 textColors(메인 #000·서브 #FFF)가 「메인은 검정」으로 읽혔다. 매체 JSON 이 같은 출처이므로 L0 칸은 서버 값이 이긴다.
+export const L0_KEYS = ['textLimits', 'textColors', 'textColorChoice', 'textColorsUniform', 'textCounting', 'textCountingNote', 'totalLines', 'minFontPx', 'copyWidth', 'transparentBg', 'regulated', 'template'];
+export function withMediaL0(rules, specId) {
+  if (!rules) return rulesForSpec(specId);
+  if ('regulated' in rules) return rules;   // 이미 서버 모양(rulesForSpec 또는 그걸 고친 테스트·스크립트) — 그대로
+  if (!(rules.textLimits ?? []).some(t => t && t.field && !t.role)) return rules;   // 앱 모양(매체 JSON 원문 textLimits)일 때만 덮는다
+  let s = null; try { s = rulesForSpec(specId); } catch { return rules; }
+  const out = { ...rules }; for (const k of L0_KEYS) out[k] = s[k];
+  return out;
+}
+
+// 공식 틀(rules.safeArea.measuredFromTemplate.mold + rules.fontSizes + mainTwoLine) → AI 에 넘길 값. 규정 매체만(그 밖은 null — 틀 자리는 L2 라 기존 mold 메모로 충분).
+//   L0(고정) = 글자 크기·굵기·줄 간격·색·라벨 굵기·두 줄 메인 — 매체가 「변경 불가」로 막은 것. L2(참고) = 글자 x·top·폭·로고 칸·이미지 칸 — 샘플 틀 실측이라 강제하지 않는다(docs/ai-rule-layers.md).
+export function templateOf(spec, { regulated = false } = {}) {
+  if (!regulated) return null;
+  const r = spec.rules ?? {}; const mold = r.safeArea?.measuredFromTemplate?.mold; const fs = r.fontSizes ?? null;
+  const ROLE = { 서브문구: 'sub', 메인문구: 'main', 상세문구: 'detail' };
+  const rows = {};
+  if (mold?.rows) for (const [role, v] of Object.entries(mold.rows)) rows[role] = { x: v.x ?? mold.x ?? null, y: v.y ?? null, w: v.w ?? mold.w ?? null, px: v.px ?? null, weight: v.weight ?? null, labelWeight: v.labelWeight ?? null, lines: v.lines ?? null, pitch: v.pitch ?? null, color: v.color ?? null, valuesOnly: v.content === 'period', twoLineY: v.twoLineY ?? null };
+  if (fs) for (const [k, px] of Object.entries(fs)) { const role = ROLE[k]; if (role && typeof px === 'number') (rows[role] ??= {}).px = px; }
+  const minPx = r.minFontPx ?? (r.textLimits ?? []).find(t => t.minFontPx)?.minFontPx ?? null;   // 틀 값이 매체 최소 글자보다 작으면 매체가 이긴다
+  if (minPx) for (const v of Object.values(rows)) if (v.px && v.px < minPx) { if (v.pitch) v.pitch = Math.round(v.pitch * minPx / v.px); v.px = minPx; }
+  for (const [role, v] of Object.entries(mold?.rows ?? {})) if (v.content === 'period' && !rows.date) rows.date = { ...rows[role] };   // 카카오 둘째 줄 = 접수기간 날짜(라벨 없이) — AI 의 date 요소를 이 줄 값으로
+  if (r.mainTwoLine?.px && rows.main) rows.main.twoLine = { px: r.mainTwoLine.px, pitch: r.mainTwoLine.pitch ?? null };   // 카카오 두줄형 메인 43/54
+  const box = b => b && b.w ? { x: b.x ?? null, y: b.y ?? null, w: b.w, h: b.h } : null;
+  const t = { align: mold?.align ?? 'left', x: mold?.x ?? null, w: mold?.w ?? null, rows, logo: box(mold?.logo), logoMaxArea: mold?.logo?.maxArea ?? null, image: box(mold?.image), color: mold?.color ?? null, colorDark: mold?.colorDark ?? null };
+  return Object.keys(rows).length ? t : null;
+}
+// 틀 → 프롬프트 줄. L0(반드시) 와 L2(참고 자리)를 나눠 쓴다
+export function templateLines(rules) {
+  const t = rules?.template; if (!t) return [];
+  const n = v => v == null ? '?' : Math.round(v * 10) / 10;
+  const L = ['', `## 매체 공식 틀 — 글자 값은 고정(매체 규정 「폰트·크기·굵기·자간·색 변경 불가」, L0 — 어기면 자동으로 틀 값으로 고친다)`];
+  for (const [role, r] of Object.entries(t.rows ?? {})) {
+    const v = [r.px ? `글자 ${r.px}px` : '', r.weight ? `굵기 ${r.weight}` : '', r.labelWeight != null ? `라벨 굵기 ${r.labelWeight}` : '', r.pitch ? `줄 간격 ${n(r.pitch)}px` : '', r.color ? `색 ${r.color}` : '', r.valuesOnly ? '라벨 없이 값만' : '', r.twoLine ? `두 줄이면 글자 ${r.twoLine.px}px · 줄 간격 ${r.twoLine.pitch}px` : ''].filter(Boolean);
+    if (v.length) L.push(`- ${role}: ${v.join(' · ')}`);
+  }
+  if (t.color || t.colorDark) L.push(`- 글자색: 밝은 지면 ${t.color ?? '?'} / 어두운 지면 ${t.colorDark ?? '#FFFFFF'}(규정 글자색이 따로 있으면 그것)`);
+  L.push(`- 자간·장평 0. 메인·서브 안 강조(크기 점프·포인트색·하이라이트 면·굵기 대비)는 쓰지 않는다 — 매체가 크기·굵기·색 변경을 막는다. 상세 「라벨 : 값」의 라벨 굵기만 위 값대로.`);
+  L.push(`- 참고 자리(L2 — 공식 샘플 실측, 구성에 따라 옮겨도 된다): 글자 칸 x ${n(t.x)} · 폭 ${n(t.w)}${Object.entries(t.rows ?? {}).filter(([, r]) => r.y != null).map(([role, r]) => ` · ${role} top ${n(r.y)}${r.twoLineY ? `(두 줄 ${n(r.twoLineY)})` : ''}`).join('')}${t.logo ? ` · 로고 칸 (${n(t.logo.x)},${n(t.logo.y)}) ${n(t.logo.w)}×${n(t.logo.h)}${t.logoMaxArea ? ` 면적 ≤ ${t.logoMaxArea}px²` : ''}` : ''}${t.image ? ` · 이미지 칸 (${n(t.image.x)},${n(t.image.y)}) ${n(t.image.w)}×${n(t.image.h)}` : ''}`);
+  return L;
 }
 
 // 브리프 → 역할별 글감(사다리는 A 트랙과 같은 copyFor). 모델은 이 글만 쓴다.
@@ -280,7 +339,19 @@ function normsLine(specId, w, h) {
   return `과거 통과 소재 ${n.n}건 실측(하위10%·중앙·상위10%): 메인 글자 ${px(n.main[0])}·${px(n.main[1])}·${px(n.main[2])}px · 왼쪽 여백 ${pd(n.padL[0])}·${pd(n.padL[1])}·${pd(n.padL[2])}px · 위 여백 ${pd(n.padT[0])}·${pd(n.padT[1])}·${pd(n.padT[2])}px · 둘째 글자/메인 ${n.r2[1]} · 가장 작은 글자/메인 ${n.rMin[1]} · 그림 면적 ${Math.round(n.img[0] * 100)}~${Math.round(n.img[2] * 100)}%(중앙 ${Math.round(n.img[1] * 100)}%)`;
 }
 
-const kvKindLabel = k => ({ cutout: '누끼(배경 투명, 주인공만)', photo: '사진', illust: '일러스트', texture: '질감·추상', pattern: '패턴' }[k] ?? k ?? '?');
+// L0 글자 수 문장 — 행당 규정이 있는 여러 줄은 「행당 N자 × M줄」(줄마다 따로 센다)
+export const limitText = t => t.perLine != null && t.lines > 1 ? `**행당 최대 ${t.perLine}자** × 최대 ${t.lines}줄(줄마다 따로 센다)` : t.maxChars != null ? `최대 ${t.maxChars}자(공백 포함)${t.lines != null ? ` · 최대 ${t.lines}줄` : ''}` : t.lines != null ? `최대 ${t.lines}줄` : '규정 없음';
+// 그 밖 L0 매체 값(11-24) — 카피 전체 줄 수 · 글자 수 셈 · 최소 글자 · 카피 폭
+export function mediaL0Lines(rules) {
+  const L = [];
+  if (rules.totalLines) L.push(`- 카피 전체 줄 수: 모든 글자 합쳐 최대 ${rules.totalLines}줄(매체 규정)`);
+  if (rules.textCountingNote) L.push(`- 글자 수 셈: ${rules.textCountingNote}`);
+  if (rules.minFontPx) L.push(`- **이미지 안 글자 최소 ${rules.minFontPx}px**(매체 규정 — 날짜·상세·라벨도. 작으면 자동으로 키운다)`);
+  if (rules.copyWidth) L.push(`- 카피 한 줄 폭: ${[rules.copyWidth.min ? `최소 ${rules.copyWidth.min}px` : '', rules.copyWidth.max ? `최대 ${rules.copyWidth.max}px` : ''].filter(Boolean).join(' · ')}(매체 규정)`);
+  return L;
+}
+
+const kvKindLabel = k =>({ cutout: '누끼(배경 투명, 주인공만)', photo: '사진', illust: '일러스트', texture: '질감·추상', pattern: '패턴' }[k] ?? k ?? '?');
 
 // ── 프롬프트 조립 — 순수 함수. images: { kv:'<경로>'|null, logo:'<경로>'|null } (read 모드) / 'inline'(stream 모드)
 export function buildFreePrompt(input, { images = {}, retryErrors = null, retryHtml = null, style = null } = {}) {
@@ -296,7 +367,8 @@ export function buildFreePrompt(input, { images = {}, retryErrors = null, retryH
   L.push(`- 규격 id: ${specId} · 캔버스 ${rules.w}×${rules.h}px${rules.exportScale && rules.exportScale !== 1 ? ` (내보내기 ${rules.exportScale}배)` : ''}${rules.maxKB ? ` · 파일 ${rules.maxKB}KB 이하` : ''}`);
   const sa = rules.safeArea ?? {};
   L.push(`- 안전영역: 위 ${sa.top ?? 0} · 오른쪽 ${sa.right ?? 0} · 아래 ${sa.bottom ?? 0} · 왼쪽 ${sa.left ?? 0}px${sa.source ? ` (${sa.source})` : ''}${sa.hard ? ' — 글자·로고 상자는 반드시 이 안' : ' — 글자·로고는 이 안에 두는 게 안전'}. 키비주얼·배경은 지면 끝까지 닿아도 된다.`);
-  for (const t of rules.textLimits ?? []) L.push(`- 글자 수 한도 ${t.role}: ${t.maxChars != null ? `최대 ${t.maxChars}자(공백 포함)` : ''}${t.lines != null ? ` · 최대 ${t.lines}줄` : ''}`);
+  for (const t of rules.textLimits ?? []) L.push(`- 글자 수 한도 ${t.role}: ${limitText(t)}`);
+  L.push(...mediaL0Lines(rules));
   const fo = rules.fonts ?? {};
   L.push(`- 글꼴: ${fo.required ? `**${fo.required} 고정**(매체 규정)` : `다음 중에서만: ${(fo.allowed ?? []).join(', ')}`}${fo.defaultFamily ? ` · 기본 ${fo.defaultFamily}` : ''}${fo.weights?.length ? ` · 보유 굵기 ${fo.weights.join('/')}` : ''}. font-family 에 이 이름을 그대로 쓴다(@font-face 는 앱이 넣는다 — 네가 쓰지 않는다).`);
   const lg = rules.logo ?? {};
@@ -311,7 +383,10 @@ export function buildFreePrompt(input, { images = {}, retryErrors = null, retryH
   if (rules.background) L.push(`- 배경 규정: ${String(rules.background).slice(0, 500)}`);
   if (rules.backgroundBanned?.length) L.push(`- **배경 금지색**: ${rules.backgroundBanned.join(' ')} (같은 색은 반려 — 근접색도 피한다)`);
   if (rules.textColors?.main) L.push(`- 글자색 규정: 메인 ${rules.textColors.main}${rules.textColors.sub?.length ? ` · 서브 ${rules.textColors.sub.join('/')}` : ''} — 정확히 이 hex`);
-  if (rules.textColorsUniform) L.push(`- 모든 글자 한 색(고지 제외)`);
+  if (rules.textColorChoice) L.push(`- 글자색 규정: ${rules.textColorChoice.join(' 또는 ')} 중 **하나를 골라 모든 글자 같은 색**(매체 규정 — 지면 밝기에 맞춰 고른다)`);
+  else if (rules.textColorsUniform) L.push(`- 모든 글자 한 색(고지 제외)`);
+  if (rules.transparentBg) L.push(`- **배경 투명 필수**(매체 규정 — 박스·바탕은 매체 시스템이 그린다): 루트와 어떤 요소에도 지면·배경색을 칠하지 않는다. 그림과 글자만`);
+  if (rules.template) L.push(...templateLines(rules));
   if (rules.mold?.note) L.push(`- 공식 템플릿 실측(참고 — 자리 감각만, 그대로 베끼지 않는다): ${rules.mold.note}`);
   for (const n of rules.notes ?? []) L.push(`- ${n}`);
   L.push('');
@@ -351,6 +426,7 @@ export function buildFreePrompt(input, { images = {}, retryErrors = null, retryH
   L.push(`- 브랜드 색: ${cols.length ? cols.join(' ') : '없음 — 키비주얼 대표색에서 고른다'}`);
   L.push('');
   L.push(`## 디자인 원칙`);
+  if (rules.template) L.push(`(규정 매체 — 아래 원칙과 위 「매체 공식 틀」의 글자 값(크기·굵기·색·강조 금지)이 다르면 틀이 먼저다. 자리·지면·그림 처리는 원칙과 구성 지시대로)`);
   L.push(`1. 타이포·패딩·여백이 안정적일 것 — 메인은 위계가 분명할 만큼(키비주얼을 밀어낼 만큼 키우지 않는다), 서브는 메인의 40~55%, 가장 작은 글자도 메인의 0.3배 이상. 글자 상자 간 간격·바깥 여백은 일정한 리듬. **글자·로고는 지면 가장자리에서 짧은 변의 8% 이상 띄운다 — 특히 아래**(11-19 rq1 「아래 너무 붙음」). 메인 문구는 후보 중 시즌·채용 구분이 든 것을 먼저(디자이너 시안처럼 정보를 줄이지 않는다).`);
     L.push(`   - 글자 덩어리는 위쪽 또는 세로 가운데에 — **아래로 처지지 않게**(덩어리 아래 여백 ≥ 위 여백, 11-19 rq2 「너무 아래로 쳐짐」).`);
     L.push(`   - 정보 블록(접수기간·모집직무·고지): 행 사이 빈 간격은 정보 글자 크기의 0.2~0.4배로(피치 1.7배 — 디자이너 시안) **모든 행이 똑같이**(멀면 따로 노는 줄로 보인다 — rq2 「접수기간이랑 모집직무 사이 너무 멀어」·「간격 다 동일하게」). 라벨(접수기간·모집직무)은 값과 굵기 또는 색이 달라 한눈에 갈린다(rq2 「구분이 없어」). 행 앞 세로 줄(border-left 막대)은 쓰지 않는다 — 구분선은 가로 1행 프리셋의 두 요소 사이에만(세로 행의 막대는 받는 쪽에서 지운다).`);
@@ -395,7 +471,7 @@ export function buildFreePrompt(input, { images = {}, retryErrors = null, retryH
   const doc = loadFreeRules();
   if (doc) {
     L.push('');
-    L.push(`## 규칙 (docs/freedesign-rules.md 그대로. 어기면 재요청된다 — 검증기가 잡는 것: 양의 letter-spacing · 장평(1·2항) · 정보 블록 라벨 섞임·행 붙음(3항) · 간격 하한/상한·그림/로고 겹침·잘림(4항). 그 외 배경·색·장식은 전부 자유 — 과감하게)`);
+    L.push(`## 규칙 (docs/freedesign-rules.md 그대로. 어기면 재요청된다 — 검증기가 잡는 것: 양의 letter-spacing · 장평(1·2항) · 정보 블록 라벨 섞임·행 붙음(3항) · 간격 하한/상한·그림/로고 겹침·잘림(4항) · 하이라이트 면 여백·로고 보이는 크기(5항 자동). 5항의 나머지는 디자이너 판정 참고. 그 외 배경·색·장식은 자유 — 과감하게)`);
     L.push(doc);
   }
   L.push('');
@@ -538,7 +614,9 @@ export function validateFreeHtml(html, input) {
     const f = fields.find(x => x.role === t.role); if (!f) continue;
     if (t.maxChars != null) { const n = countChars(f.text.replace(/\n/g, ''), rules.textCounting ?? 'all-1'); if (n > t.maxChars) errors.push(`${t.role} ${n}자 — 최대 ${t.maxChars}자`); }
     if (t.lines != null) { const n = f.text.split('\n').length; if (n > t.lines) errors.push(`${t.role} ${n}줄 — 최대 ${t.lines}줄`); }
+    if (t.perLine != null && t.lines > 1) for (const [i, line] of f.text.split('\n').entries()) { const n = countChars(line, rules.textCounting ?? 'all-1'); if (n > t.perLine) errors.push(`${t.role} ${i + 1}째 줄 ${n}자 — 행당 최대 ${t.perLine}자(줄바꿈 위치를 바꾸거나 짧은 문구로)`); }   // 11-24 L0 행당 규정(자소설 15자 × 2줄)
   }
+  if (rules.totalLines) { const n = fields.filter(f => f.role !== 'notice').reduce((s, f) => s + f.text.split('\n').length, 0); if (n > rules.totalLines) errors.push(`카피 전체 ${n}줄 — 매체 규정 최대 ${rules.totalLines}줄`); }   // 카카오 「카피 전체 줄 수」
   // 그림·로고
   const kvCount = (h.match(/data-object="1"|data-kv="1"/g) ?? []).length;
   if (input.kv?.dataUrl && kvCount === 0) errors.push('키비주얼 요소(data-object="1" 또는 data-kv="1")가 없음');
@@ -558,6 +636,12 @@ export function validateFreeHtml(html, input) {
     const mainEl = /<[a-z0-9]+\b[^>]*data-field="main"[^>]*style="([^"]*)"/i.exec(h)?.[1] ?? '';
     const col = /(?:^|;)\s*color\s*:\s*(#[0-9a-f]{3,8})/i.exec(mainEl)?.[1];
     if (col && col.toLowerCase() !== String(rules.textColors.main).toLowerCase()) errors.push(`메인 글자색 ${col} — 규정 ${rules.textColors.main}`);
+  }
+  if (rules.textColorChoice?.length) {   // 리멤버 — 검정 또는 흰색 중 하나(모든 글자 같은 색은 자동 고침이 맞춘다)
+    const mainEl = /<[a-z0-9]+\b[^>]*data-field="main"[^>]*style="([^"]*)"/i.exec(h)?.[1] ?? '';
+    const col = /(?:^|;)\s*color\s*:\s*(#[0-9a-f]{3,8})/i.exec(mainEl)?.[1];
+    const norm = c => { const s = String(c).toLowerCase(); return s.length === 4 ? '#' + [...s.slice(1)].map(x => x + x).join('') : s.slice(0, 7); };
+    if (col && !rules.textColorChoice.some(c => norm(c) === norm(col))) errors.push(`메인 글자색 ${col} — 규정 ${rules.textColorChoice.join(' 또는 ')} 중 하나`);
   }
   errors.push(...aiTellIssues(h));
   return { ok: !errors.length, errors, fields };
@@ -714,10 +798,27 @@ export function gateIssues(a) {
   for (const x of a.typoRules?.issues ?? []) out.push(x);
   for (const x of a.subject?.issues ?? []) out.push(x);
   for (const x of a.logoIssues ?? []) out.push(x);
+  for (const x of a.mediaIssues ?? []) out.push(x);   // 11-27 L0 매체 독립 검수(scripts/media-audit.mjs) ✗ — lint·validate 가 막는 칸과 샘플 틀(L2) 칸은 뺀 것
+  for (const x of a.hlIssues ?? []) out.push(x);      // 11-27 L3 하이라이트 면 위아래 여백(자동 고침 applyHighlightFix)
+  { const lm = logoMinGate(a); if (lm) out.push(lm.issue); }   // 11-27 L1 로고 보이는 크기(자동 고침 fixLogoGrow) — 메인 × 2.4 상한을 넘겨야 닿으면 참고로(gateHints)
   { const W = a.measure?.w, H = a.measure?.h; const sp = SPECS[a.specId]; const S = sp ? Math.sqrt(sp.w * sp.h) : null;   // 11-09 6단계 r1: 1080 에서 정보 글자 14~18px(읽히지 않음)이 추천됐다
     if (S) for (const t of a.measure?.texts ?? []) if (t.role !== 'notice' && t.fontPx && t.fontPx < minTextPx(sp)) out.push(`4항-3 tiny: ${t.role} 글자 ${Math.round(t.fontPx)}px < 최소 ${minTextPx(sp)}px(이 규격 √면적의 ${Math.round(MIN_TEXT_FRAC * 1000) / 10}%) — 정보 글자를 키운다`); }   // 11-09 6단계: 로고가 바탕에 묻힘(흰 로고 · 밝은 지면)   // 11-09 6단계: 앱 디자인 검수(core/adcheck.js)와 같은 「글자-주인공 15% · 로고 가림 5%」 — 앱에서만 잡혀 경고 카드로 추천되던 것
   for (const x of a.overlap?.issues ?? []) out.push(x);   // 11-09 글자 ↔ 사진(실측 대비)·장식 겹침(core/typoaudit.js overlapAudit)
   if (a.kvLoaded === false) out.push('키비주얼 그림을 불러오지 못함');
+  return out;
+}
+// 로고 하한이 상한(logo-big: 메인 px × 2.4)과 함께 닿을 수 있을 때만 게이트로(origin L1 상한이 이긴다)
+export function logoMinGate(a) {
+  const lm = a?.logoMin; if (!lm) return null;
+  const main = (a.measure?.texts ?? []).find(t => t.role === 'main')?.fontPx; const lw = a.measure?.logo?.bbox?.w ?? 0;
+  const cap = main ? main * TYPO_RULE_FIXED.logoMaxMain : Infinity;
+  return lw * lm.scale <= cap + 1 ? lm : null;
+}
+// 참고(hint) — 반려하지 않는다(docs/ai-quality-standard.md: 디자인 품질은 점수). 포인트색·배치 품질·강조·라벨 뱃지 여백 + 상한에 막힌 로고 하한
+export function gateHints(a) {
+  if (!a) return [];
+  const out = [...(a.hints ?? [])];
+  if (a.logoMin && !logoMinGate(a)) out.push(`${a.logoMin.issue.replace(/^L1 logo-small: /, '로고 작음(참고 — 메인 글자 × 2.4 상한과 부딪혀 키우지 않음): ').replace(/ — 자동으로 키운다\)/, ')')}`);
   return out;
 }
 export async function measureFreeHtml(inp, html, dir, name) {
@@ -726,8 +827,8 @@ export async function measureFreeHtml(inp, html, dir, name) {
   const a = await R.renderFreeAsync({ specId: inp.specId, html, rules: inp.rules, brief: inp.brief ?? {}, name }, dir, { kvFocus: meta.focus ?? meta.field?.focus ?? null, kvKind: meta.field?.kind ?? meta.kind ?? null, kvMeta: meta.field ? meta : null });
   const rows = a.measure ? R.typoRowsOf(a.measure, a.free) : [];
   const mainPx = rows.find(r => r.role === 'main')?.px ?? null; const sa = inp.rules?.safeArea ?? {};
-  const fix = rows.length ? { rows, hi: mainPx ? typoNormsFor(inp.specId).gap.hi * mainPx : null, H: inp.rules?.h ?? SPECS[inp.specId]?.h, safe: sa.hard ? { t: sa.top, b: sa.bottom } : null, codes: (a.typoRules?.fails ?? []).map(f => f.code), logo: a.measure?.logo?.bbox ?? null, want: mainPx ? mainPx * TYPO_RULE_FIXED.assetGap : null, contrast: a.contrast ?? null, subject: a.subject?.m?.subjects?.[0] ?? null, cap: Math.max(inp.rules?.w ?? 0, inp.rules?.h ?? 0) * TYPO_RULE_FIXED.assetGapMaxFrac || null } : null;
-  return { png: a.png, audit: a, issues: gateIssues(a), auto: [...(a.info?.issues ?? []), ...(a.typoRules?.issues ?? [])], fix };
+  const fix = rows.length ? { rows, hi: mainPx ? typoNormsFor(inp.specId).gap.hi * mainPx : null, H: inp.rules?.h ?? SPECS[inp.specId]?.h, safe: sa.hard ? { t: sa.top, b: sa.bottom } : null, codes: (a.typoRules?.fails ?? []).map(f => f.code), logo: a.measure?.logo?.bbox ?? null, want: mainPx ? mainPx * TYPO_RULE_FIXED.assetGap : null, contrast: a.contrast ?? null, subject: a.subject?.m?.subjects?.[0] ?? null, cap: Math.max(inp.rules?.w ?? 0, inp.rules?.h ?? 0) * TYPO_RULE_FIXED.assetGapMaxFrac || null, hl: a.hl ?? [], logoMin: logoMinGate(a) } : null;
+  return { png: a.png, audit: a, issues: gateIssues(a), hints: gateHints(a), auto: [...(a.info?.issues ?? []), ...(a.typoRules?.issues ?? [])], fix };
 }
 export const STACK_CODES = ['gap-tight', 'gap-loose', 'overlap'];
 export const STACK_TRIES = Number(process.env.FREEDESIGN_STACK_TRIES ?? 4);   // 스택 후보 측정 상한(1회 ≈ 3~8s)
@@ -756,11 +857,15 @@ export const isTinyIssue = s => /^4항-3 tiny/.test(String(s));
 export const isLogoBuried = s => /^로고 묻힘/.test(String(s));
 export const isKvGapIssue = s => /^4항-2 (kv-overlap|asset-tight: 글자·키비주얼)/.test(String(s));   // asset-loose 는 11-10 부터 참고(반려 안 함)
 export const isLogoBigIssue = s => /^4항-2 logo-big/.test(String(s));
+export const isHlIssue = s => /^L3 hl-pad/.test(String(s));
+export const isLogoSmallIssue = s => /^L1 logo-small/.test(String(s));
 export async function tryAutoFix(X, html, raw, gate, dir, inp, k, restore = h => h) {
   let cur = { html, raw, gate }; const moves = []; let n = 0;
   const steps = [
     { is: isTinyIssue, later: x => isStackIssue(x) || isLogoGapIssue(x) || isKvGapIssue(x), run: (r, f) => { const sp = SPECS[inp.specId]; const need = sp ? minTextPx(sp) : null; const small = (f.rows ?? []).filter(x => x.role !== 'notice' && x.px && need && x.px < need); return small.length ? fixTextSize(r, Object.fromEntries(small.map(x => [x.role, Math.min(1.6, (need + 0.5) / x.px)]))) : null; } },
     { is: isContrastIssue, run: (r, f) => { const bad = (cur.gate.issues ?? []).filter(isContrastIssue).map(x => /^대비 (\w+)/.exec(x)?.[1]).filter(Boolean); const by = {}; for (const role of bad) { const c = (f.contrast ?? []).find(x => x.role === role); if (c?.bg == null) continue; by[role] = (1.05 / (c.bg + 0.05)) >= ((c.bg + 0.05) / 0.0555) ? '#FFFFFF' : '#111111'; } return Object.keys(by).length ? fixContrast(r, by, inp.rules) : null; } },
+    { is: isHlIssue, run: (r, f) => { const x = applyHighlightFix(r, f.hl ?? []); return x.fixed ? x : null; } },   // 11-27 L3: 하이라이트 면 = 잉크 ± 0.1em 띠
+    { is: isLogoSmallIssue, tries: 2, later: x => isLogoGapIssue(x) || isStackIssue(x) || isLogoBigIssue(x), run: (r, f) => { const main = (f.rows ?? []).find(x => x.role === 'main'); const cap = f.logo && main?.px ? main.px * TYPO_RULE_FIXED.logoMaxMain / f.logo.w : Infinity; return f.logo && f.logoMin ? fixLogoGrow(r, f.logo, Math.min(f.logoMin.scale * 1.02, cap)) : null; } },   // 11-27 L1: 로고 보이는 크기 하한(상한 안에서)
     { is: isStackIssue, tries: STACK_TRIES, run: (r, f) => { const sp = SPECS[inp.specId]; return fixStackCandidates(r, f.rows, { rules: TYPO_RULE_FIXED, hi: f.hi, H: f.H, safe: f.safe, obstacles: [f.subject, f.logo], want: f.want ?? 0, minPx: sp ? minTextPx(sp) : 0, legacy: stackBounds(f) }); } },   // 11-09 7단계: 후보 여러 개(붙는 쪽·글자 한 단계 축소) 중 게이트가 고른다
     { is: isLogoGapIssue, run: (r, f) => f.logo && f.want ? fixLogoGap(r, f.rows, f.logo, { want: f.want, H: f.H, safe: f.safe }) : null },
     { is: isLogoBuried, tries: 2, run: r => fixLogoMono(r) },   // 11-19 rq1: 로고 판(fixLogoPlate)은 「퀄리티 구림」 1위 원인 → 흰/검정 단색 로고 후보
@@ -772,7 +877,8 @@ export async function tryAutoFix(X, html, raw, gate, dir, inp, k, restore = h =>
     const got = st.run(cur.raw, f); const cands = (Array.isArray(got) ? got : [got]).filter(Boolean).slice(0, st.tries ?? 1);
     const split = g => { const is = (g?.issues ?? []).filter(x => !st.later?.(x)); const t = is.filter(st.is).length; return { t, other: is.length - t }; };   // later = 뒤 단계가 고칠 위반(글자 키우면 생기는 간격)은 셈에서 뺀다
     let best = null;
-    for (const fr of cands) {   // 후보는 차례로 재서 「고치려던 위반 0 · 그 밖 안 늘어남」이면 바로, 아니면 줄어든 것 중 가장 적은 것
+    for (const fr0 of cands) {   // 후보는 차례로 재서 「고치려던 위반 0 · 그 밖 안 늘어남」이면 바로, 아니면 줄어든 것 중 가장 적은 것
+      const fr = { ...fr0, html: mediaFix(fr0.html, inp.rules).html };   // 11-27 L0: 글자 축소·확대 후보도 매체 고정 값으로 되돌린 뒤 잰다(규정 매체 크기·최소 글자)
       const nh = restore(substituteAssets(fr.html, X.assets));
       if (!validateFreeHtml(nh, inp).ok) continue;
       let g2; try { g2 = await X.measureFn(nh, dir, inp, `${k}f${++n}`); } catch { continue; }
@@ -786,7 +892,7 @@ export async function tryAutoFix(X, html, raw, gate, dir, inp, k, restore = h =>
   }
   return moves.length && (cur.gate.issues?.length ?? 0) <= (gate.issues?.length ?? 0) ? { ...cur, moves } : null;
 }
-const gateSummary = g => g ? { measured: !g.error && !!(g.audit || g.issues), issues: g.issues ?? [], error: g.error ?? null, contrast: g.audit?.contrast ?? null, verdict: g.audit?.verdict ?? null } : { measured: false, issues: [] };
+const gateSummary = g => g ? { measured: !g.error && !!(g.audit || g.issues), issues: g.issues ?? [], hints: g.hints ?? [], error: g.error ?? null, contrast: g.audit?.contrast ?? null, verdict: g.audit?.verdict ?? null } : { measured: false, issues: [] };
 
 // 동시 실행 상한 풀 — 결과는 입력 순서, fn 이 끝나는 순서는 자유
 export async function pool(items, limit, fn, signal = null) {
@@ -853,6 +959,7 @@ async function designVariant(inp, dir, X, { doReview = false, onStage = null, ki
     lastText = r.text ?? '';
     let rr = extractHtml(r.text);
     if (!rr) { errors = ['응답에 <div data-ad> HTML 블록이 없음']; tries.push({ attempt: attempts, errors, text: String(r.text ?? '').slice(0, 300) }); retryErrors = errors; continue; }
+    { const mf = mediaFix(rr, inp.rules); if (mf.fixes.length) { rr = mf.html; tries.push({ attempt: attempts, errors: [], autofix: [{ role: 'media-l0', fixes: mf.fixes }] }); } }   // 11-27 L0 fix: 규정 매체 글자 값·매체 최소 글자(0초, 측정 전)
     let sub = substituteAssets(rr, X.assets);
     let v = validateFreeHtml(sub, inp);
     if (!v.ok && v.errors.every(isCopyError)) {   // 문구만 틀렸으면(브리프 문구 아님) 가장 가까운 허용 문구로 바꿔 끼운다 — 0초(11-09 r3: 첫 시도 3안 중 2안이 직무 문구를 줄여 써 통째로 버려졌다)
@@ -920,7 +1027,7 @@ export const SPARE_AFTER_MS = Number(process.env.FREEDESIGN_SPARE_AFTER_MS ?? 15
 export async function freeDesign(input = {}, deps = {}) {
   const t0 = Date.now();
   const specId = input.specId; if (!specId) throw new Error('specId 가 없습니다');
-  const rules = input.rules ?? rulesForSpec(specId);
+  const rules = withMediaL0(input.rules ?? null, specId);
   const inp = { ...input, rules, history: input.history ?? [], prev: input.prev ?? null };
   const n = typeof input.n === 'number' && input.n >= 1 ? Math.min(6, input.n) : 3;
   const given = Array.isArray(input.styles) && input.styles.length;
@@ -984,7 +1091,11 @@ export function buildRevisePrompt(input, { html, instruction, retryErrors = null
   L.push('');
   L.push(`## 지킬 것(요약 — 어기면 반려)`);
   L.push(`- 루트 <div data-ad="1" data-spec="${specId}" data-free="1" style="position:relative;width:${rules.w}px;height:${rules.h}px;overflow:hidden;…"> 그대로. 글자 data-field 역할당 한 요소, 문구는 그대로(새 문구 금지 — 쓸 수 있는 문구: ${FIELD_ROLES.filter(r => copy[r]?.length).map(r => `${r} ${copy[r].map(s => `「${s}」`).join('/')}`).join(' · ')}).`);
-  L.push(`- 안전영역 위 ${sa.top ?? 0} · 오른쪽 ${sa.right ?? 0} · 아래 ${sa.bottom ?? 0} · 왼쪽 ${sa.left ?? 0}px 안에 글자·로고.${(rules.textLimits ?? []).length ? ' 글자 수: ' + rules.textLimits.map(t => `${t.role} ${t.maxChars ?? '-'}자/${t.lines ?? '-'}줄`).join(' · ') : ''}`);
+  L.push(`- 안전영역 위 ${sa.top ?? 0} · 오른쪽 ${sa.right ?? 0} · 아래 ${sa.bottom ?? 0} · 왼쪽 ${sa.left ?? 0}px 안에 글자·로고.${(rules.textLimits ?? []).length ? ' 글자 수: ' + rules.textLimits.map(t => `${t.role} ${limitText(t).replace(/\*\*/g, '')}`).join(' · ') : ''}`);
+  L.push(...mediaL0Lines(rules));
+  if (rules.textColorChoice) L.push(`- 글자색: ${rules.textColorChoice.join(' 또는 ')} 중 하나로 모든 글자 같은 색(매체 규정).`);
+  if (rules.transparentBg) L.push(`- 배경 투명 필수 — 지면·배경색을 칠하지 않는다(매체 규정).`);
+  if (rules.template) L.push(`- 규정 매체: 글자 크기·굵기·줄 간격·색·자간은 매체 틀 값 그대로, 메인·서브 안 강조 금지(고치면 자동으로 틀 값으로 되돌린다).`);
   L.push(`- 글꼴: ${fo.required ? `${fo.required} 고정` : (fo.allowed ?? []).join(', ')}.${lg.forbidden || lg.count === 0 ? ' 로고 삽입 불가.' : ''}${rules.backgroundBanned?.length ? ` 배경 금지색 ${rules.backgroundBanned.join(' ')}.` : ''}${rules.textColors?.main ? ` 메인 글자색 ${rules.textColors.main} 고정.` : ''}`);
   L.push(`- 자간은 0 또는 음수만 · 장평(scaleX/Y·font-stretch) 금지 · 정보 블록(date·detail·notice) 라벨 스타일 하나 · 간격 서브→메인 ≥ ${TYPO_RULE_FIXED.gapSubMain}em, 메인→정보 ≥ ${TYPO_RULE_FIXED.gapMainInfo}em, 정보 행 ≥ ${TYPO_RULE_FIXED.gapInfoRow}em · 글자와 키비주얼·로고 겹침 0 · 대비 4.5:1 · 글자가 사진 위로 넘어가지 않게 · 장식은 글자 획에 걸치지 않게.`);
   L.push(`- 그림 자리표시(${KV_PLACEHOLDER}·${LOGO_PLACEHOLDER}·{{IMG1}} 등)는 그대로 둔다.`);
@@ -1003,7 +1114,7 @@ export async function freeRevise(input = {}, deps = {}) {
   const prevHtml = input.prev?.html; if (!prevHtml) throw new Error('revise 는 prev.html 이 필요합니다');
   const instruction = input.prompt ?? [...(input.history ?? [])].reverse().find(h => h.role !== 'assistant')?.text;
   if (!instruction) throw new Error('revise 는 prompt(수정 지시)가 필요합니다');
-  const rules = input.rules ?? rulesForSpec(specId);
+  const rules = withMediaL0(input.rules ?? null, specId);
   const inp = { ...input, rules };
   const X = engineCtx(inp, deps, { defaultModel: REVISE_MODEL, needTmp: false });
   const stop = stageTimer(deps.onStage);
@@ -1012,8 +1123,9 @@ export async function freeRevise(input = {}, deps = {}) {
     let attempts = 0, html = null, raw = null, notes = '', errors = [], text = '', retryErrors = null, cur = base, gate = null;
     while (attempts < 2) {
       const r = await X.call(buildRevisePrompt(inp, { html: cur, instruction, retryErrors }), { images: [], tools: false, kind: attempts ? 'retry' : 'revise' }); attempts++;
-      const rr = extractHtml(r.text);
-      if (!rr) { errors = ['응답에 <div data-ad> HTML 블록이 없음']; retryErrors = errors; continue; }
+      const rr0 = extractHtml(r.text);
+      if (!rr0) { errors = ['응답에 <div data-ad> HTML 블록이 없음']; retryErrors = errors; continue; }
+      const rr = mediaFix(rr0, inp.rules).html;   // 11-27 L0 fix(규정 매체 글자 값·최소 글자)
       const sub = restoreDataUrls(substituteAssets(rr, X.assets), map);
       const v = validateFreeHtml(sub, inp);
       raw = rr; text = r.text; html = sub; notes = extractNotes(r.text); errors = v.errors;
@@ -1051,7 +1163,7 @@ export async function freeSpread(input = {}, deps = {}) {
     const variants = await pool(specIds, limit, async specId => {
       let v;
       try {
-        const rules = input.rulesBySpec?.[specId] ?? rulesForSpec(specId);
+        const rules = withMediaL0(input.rulesBySpec?.[specId] ?? null, specId);
         const inp = { ...input, specId, rules, history: [], prev: null, language, styles: undefined };
         v = await designVariant(inp, dir, X, { onStage: deps.onStage, kind: 'spread', t0 });
       } catch (e) { if (e?.cancelled) throw e; v = { id: `${specId}:spread`, specId, style: { id: dir.id, name: dir.name }, html: null, notes: '', attempts: 0, errors: [String(e?.message ?? e)], ok: false, valid: { ok: false, errors: [String(e?.message ?? e)] }, rejected: true, gate: gateSummary(null), review: null, language, ms: Date.now() - t0, at: Date.now() - t0 }; }

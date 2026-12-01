@@ -111,6 +111,11 @@ function actScaleText(html, roles, f) {
 }
 function actTextColor(html, roles, color, rules) {
   if (rules?.textColors?.main) throw new Error(`이 규격은 글자색 고정(${rules.textColors.main})`);
+  if (rules?.textColorChoice?.length) {   // 11-27 리멤버 — 검정 또는 흰색 택1, 모든 글자 같은 색(L0)
+    const hx = String(color ?? '').trim().toUpperCase(); const full = /^#[0-9A-F]{3}$/.test(hx) ? '#' + [...hx.slice(1)].map(c => c + c).join('') : hx;
+    if (!rules.textColorChoice.some(c => c.toUpperCase() === full)) throw new Error(`이 규격은 글자색 고정(${rules.textColorChoice.join(' 또는 ')} 중 하나)`);
+    roles = null;   // 모든 글자 같은 색
+  }
   const R = rootInfo(html); const els = fieldNodes(R.nodes, roles); if (!els.length) throw new Error('글자 요소가 없음');
   const E = edits(html);
   for (const n of els) {
@@ -423,6 +428,22 @@ export function fixLogoSize(html, logo, cap) {
   const E = edits(String(html)); E.replace(ln.index, ln.tag, withStyle(ln.tag, st));
   return { html: E.apply(), moves: [{ role: 'logo', scale: +f.toFixed(3) }] };
 }
+// ── 로고 보이는 크기 하한 자동 고침(11-27 이식 — 11-25 디자이너 「로고 너무 작아서 안 보임」, L1 logo-small): 로고 상자를 f 배로 키운다(비율 유지).
+//   후보 둘: 지금 모서리 기준(left·top 그대로 — right·bottom 기준이면 그 모서리) / 가운데 기준(left·top 을 늘어난 몫의 절반만큼 당김). 게이트가 재서 고른다
+export function fixLogoGrow(html, logo, f) {
+  if (!logo || !(f > 1)) return null;
+  const Rt = rootInfo(String(html ?? '')); if (!Rt) return null;
+  const ln = Rt.nodes.find(n => n.logo); if (!ln) return null;
+  const st0 = styleOf(ln.tag); const w = pxOf(st0, 'width'), h = pxOf(st0, 'height');
+  const grow = st => { if (w == null && h == null) return setDecl(st, 'width', `${r1(logo.w * f)}px`); if (w != null) st = setDecl(st, 'width', `${r1(w * f)}px`); if (h != null) st = setDecl(st, 'height', `${r1(h * f)}px`); return st; };
+  const out = [];
+  { const E = edits(String(html)); E.replace(ln.index, ln.tag, withStyle(ln.tag, grow(st0))); out.push({ html: E.apply(), moves: [{ role: 'logo-grow', scale: +f.toFixed(3), anchor: 'edge' }] }); }
+  const L = pxOf(st0, 'left'), T = pxOf(st0, 'top');
+  if (L != null || T != null) { let st = grow(st0); const dw = logo.w * (f - 1) / 2, dh = logo.h * (f - 1) / 2;
+    if (L != null) st = setDecl(st, 'left', `${r1(Math.max(0, L - dw))}px`); if (T != null) st = setDecl(st, 'top', `${r1(Math.max(0, T - dh))}px`);
+    const E = edits(String(html)); E.replace(ln.index, ln.tag, withStyle(ln.tag, st)); out.push({ html: E.apply(), moves: [{ role: 'logo-grow', scale: +f.toFixed(3), anchor: 'center' }] }); }
+  return out;
+}
 
 // ── 누끼 키비주얼 간격 자동 고침(11-09 6단계 r1 — 「4항-2 kv-overlap·asset-tight 글자·키비주얼」 반려 10건, 재요청(sonnet)이 거의 못 고침).
 //   주인공 상자(subject, 지면 좌표)가 글자 덩어리 오른쪽/아래에 있으면 키비주얼 요소를 먼 모서리(오른쪽·아래) 기준으로 줄여 간격을 만든다(비율 유지 — width·height 같이).
@@ -578,6 +599,9 @@ export function fixTextSize(html, byRole) {
 // ── 대비 자동 고침(11-09 6단계 r2 — 4.3:1 < 4.5:1 같은 경계 반려). 걸린 역할의 글자색을 바탕 밝기 반대 끝(흰 #FFFFFF / 먹 #111111)으로. 뱃지 안 글자는 둔다
 export function fixContrast(html, byRole, rules = null) {
   let out = String(html ?? ''); const moves = [];
-  for (const [role, color] of Object.entries(byRole ?? {})) { try { out = actTextColor(out, [role], color, rules); moves.push({ role, color }); } catch { return null; } }
+  for (const [role, color0] of Object.entries(byRole ?? {})) {
+    const color = rules?.textColorChoice?.length ? (String(color0).toUpperCase() === '#FFFFFF' ? '#FFFFFF' : '#000000') : color0;   // 11-27 리멤버 택1(먹 #111 → 검정 #000)
+    try { out = actTextColor(out, [role], color, rules); moves.push({ role, color }); } catch { return null; }
+  }
   return moves.length ? { html: out, moves } : null;
 }

@@ -20,7 +20,7 @@ test('rulesForSpec — 계약 rules 모양: 리멤버는 Pretendard 고정·로�
   assert.equal(r.w, 2240); assert.equal(r.h, 360);
   assert.deepEqual(r.fonts.allowed, ['Pretendard']); assert.equal(r.fonts.required, 'Pretendard');
   assert.equal(r.logo.count, 0); assert.ok(r.logo.forbidden);
-  assert.ok(r.backgroundBanned.includes('#FFFFFF')); assert.equal(r.textColors.main, '#000000');
+  assert.ok(r.backgroundBanned.includes('#FFFFFF')); assert.equal(r.textColors, null); assert.deepEqual(r.textColorChoice, ['#000000', '#FFFFFF']);   // 11-27: 리멤버는 검정 또는 흰색 택1(메인 검정 고정이 아니다)
   assert.deepEqual(r.textLimits.map(t => t.role), ['main', 'detail']);
   const i = rulesForSpec('instagram-feed-1080');
   assert.equal(i.logo.count, 1); assert.ok(i.fonts.allowed.length > 3); assert.equal(i.fonts.required, null);

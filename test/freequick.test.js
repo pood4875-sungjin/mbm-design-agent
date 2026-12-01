@@ -66,7 +66,7 @@ test('못 알아들으면 ok:false(통째로) · 절 나누기 · 색 이름 · 
   const row = H.replace('left:38px;top:300px', 'left:240px;top:270px'); const r = applyQuick(row, '가운데 정렬'); assert.ok(!r.ok && /같은 줄/.test(r.reason));
   // 라우트
   const q = quickFix({ html: H, instruction: '메인 크게', specId: 'google-gdn-580x400' }); assert.ok(q.ok && q.ms >= 0 && q.applied[0].kind === 'size');
-  const rem = quickFix({ html: H.replace('google-gdn-580x400', 'remember-main-top-pc'), instruction: '글자색 흰색', specId: 'remember-main-top-pc' }); assert.ok(!rem.ok && /글자색 고정/.test(rem.reason), '리멤버는 글자색 규정');
+  const rem = quickFix({ html: H.replace('google-gdn-580x400', 'remember-main-top-pc'), instruction: '글자색 빨간색', specId: 'remember-main-top-pc' }); assert.ok(!rem.ok && /글자색 고정/.test(rem.reason), '리멤버는 글자색 규정');
   const res = {}; const json = (r, c, b) => { r.code = c; r.body = b; };
   await handleFreeExtra({ method: 'POST', _body: { html: H, instruction: '로고 작게', specId: 'google-gdn-580x400' } }, res, { pathname: '/api/freedesign/quick' }, { json, readBody: req => Promise.resolve(Buffer.from(JSON.stringify(req._body))) });
   assert.equal(res.code, 200); assert.ok(res.body.ok && res.body.html.includes('width:80px'));
