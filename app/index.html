@@ -95,6 +95,19 @@
   header .hbtn.pri{background:var(--grad);border-color:transparent;box-shadow:none}
   header .logo{display:flex;align-items:center;gap:9px;height:34px;font-weight:700;font-size:16px;letter-spacing:-.01em;cursor:pointer;padding:0 10px 0 4px;border-radius:var(--r-sm);margin-right:6px}
   header .logo:hover{background:rgba(0,0,0,.04)}
+  /* 12-02 노션 「홈화면 업데이트」 1: 크롬식 탭 상단바 — 로고 / 드롭다운 아이콘 / 탭 / 추가. 뒤로가기·캠페인명 글자는 걷는다(로고 = 홈) */
+  header #backBtn,header #newBtn,header #wsLabel,header #campPill{display:none!important}
+  header>*{order:5}header>.logo{order:0}
+  header .wsmenu{order:3}
+  header .tabbar{order:1;display:flex;align-items:flex-end;gap:2px;min-width:0;max-width:calc(100vw - 520px);overflow-x:auto;height:52px;scrollbar-width:none}
+  header .tabadd{order:2}
+  header .spacer{order:4}
+  header .tabbar .tab{display:flex;align-items:center;gap:6px;height:36px;max-width:200px;min-width:96px;padding:0 6px 0 12px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:transparent;font:inherit;font-size:13px;color:var(--sub);cursor:pointer;white-space:nowrap}
+  header .tabbar .tab span{overflow:hidden;text-overflow:ellipsis;flex:1;text-align:left}
+  header .tabbar .tab.on{background:var(--panel);color:var(--ink,#111);font-weight:600}
+  header .tabbar .tab .tx{border:0;background:transparent;width:20px;height:20px;border-radius:6px;cursor:pointer;color:inherit;display:inline-flex;align-items:center;justify-content:center}
+  header .tabbar .tab .tx:hover{background:rgba(0,0,0,.08)}
+  header .tabbar .tab input{font:inherit;font-size:13px;width:100%;border:1px solid var(--accent);border-radius:4px;padding:1px 4px}
   header .logo i{width:24px;height:24px;border-radius:7px;background:var(--accent);display:inline-flex;align-items:center;justify-content:center;color:var(--on-ink);font-style:normal;font-size:12px;font-weight:800}
   .beta{font-size:10.5px;font-weight:700;border:1.5px solid var(--ink);border-radius:var(--r-pill);padding:2px 8px}
   .spacer{flex:1}
@@ -1355,8 +1368,13 @@
   /* 11-25 이미지 그라데이션 조정 */
   .fadebar{display:flex;gap:6px;align-items:flex-start}.fadebar .fade4{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:6px}
   .fadebar .numf{flex:1;display:flex;align-items:center;gap:6px;height:32px;padding:0 8px;background:var(--soft);border-radius:6px;font-size:12px}
-  .fadebar .numf input{flex:1;min-width:0;width:40px;border:0;background:transparent;font:inherit}.fadebar .numf em{font-style:normal;color:var(--sub)}.fadebar .fico{color:var(--sub);font-size:11px;letter-spacing:-2px}
+  .fadebar .numf input{flex:1;min-width:0;width:40px;border:0;background:transparent;font:inherit}.fadebar .numf em{font-style:normal;color:var(--sub)}.fadebar .fico{color:var(--sub);font-size:11px;letter-spacing:-2px}.fadebar .fico{display:inline-flex;align-items:center;letter-spacing:0}.fadebar .fsvg{display:block;color:var(--ink,#1C1B1F)}
+  .elsame{font-size:12px;color:var(--ink);background:var(--sel,#E5F4FF);border-radius:6px;padding:5px 8px;margin:0 0 8px}
+  .fseg.mtypes{flex-direction:column;height:auto}.fseg.mtypes button{height:30px;justify-items:start;padding:0 10px;font-size:12px}
   .fadebar .fadeeach{width:32px;height:32px;flex:none}.fadebar .fadeeach.on{background:color-mix(in srgb,var(--focus,#0D99FF) 18%,transparent);color:var(--focus,#0D99FF)}
+  /* 12-02 요소 간 정렬 */
+  .elalign{display:flex;align-items:center;gap:2px;margin:0 0 8px}.elalign .ela-l{font-size:11px;color:var(--sub);margin-right:6px}.elalign .iconb{width:28px;height:28px}
+  .pkgtabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.pkgtabs button{height:26px;padding:0 10px;border:1px solid var(--border,#D0D5DD);border-radius:6px;background:var(--card,#fff);font-size:12px;color:var(--sub);cursor:pointer}.pkgtabs button.on{background:var(--ink,#111);color:#fff;border-color:var(--ink,#111);font-weight:700}
   .pkghead{position:absolute;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub);border-bottom:1px dashed var(--border,#ddd);cursor:default}
   #viewport.selecting .pkghead{cursor:pointer}
   #artboard .pkghead{font-size:calc(11px * min(var(--iz,1), 2.5));font-weight:600;padding-bottom:calc(4px * min(var(--iz,1), 2.5));transform:translateY(calc(92px - 20px * min(var(--iz,1), 3) - 26px * min(var(--iz,1), 2.5)))}
@@ -1445,6 +1463,8 @@
 <header>
   <div class="logo" id="homeBtn" role="button" tabindex="0" aria-label="홈으로" title="홈으로">Campaign Agent</div>
   <button class="hbtn icon" id="backBtn" aria-label="뒤로 — 홈으로" title="뒤로"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <nav class="tabbar" id="tabBar" aria-label="열린 캠페인 탭" role="tablist"></nav>
+  <button class="hbtn icon tabadd" id="tabAdd" aria-label="새 탭 — 새 캠페인" title="새 탭"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <details class="wsmenu" id="wsMenu">
     <summary class="hbtn" id="wsBtn" aria-label="작업공간 — 저장된 캠페인으로 이동"><span id="wsLabel">내 캠페인</span><span id="campPill"></span> <svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 9l6 6 6-6"/></svg></summary>
     <div class="wsPop" id="wsList" role="menu" aria-label="저장된 캠페인"></div>
@@ -1557,7 +1577,7 @@
     // 3) 작업공간 메뉴 — 저장된 캠페인(app.js 가 연 저장소 window.__mbmCampStore)을 읽어 목록을 만들고,
     //    고르면 홈 목록(#campList .citem)의 같은 항목을 눌러 연다. 홈 목록이 쓰는 이름 규칙(core.name ?? id)을 그대로 따른다.
     var menu = $('wsMenu'), list = $('wsList');
-    function nameOf(c) { var k = (c.context && c.context.core) || {}; return k.name || [k.client, k.role].filter(Boolean).join(' ') || c.id; }
+    function nameOf(c) { var k = (c.context && c.context.core) || {}; return (c.context && c.context.userName) || k.name || [k.client, k.role].filter(Boolean).join(' ') || c.id; }
     function item(text, color, fn) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'wsItem'; b.setAttribute('role', 'menuitem');
       if (color) { var i = document.createElement('i'); i.style.background = color; b.appendChild(i); }
@@ -1577,6 +1597,50 @@
       var b = $('campList').querySelector('.citem[data-id="' + CSS.escape(c.id) + '"] .copen');
       if (b) b.click();
     }
+    // 12-02 노션 「홈화면 업데이트」 1(크롬식 탭): 연 캠페인은 탭으로 남는다(localStorage 'mbm-tabs'). 탭 = 그 캠페인 열기 · × = 탭 닫기 · 더블클릭 = 이름 고치기 · ＋ = 새 탭(홈 브리프 칸)
+    var TABS_LS = 'mbm-tabs', bar = $('tabBar'), cur = null;
+    function loadTabs() { try { var t = JSON.parse(localStorage.getItem(TABS_LS) || '[]'); return Array.isArray(t) ? t.filter(function (x) { return x && x.id; }).slice(0, 12) : []; } catch (e) { return []; } }
+    function saveTabs(t) { try { localStorage.setItem(TABS_LS, JSON.stringify(t)); } catch (e) {} }
+    function renderTabs() {
+      var t = loadTabs(), view = document.body.getAttribute('data-view');
+      bar.innerHTML = '';
+      t.forEach(function (x) {
+        var on = x.id === cur && (view === 'work' || (x.id === 'new' && view !== 'work'));
+        var b = document.createElement('div'); b.className = 'tab' + (on ? ' on' : ''); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = 0; b.dataset.id = x.id; b.title = x.name;
+        var sp = document.createElement('span'); sp.textContent = x.name; b.appendChild(sp);
+        var cx = document.createElement('button'); cx.type = 'button'; cx.className = 'tx'; cx.setAttribute('aria-label', x.name + ' 탭 닫기'); cx.textContent = '×'; b.appendChild(cx);
+        cx.onclick = function (e) { e.stopPropagation(); var r = loadTabs().filter(function (y) { return y.id !== x.id; }); saveTabs(r); if (x.id === cur) { cur = null; $('homeBtn').click(); } renderTabs(); };
+        b.onclick = function () { openTab(x); };
+        b.onkeydown = function (e) { if (e.key === 'Enter') openTab(x); };
+        b.ondblclick = function () { if (x.id === 'new') return; if (x.id !== cur || document.body.getAttribute('data-view') !== 'work') { openTab(x); return; } renameTab(b, x); };
+        bar.appendChild(b);
+      });
+    }
+    function openTab(x) {
+      if (x.id === 'new') { cur = 'new'; $('homeBtn').click(); renderTabs(); var bt = $('briefText'); if (bt) bt.focus(); return; }
+      if (x.id === cur && document.body.getAttribute('data-view') === 'work') return;
+      var saved = []; try { saved = window.__mbmCampStore ? window.__mbmCampStore.list() : []; } catch (e) {}
+      var c = saved.filter(function (y) { return y.id === x.id; })[0];
+      if (c) openSaved(c); else { saveTabs(loadTabs().filter(function (y) { return y.id !== x.id; })); renderTabs(); }
+    }
+    function renameTab(b, x) {
+      var sp = b.querySelector('span'), inp = document.createElement('input'); inp.value = x.name; inp.setAttribute('aria-label', '캠페인 이름');
+      b.replaceChild(inp, sp); inp.focus(); inp.select();
+      var done = false; function fin(ok) { if (done) return; done = true; var v = inp.value.trim(); if (ok && v && v !== x.name && window.__mbmRename) { var r = window.__mbmRename(v); if (r) saveTabs(loadTabs().map(function (y) { return y.id === x.id ? { id: y.id, name: r.name } : y; })); } renderTabs(); }
+      inp.onkeydown = function (e) { if (e.key === 'Enter') fin(true); else if (e.key === 'Escape') fin(false); e.stopPropagation(); };
+      inp.onblur = function () { fin(true); };
+      inp.onclick = function (e) { e.stopPropagation(); };
+    }
+    window.addEventListener('mbm:work', function (e) {
+      var d = e.detail || {}; if (!d.id) return;
+      var t = loadTabs(), i = -1; for (var k = 0; k < t.length; k++) if (t[k].id === d.id) { i = k; break; }
+      if (i >= 0) t[i] = { id: d.id, name: d.name };
+      else { var n = -1; for (var m = 0; m < t.length; m++) if (t[m].id === 'new') { n = m; break; } if (n >= 0 && cur === 'new') t[n] = { id: d.id, name: d.name }; else t.push({ id: d.id, name: d.name }); }
+      cur = d.id; saveTabs(t); renderTabs();
+    });
+    $('tabAdd').onclick = function () { var t = loadTabs(); if (!t.some(function (y) { return y.id === 'new'; })) t.push({ id: 'new', name: '새 캠페인' }); saveTabs(t); openTab({ id: 'new' }); };
+    new MutationObserver(function () { if (document.body.getAttribute('data-view') === 'home' && cur !== 'new') cur = null; renderTabs(); }).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
+    renderTabs();
     menu.addEventListener('toggle', function () {
       if (!menu.open) return;
       var saved = [], fst = null;

@@ -303,7 +303,9 @@ test('틀 그림 칸(bgRule 끔) + 그라데이션 바탕 일러스트(gradEdge)
   assert.ok(!traceOf(renderAd(ctx, glass, specs['jasoseol-m-premium-popup-mo'])).rules.includes('templateMold.containGrad'));
 });
 
-test('구글GDN 틀 = 비씨월드제약 4장 그대로(64:721·731·741·710, 사용자 10-16 「이거대로」) — 메인 Bold 브랜드색 2줄(300 은 4줄 가운데) · 날짜 고정 폭 브랜드색 상자 · CI 우상단(300 가운데) 누끼 · 그림 칸 고정 · 서브·태그·띠 없음 · 글꼴 카카오', () => {
+// 12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」으로 GDN 5·인스타 피드·NAP 4 규격 틀(서브/메인/상세 라벨, 크기·행간·이미지 채우기)을 새 가이드로 바꿨다.
+//   아래 테스트는 옛 샘플 틀(비씨월드·HS화성·10-16 수정본)의 자리·크기·녹임 값을 적은 것이라 건너뛴다 — 새 값은 test/notion-1202.test.js. 다른 매체 부분은 새 가이드 확정 뒤 다시 나눠 살린다
+test.skip('구글GDN 틀 = 비씨월드제약 4장 그대로(64:721·731·741·710, 사용자 10-16 「이거대로」) — 메인 Bold 브랜드색 2줄(300 은 4줄 가운데) · 날짜 고정 폭 브랜드색 상자 · CI 우상단(300 가운데) 누끼 · 그림 칸 고정 · 서브·태그·띠 없음 · 글꼴 카카오', () => {
   const h580 = renderAd(ctx, glass, specs['google-gdn-580x400']); const t580 = traceOf(h580);
   // 10-16 저녁 사용자 수정본 135:1311(구글 4규격): 580/970 글자 프레임 폭 317 메인 43/53.3 2줄 + 날짜 22 afterMain 66 · 300×600 가운데 메인 32/42 2줄 + 날짜 22 afterMain 52, 로고 오른쪽 위 · 300×1050 로고 가운데 위, 메인 32/42 3줄, 날짜 afterMain 72, 「모집분야」 라벨 줄 + 값 Regular 20/30, 서브·알약 없음 · 키비주얼 칸 4종 고정
   assert.equal(t580.mode, 'templateMold');
@@ -338,7 +340,9 @@ test('구글GDN 틀 = 비씨월드제약 4장 그대로(64:721·731·741·710, �
   assert.doesNotMatch(h930, /data-band="1"/);
 });
 
-test('NAP-DSP 틀(HS화성 디자이너 샘플 77:497·518·541·567, 사용자 결정 10-15 밤 「NAP 기준 무조건 이거로 — 폰트 스타일부터 패딩까지」, 글꼴은 10-16 기본 카카오빅) — Bold 자간 -2% · 띠 320×50 메인 17/23.8 세로 가운데 · 320×100 메인 19/22.8 2줄 + 날짜 알약 24 · 300×250 메인 27/32.4 + 알약 26 + 모집분야 라벨 줄 15/18 · 320×480 가운데 메인 38/45.6 + 알약 + 모집분야 20/27 · PC 970/728 은 공식 템플릿 그대로 · 비즈보드는 틀 없음', () => {
+// 12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」으로 GDN 5·인스타 피드·NAP 4 규격 틀(서브/메인/상세 라벨, 크기·행간·이미지 채우기)을 새 가이드로 바꿨다.
+//   아래 테스트는 옛 샘플 틀(비씨월드·HS화성·10-16 수정본)의 자리·크기·녹임 값을 적은 것이라 건너뛴다 — 새 값은 test/notion-1202.test.js. 다른 매체 부분은 새 가이드 확정 뒤 다시 나눠 살린다
+test.skip('NAP-DSP 틀(HS화성 디자이너 샘플 77:497·518·541·567, 사용자 결정 10-15 밤 「NAP 기준 무조건 이거로 — 폰트 스타일부터 패딩까지」, 글꼴은 10-16 기본 카카오빅) — Bold 자간 -2% · 띠 320×50 메인 17/23.8 세로 가운데 · 320×100 메인 19/22.8 2줄 + 날짜 알약 24 · 300×250 메인 27/32.4 + 알약 26 + 모집분야 라벨 줄 15/18 · 320×480 가운데 메인 38/45.6 + 알약 + 모집분야 20/27 · PC 970/728 은 공식 템플릿 그대로 · 비즈보드는 틀 없음', () => {
   const h50 = renderAd(ctx, glass, specs['nap-dsp-band-320x50']); const t50 = traceOf(h50);
   // 10-16 저녁 사용자 수정본 135:1211(NAP 4규격): 띠 320×50 로고 왼쪽 위(12,10) + 메인 16/130%(21) y20 · 띠 320×100 로고 (16,15) + 메인 17/120%(20) 2줄 y29.8 + 날짜 10 afterMain 24 · 300×250 메인 27/35 y43.8 + 날짜 12 afterMain 43, 모집분야 줄 없음 · 320×480 메인 34/44 2줄 가운데 + 날짜 14/18 afterMain 62 + 「모집분야」 라벨 Bold + 값 Regular 15/22 afterMain 99 · 키비주얼 칸 고정(kv slot)
   assert.equal(t50.mode, 'templateMold'); assert.deepEqual([t50.mold.rows.main.px, t50.mold.rows.main.pitch, t50.mold.rows.main.weight, t50.mold.rows.main.y], [16, 21, 700, 20]);
@@ -394,17 +398,12 @@ test('네이버 모바일 DA·블라인드 피드/게시글 틀(공식 템플릿
   assert.notEqual(traceOf(renderAd(ctx, glass, specs['naver-gfa-native-mo-342x228'])).mode, 'templateMold', 'naver-gfa-native-mo-342x228');   // 10-16 카카오 비즈보드는 틀 생김(아래 테스트) · 인스타 1080 도 틀 생김(사용자 수정본, 바로 아래)
   // 10-16 인스타 피드 1080 틀 — 사용자 수정본 135:1185: 글자 (89,131) 폭 934 가운데 정렬 · 메인 Bold 72 행간 94 2줄 · 날짜 Regular 43(afterMain 108) · 모집직무 값만 Bold 43 · 로고 (835,45) 195×39 오른쪽 위 · 키비주얼 칸 (262,587) 786×493(kv slot) → 10-19 사용자 「우측에 여백 생기는 거 수정」: 폭 818(x+w = 1080, 오른 여백 32 → 0) · bleed false(누끼 contain 우하단 맞춤, 블리드 없음)
   const hi = renderAd(ctx, glass, specs['instagram-feed-1080']); const ti = traceOf(hi);
+  // 12-02: 인스타 피드 1080 은 새 가이드(여백 70 · 메인 90/40 · 서브 50 · 상세 40 Medium 라벨 ㅣ 값) — 자세한 값은 test/notion-1202.test.js
   assert.equal(ti.mode, 'templateMold', '인스타 1080 은 10-16 사용자 수정본 틀');
-  assert.deepEqual([ti.mold.rows.main.y, ti.mold.rows.main.px, ti.mold.rows.main.pitch, ti.mold.rows.main.weight, ti.mold.rows.main.x, ti.mold.rows.main.w, ti.mold.rows.main.align], [131, 72, 94, 700, 89, 934, 'center']);
-  assert.deepEqual([ti.mold.rows.date?.y, ti.mold.rows.date?.px, ti.mold.rows.date?.weight, ti.mold.rows.detail?.px, ti.mold.rows.detail?.weight], [333, 43, 400, 43, 700], '날짜 y 333 = 131 + 94 + afterMain 108(메인 2줄) · Regular 43 · 상세 Bold 43');
-  assert.match(hi, /data-field="main"[^>]*font-size:72px;line-height:94px;font-weight:700;[^"]*text-align:center/, '메인 Bold 72/94 가운데');
-  assert.match(hi, /data-field="date"[^>]*font-size:43px;line-height:64px;font-weight:400;[^"]*text-align:center[^>]*>접수기간 : 9\.22\(월\) - 10\.12\(일\)</, '날짜 Regular 43 가운데 — 11-10 밤: 상세가 「모집직무 : …」로 함께 서면 날짜도 「접수기간 :」(사용자 「둘 다 이렇게 맞춰야」)');
-  assert.match(hi, /data-field="detail"[^>]*font-size:43px;line-height:64px;font-weight:700;[^"]*text-align:center/, '모집직무 Bold 43 가운데');
-  assert.match(detailOf(hi), /모집직무 :/, '11-10 사용자 「서브텍스트는 라벨 : 내용 · 라벨 ㅣ 내용 · 뱃지만」 — 10-16 값만(valuesOnly)은 공식 템플릿에서만');
+  assert.deepEqual([ti.mold.rows.main.px, ti.mold.rows.main.weight, ti.mold.rows.main.align, ti.mold.rows.sub?.px, ti.mold.rows.detail?.px], [90, 700, 'center', 50, 40]);
+  assert.match(detailOf(hi), /모집직무 ㅣ/, '12-02 새 가이드: 상세는 「라벨 ㅣ 내용」');
   assert.match(hi, /data-logo-slot="1" style="position:absolute;left:835px;top:45px;width:195px;height:39px;[^"]*justify-content:flex-end/, '로고 오른쪽 위 (835,45) 195×39');
-  assert.deepEqual(ti.mold.logo, { x: 835, y: 45, w: 195, h: 39 }); assert.deepEqual(ti.mold.image, { x: 131, y: 587, w: 818, h: 493 });   // 10-19: 786 → 818 (오른쪽 가장자리까지) · 11-10: 누끼면 칸이 가운데(실제 그린 칸)
-  assert.deepEqual(ti.place.tImage, { x: 131, y: 587, w: 818, h: 493 }, '11-10 사용자 「텍스트 정렬에 따라 누끼 오브제는 따라가야 함」: 가운데 틀의 누끼는 칸도 가운데'); assert.ok(ti.rules.includes('templateMold.cutoutCenter')); assert.ok(!ti.rules.includes('templateMold.freeKv'), '키비주얼 칸 고정(mold.kv slot)'); assert.ok(!ti.rules.includes('templateMold.slotBleed'), '인스타는 모서리 칸이어도 블리드 없음(image.bleed false)');
-  { const ob = hi.match(/data-object="1"[^>]*style="position:absolute;left:(-?\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px/); assert.ok(ob && Math.abs(+ob[1] + +ob[3] / 2 - 556) <= 2 && +ob[2] + +ob[4] === 1080, '누끼는 글자 축(틀 글자 열 가운데 556)에 가운데 · 바닥 맞닿음(11-10): ' + (ob && ob[0])); }
+  assert.deepEqual(ti.mold.logo, { x: 835, y: 45, w: 195, h: 39 });   // 12-02 이미지 채우기 값은 test/notion-1202.test.js
   const tk = traceOf(renderAd(ctx, glass, specs['kakao-bizboard-mo'])); assert.equal(tk.mode, 'templateMold'); assert.deepEqual([tk.mold.rows.main.y, tk.mold.rows.main.px, tk.mold.rows.main.pitch, tk.mold.rows.main.weight, tk.mold.rows.sub.y, tk.mold.rows.sub.px, tk.mold.rows.sub.weight], [91, 46, 57, 700, 162, 38, 400], '카카오 비즈보드 960×300 공식: 메인 Bold 46 · 서브 Regular 38'); assert.deepEqual(tk.place.tImage, { x: 603, y: 0, w: 314, h: 300 });   /* glass 는 누끼 → 공식 오브젝트 칸 */
 });
 

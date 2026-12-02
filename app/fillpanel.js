@@ -251,7 +251,9 @@ function imageHtml(S) {
   return `<div class="fpi-prev" style="${p.src ? `background-image:url(&quot;${esc(p.src)}&quot;)` : ''}">${p.src ? '' : '<span>이미지 없음</span>'}</div>
     <button type="button" class="btn" data-pi="pick" style="width:100%;margin-top:6px">${p.src ? '이미지 바꾸기' : '이미지 고르기'}</button><input type="file" accept="image/*" data-pi="file" hidden>
     <div class="fseg" role="group" aria-label="배치" style="margin-top:8px">${FITS.map(([k, n]) => `<button type="button" data-pifit="${k}" class="${p.fit === k ? 'on' : ''}" aria-pressed="${p.fit === k}">${n}</button>`).join('')}</div>
-    ${p.fit === 'tile' ? `<label class="fpi-r"><span>반복 크기</span><input type="range" min="10" max="100" value="${p.tile ?? 30}" data-pir="tile" aria-label="반복 크기(짧은 변 %)"><b>${p.tile ?? 30}%</b></label>` : ''}
+    ${p.fit === 'tile' ? `<label class="fpi-r"><span>반복 크기</span><input type="range" min="10" max="100" value="${p.tile ?? 30}" data-pir="tile" aria-label="반복 크기(짧은 변 %)"><b>${p.tile ?? 30}%</b></label>
+    <div class="fseg" role="group" aria-label="반복 방향" style="margin-top:6px">${[['', '전체'], ['x', '가로만'], ['y', '세로만']].map(([k, n]) => `<button type="button" data-pirep="${k}" class="${(p.rep ?? '') === k ? 'on' : ''}" aria-pressed="${(p.rep ?? '') === k}">${n}</button>`).join('')}</div>`
+      : `<label class="fpi-r"><span>크기</span><input type="range" min="50" max="300" step="5" value="${p.scale ?? 100}" data-pir="scale" aria-label="배경 이미지 크기(%)"><b>${p.scale ?? 100}%</b></label>`}
     <label class="fpi-r"><span>가로 위치</span><input type="range" min="0" max="100" value="${p.x ?? 50}" data-pir="x" aria-label="가로 위치(%)"><b>${p.x ?? 50}%</b></label>
     <label class="fpi-r"><span>세로 위치</span><input type="range" min="0" max="100" value="${p.y ?? 50}" data-pir="y" aria-label="세로 위치(%)"><b>${p.y ?? 50}%</b></label>`;
 }
@@ -340,6 +342,7 @@ function wirePop(el, S) {
     el.querySelector('[data-pi="pick"]').onclick = () => file.click();
     file.onchange = async () => { const f = file.files?.[0]; if (!f) return; const src = await readImage(f); if (!src) return; S.p = { ...S.p, src, name: f.name.slice(0, 80) }; commit(el, S, '배경 이미지 넣기'); };
     el.querySelectorAll('[data-pifit]').forEach(b => b.onclick = () => { S.p = { ...S.p, fit: b.dataset.pifit }; commit(el, S, '배경 이미지 배치'); });
+    el.querySelectorAll('[data-pirep]').forEach(b => b.onclick = () => { const { rep, ...rest } = S.p; S.p = b.dataset.pirep ? { ...rest, rep: b.dataset.pirep } : rest; commit(el, S, '배경 이미지 반복 방향'); });   // 12-02 노션 「배경 이미지」 보완(좌우만 반복)
     el.querySelectorAll('[data-pir]').forEach(r => { r.oninput = () => { S.p = { ...S.p, [r.dataset.pir]: +r.value }; r.nextElementSibling.textContent = `${r.value}%`; live(S); }; r.onchange = () => commit(el, S, '배경 이미지 위치·크기'); });
   }
 }

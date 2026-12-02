@@ -109,39 +109,45 @@
             "colorDark": "#FFFFFF",
             "kv": "slot",
             "rows": {
+              "sub": {
+                "y": 110,
+                "px": 50,
+                "pitch": 65.0,
+                "weight": 700,
+                "lines": 1,
+                "x": 70,
+                "w": 940,
+                "pxMin": 40,
+                "align": "center"
+              },
               "main": {
-                "y": 131,
-                "px": 72,
-                "pitch": 94,
+                "y": 189.0,
+                "px": 90,
+                "pitch": 117.0,
                 "weight": 700,
                 "lines": 2,
-                "ls": -2.5,
-                "w": 934,
-                "note": "자간 −1.8px/72 = −2.5%"
-              },
-              "date": {
-                "y": 333,
-                "afterMain": 108,
-                "px": 43,
-                "pitch": 64,
-                "weight": 400,
-                "lines": 1,
-                "w": 934,
-                "note": "메인 마지막 줄 + 94 + gap 14 = afterMain 108 → 2줄이면 333"
+                "x": 70,
+                "w": 940,
+                "pxMin": 40,
+                "align": "center"
               },
               "detail": {
-                "y": 437,
-                "afterMain": 212,
-                "px": 43,
-                "pitch": 64,
-                "weight": 700,
-                "lines": 2,
-                "w": 934,
-                "valuesOnly": true,
+                "afterMain": 157.0,
+                "px": 40,
+                "pitch": 64.0,
+                "weight": 500,
+                "labelWeight": 500,
+                "labelSep": " ㅣ",
+                "lines": 3,
+                "x": 70,
+                "w": 940,
                 "items": [
+                  "접수기간",
                   "모집직무"
                 ],
-                "note": "라벨 없이 직무 값만 가운데 2줄(수정본) — 날짜 아래 gap 40: afterMain = 마지막 메인 줄 top 기준 94 + 14 + 64 + 40 = 212 → 2줄이면 437(끝 565, 키비주얼 칸 587 위)"
+                "pxMin": 32,
+                "align": "center",
+                "y": 463.0
               }
             },
             "logo": {
@@ -154,15 +160,43 @@
               "note": "수정본 (835,44.9) 195×38.5 — 오른쪽·위 여백 50"
             },
             "image": {
-              "x": 262,
-              "y": 587,
-              "w": 818,
-              "h": 493,
-              "bleed": false,
-              "note": "수정본 키비주얼 상자 (262,587) 786×493 은 오른 여백 32 — 10-19 사용자 「우측에 여백 생기는 거 수정」: 폭 818(x+w = 1080) 로 오른쪽 가장자리까지. 누끼 contain 우하단 맞춤(bleed false: 모서리 칸이어도 NAP·블라인드식 블리드 없음) · 사진 cover"
+              "x": 0,
+              "y": 680,
+              "w": 1080,
+              "h": 400,
+              "fill": "width",
+              "note": "12-02 이미지 채우기 축 — 가로형 배너는 세로(높이) 기준, 세로형은 가로(폭) 기준으로 꽉"
             },
             "seasonMain": true,
-            "seasonMainNote": "수정본 메인 「2024 ABL생명 / 신입사원 공개채용」 — 정사각이라도 시즌 포함 메인 사다리(mainWide)를 먼저"
+            "seasonMainNote": "수정본 메인 「2024 ABL생명 / 신입사원 공개채용」 — 정사각이라도 시즌 포함 메인 사다리(mainWide)를 먼저",
+            "rowsBefore1202": {
+              "main": {
+                "y": 131,
+                "px": 72,
+                "pitch": 94,
+                "weight": 700,
+                "lines": 2
+              },
+              "date": {
+                "y": 333,
+                "px": 43,
+                "pitch": 64,
+                "weight": 400,
+                "lines": 1
+              },
+              "detail": {
+                "y": 437,
+                "px": 43,
+                "pitch": 64,
+                "weight": 700,
+                "lines": 2
+              }
+            },
+            "labels": {
+              "period": "모집기간",
+              "role": "모집직무"
+            },
+            "note1202": "12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」: 서브 / 메인 / 상세(라벨 ㅣ 값) — 메인·서브 행간 130% Bold, 상세 160% Medium, 최소 크기(pxMin)만 제한"
           }
         }
       },

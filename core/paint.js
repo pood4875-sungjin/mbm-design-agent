@@ -3,7 +3,7 @@
 //   칠 한 장 paint:
 //     { type:'solid',  color:'#RRGGBB', opacity:0~100, hidden? }
 //     { type:'linear'|'radial', angle, stops:[{ color, pos:0~100, a?:0~99 }], opacity, hidden? }   — a = 정지점 불투명도 %(100 이면 생략)
-//     { type:'image',  src, fit:'cover'|'contain'|'tile', tile:10~100, x, y, opacity, hidden?, name? }   — 배경에만
+//     { type:'image',  src, fit:'cover'|'contain'|'tile', tile:10~100, x, y, scale?:50~300(%, 12-02), rep?:'x'|'y'(반복 방향, 12-02), opacity, hidden?, name? }   — 배경에만
 //   각진(angular)·다이아몬드는 없다: SVG 내보내기(피그마 편집용)로 옮길 수 없다(core/gradient.js 와 같은 이유).
 //   순수 함수만 — 렌더러(core/renderers/ad.js 배경 층) · 요소 편집(core/elementedit.js 글자·상자 칠) · 앱 패널(app/fillpanel.js)이 같이 쓴다
 import { normGradient, normAngle, GRAD_MAX_STOPS, gradientCssWith } from './gradient.js';
@@ -29,7 +29,7 @@ export function normPaint(p, { allowImage = false, opaque = false, allowKv = fal
   if (p.type === 'image') {
     if (!allowImage || typeof p.src !== 'string' || !/^(data:image\/|https?:|file:|blob:)/.test(p.src)) return null;
     const num = (x, lo, hi, d) => Number.isFinite(+x) ? clamp(+x, lo, hi) : d;
-    return { type: 'image', src: p.src, fit: ['cover', 'contain', 'tile'].includes(p.fit) ? p.fit : 'cover', tile: num(p.tile, 10, 100, 30), x: num(p.x, 0, 100, 50), y: num(p.y, 0, 100, 50), ...base, ...(p.name ? { name: String(p.name).slice(0, 80) } : {}) };
+    return { type: 'image', src: p.src, fit: ['cover', 'contain', 'tile'].includes(p.fit) ? p.fit : 'cover', tile: num(p.tile, 10, 100, 30), x: num(p.x, 0, 100, 50), y: num(p.y, 0, 100, 50), ...(num(p.scale, 50, 300, 100) !== 100 ? { scale: num(p.scale, 50, 300, 100) } : {}), ...(['x', 'y'].includes(p.rep) ? { rep: p.rep } : {}), ...base, ...(p.name ? { name: String(p.name).slice(0, 80) } : {}) };
   }
   const { stops: _s, ...geo } = normGradient({ ...p }) ?? {}; const g = normGradient({ ...p }); if (!g) return null;
   return { ...geo, stops: opaque ? g.stops.map(({ a, ...s }) => s) : g.stops, ...base };

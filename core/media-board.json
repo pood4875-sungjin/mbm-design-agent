@@ -46,7 +46,8 @@
         { "id": "naver-gfa", "frames": {
           "rules":   { "title": "네이버GFA01(소재 제작 규정/제작가이드&예시)", "node": null, "review": { "status": "todo" } },
           "guide":   { "same": "rules" },
-          "rejects": { "title": "네이버GFA 소재 반려 이슈 사례", "node": null, "review": { "status": "todo" } } } }
+          "rejects": { "title": "네이버GFA 소재 반려 이슈 사례", "node": null, "review": { "status": "todo" } } } },
+        { "id": "demandgen", "frames": { "rules": null, "guide": null, "rejects": null }, "note": "12-02 노션 새 매체 — 보드 프레임 없음, 가이드 = 노션 첨부 엑셀 「구글 Demand Gen 이미지형」" }
       ]
     },
     {

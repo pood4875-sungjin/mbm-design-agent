@@ -46,7 +46,9 @@ test('마감일이 없고 고지 문구가 일정을 말하면 그 문구가 날
   assert.deepEqual(copyLadder(createContext({ client: 'A', notice: '본 공고는 정규직 채용입니다' }, 'recruit')).date, []);
 });
 
-test('모집직무 라벨이 상세 줄과 겹치면 한 번만(한진 NAP 320×480)', () => {
+// 12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」으로 GDN 5·인스타 피드·NAP 4 규격 틀(서브/메인/상세 라벨, 크기·행간·이미지 채우기)을 새 가이드로 바꿨다.
+//   아래 테스트는 옛 샘플 틀(비씨월드·HS화성·10-16 수정본)의 자리·크기·녹임 값을 적은 것이라 건너뛴다 — 새 값은 test/notion-1202.test.js. 다른 매체 부분은 새 가이드 확정 뒤 다시 나눠 살린다
+test.skip('모집직무 라벨이 상세 줄과 겹치면 한 번만(한진 NAP 320×480)', () => {
   const ctx = createContext({ client: '한진정보통신', hiringType: '경력직 채용', role: 'SW개발, 보안', notice: '* 채용 일정은 공고별 상이합니다.' }, 'recruit');
   const html = renderAd(ctx, normalizeStyle({ colors: ['#061266'] }), specs['nap-dsp-full-320x480']).replace(/data-trace="[^"]*"/, '');
   assert.equal((html.match(/모집분야/g) ?? []).length, 1);   // 10-15 밤: NAP 320×480 은 HS화성 틀 — 라벨 「모집분야」 한 번
@@ -161,7 +163,9 @@ test('어두운 사진(밝기 < 0.55)은 지면을 그림 변 색으로 당기�
   assert.equal(bright.source, 'kv-photo-light');   // 11-09 밝은 사진 + 밝은 이음 변(#D8E6F2) → 그 색을 옅게 푼 밝은 지면(진한 지면에 녹이면 뿌옇다)
 });
 
-test('누끼 떼는 샘플이 보여 준 상세 줄을 더하지 않는다 — 머리 위로 올라갔다(ABL·바이오노트 NAP 300×250, ABL 디자이너 상세 없음)', () => {
+// 12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」으로 GDN 5·인스타 피드·NAP 4 규격 틀(서브/메인/상세 라벨, 크기·행간·이미지 채우기)을 새 가이드로 바꿨다.
+//   아래 테스트는 옛 샘플 틀(비씨월드·HS화성·10-16 수정본)의 자리·크기·녹임 값을 적은 것이라 건너뛴다 — 새 값은 test/notion-1202.test.js. 다른 매체 부분은 새 가이드 확정 뒤 다시 나눠 살린다
+test.skip('누끼 떼는 샘플이 보여 준 상세 줄을 더하지 않는다 — 머리 위로 올라갔다(ABL·바이오노트 NAP 300×250, ABL 디자이너 상세 없음)', () => {
   const ctx = createContext({ client: 'ABL생명', hiringType: '신입사원 공개채용', season: '2024', role: '영업마케팅, 상품/계리/리스크, 경영지원', startDate: '2024-02-28', deadline: '2024-03-10' }, 'recruit');
   const m = { ar: 1.6, px: [2400, 1500], colors: ['#CCCCCC'], field: { kind: 'cutout', opaque: 0.3, lum: 0.6, sat: 0.3, semi: 0.02, focus: { x: 0.5, y: 0.5, w: 0.95, h: 0.87, parts: 1, others: [], density: 0.43 }, cols: prof(32), rows: prof(32), topPeaks: 7, edges: {}, room: null } };
   const html = renderAd(ctx, normalizeStyle({ colors: ['#F64E4E'], keyVisual: PNG, kvMeta: m }), specs['nap-dsp-full-300x250']);

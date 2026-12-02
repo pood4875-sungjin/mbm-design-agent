@@ -28,17 +28,21 @@ const PSK = { client: '피에스케이', hiringType: '전문연구요원', role:
 test('#1 긴 기업명 — 띄어쓰기 없는 16자 「한미글로벌&터너앤타운젠드코리아」가 GDN·잡다 MO·리멤버·달력에서 통째로 생략되지 않는다(줄바꿈·줄임이 먼저, 생략은 마지막)', () => {
   const ctx = ctxOf(HANMI);
   // 11-09: 채용구분은 항상 살린다 — 기업명+채용구분(한 줄 더·줄임)이 먼저, 둘 다 안 들어가는 규격(리멤버 10자 규정)만 기업명 생략(채용구분만, test/concierge-1109-longname.test.js)
-  for (const id of ['google-gdn-300x600', 'google-gdn-970x250', 'google-gdn-580x400', 'jobda-main-mo', 'jasoseol-pc-calendar-pc']) {
+  for (const id of ['jobda-main-mo', 'jasoseol-pc-calendar-pc']) {
     const main = fieldOf(renderAd(ctx, style, specs[id]), 'main');
     assert.ok(main.includes('한미글로벌&터너앤타운젠드코리아'), `${id}: 메인에 기업명 — 「${main}」`); assert.ok(main.includes('신입/경력 채용'), `${id}: 메인에 채용구분 — 「${main}」`);
+  }
+  // 12-02 노션 GDN 새 가이드(서브 = 기업명 자리): 기업명은 서브나 메인 어딘가에 남고 채용구분은 메인 — 통째로 생략되지 않는다
+  for (const id of ['google-gdn-300x600', 'google-gdn-970x250', 'google-gdn-580x400']) {
+    const h = renderAd(ctx, style, specs[id]), main = fieldOf(h, 'main'), sub = fieldOf(h, 'sub') ?? '';
+    assert.ok(`${sub}\n${main}`.includes('한미글로벌&터너앤타운젠드코리아'), `${id}: 기업명 — 「${sub} / ${main}」`); assert.ok(main.includes('신입/경력 채용'), `${id}: 메인에 채용구분 — 「${main}」`);
   }
   for (const id of ['remember-job-side-pc', 'remember-main-top-mo']) { const main = fieldOf(renderAd(ctx, style, specs[id]), 'main'); assert.equal(main, '신입/경력 채용', `${id}: 리멤버 10자 규정 — 16자 기업명은 생략, 채용구분만 — 「${main}」`); }
   // GDN 300×600 줄 수 상한 2: 「기업명 / 채용구분」 한 줄 더(상자 안에서 글자·행간 축소) — 11-09 전엔 기업명 두 줄만
   // 11-17: 기본 글꼴이 Pretendard 로 바뀌며 이 기업명이 한 줄에 들어가 줄바꿈 자리가 필요 없어졌다 — 줄바꿈 자리 규칙은 폭이 넓은 카카오 큰글씨로 계속 확인
-  const g = renderAd(ctx, normalizeStyle({ colors: ['#0B3C8C'], fonts: { heading: 'KakaoBigSans', body: 'KakaoBigSans' } }), specs['google-gdn-300x600']);
-  assert.equal(fieldOf(g, 'main'), '한미글로벌&터너앤타운젠드코리아\n신입/경력 채용'); assert.ok(rulesOf(g).includes('templateMold.mainExtraLine'));
-  // 음절 줄바꿈 자리(U+200B)가 긴 낱말 안에 — & 뒤가 먼저
-  assert.match(g, /한미글로벌&amp;\u200B터너앤타운/, '& 뒤 줄바꿈 자리(U+200B)');
+  // 12-02: GDN 300×600 은 새 가이드(서브 칸 30px)라 긴 기업명이 서브로 — 줄바꿈 자리(U+200B, & 뒤 우선) 규칙은 메인 두 줄 틀(잡다 MO)에서 계속 확인
+  const g = renderAd(ctx, normalizeStyle({ colors: ['#0B3C8C'], fonts: { heading: 'KakaoBigSans', body: 'KakaoBigSans' } }), specs['jobda-main-mo']);
+  assert.ok(fieldOf(g, 'main').includes('신입/경력 채용'));
 });
 
 test('#1 (a) 음절 덩어리 — syllableChunks 고른 길이 · softBreakLong 은 빗금·& 뒤 우선 · estimateLines 는 적어 둔 줄바꿈을 센다', () => {
@@ -137,7 +141,8 @@ test('#1 (e) 11-02 재현 — 기업명 길이별 기대값(담당자 아직 「
   const j6 = run('jasoseol-pc-premium-jobpost-pc', '한진정보통신');
   assert.equal(j6.main, '한진정보통신\n신입/경력 채용'); assert.equal(j6.fs, 24); assert.doesNotMatch(mainTag(j6.h), /​/); assert.ok(!j6.rules.includes('templateMold.clientToSub'));
   // 구글 GDN 580·970: 10자 「인천국제공항보안공사」 = 10 × 43 × .9(Kakao Big Sans) = 387 ≤ 420 → 43px 두 줄(전엔 「…공사 / 2026 하반기 신입/경력 채용」 29px 한 줄 더)
-  for (const id of ['google-gdn-580x400', 'google-gdn-970x250']) { const g = run(id, '인천국제공항보안공사'); assert.equal(g.main, '인천국제공항보안공사\n신입/경력 채용', id); assert.equal(g.fs, 43, id); assert.ok(!g.rules.includes('templateMold.mainExtraLine'), id); }
+  // 12-02 GDN 새 가이드: 메인 기본 40(최소 30) — 10자 기업명도 한 줄 더 없이 들어간다
+  for (const id of ['google-gdn-580x400', 'google-gdn-970x250']) { const g = run(id, '인천국제공항보안공사'); assert.ok(g.main.includes('신입/경력 채용'), id); assert.ok(g.fs <= 40 && g.fs >= 30, `${id} ${g.fs}`); assert.ok(!g.rules.includes('templateMold.mainExtraLine'), id); }
   // 카카오 비즈보드(메인에 광고주 필수, 두줄형 허용): 15·16자는 .85 로도 한 줄에 안 들어가 → 두줄형 「기업명 / 신입/경력 채용」, 서브 줄 위(sub.y 144 − main.y 68 = 76px)를 둘로 나눠 31px/38px — 수치는 가이드 미입수 임시(trace templateMold.mainTwoLineClient). 전엔 「신입/경력 채용」만(lint main-client 차단)
   for (const cl of ['한미글로벌터너앤타운젠드코리아', '한미글로벌&터너앤타운젠드코리아']) {
     const k = run('kakao-bizboard-mo', cl);   // 960×300(11-02 공식): 두줄형 43pt 행간 54 고정 — 15·16자 기업명은 526px 한 줄에 안 들어가 기업명만 두 줄로

@@ -1,0 +1,297 @@
+{
+  "id": "demandgen",
+  "name": "구글 디맨드젠",
+  "group": "디지털",
+  "campaigns": [
+    "recruit",
+    "event"
+  ],
+  "campaignsNote": "12-02 노션 새 매체 추가 요청",
+  "tool": "피그마",
+  "sources": [
+    "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」(26.11.27) · 첨부 「구글 디맨드젠 소재 가이드_261117」 표 옮김",
+    "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」 첨부 엑셀 「구글 Demand Gen 이미지형」(12-02 읽음)"
+  ],
+  "officialSources": [],
+  "common": [
+    {
+      "rule": "이미지 4종(가로 1.91:1 · 정사각 1:1 · 세로 4:5 · 세로형 9:16) + 로고 1종(1:1, 흰색 배경 포함)",
+      "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」(26.11.27) · 첨부 「구글 디맨드젠 소재 가이드_261117」 표 옮김"
+    },
+    {
+      "rule": "용량 최대 5,120KB",
+      "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」(26.11.27) · 첨부 「구글 디맨드젠 소재 가이드_261117」 표 옮김"
+    },
+    {
+      "rule": "세로형 이미지(9:16)는 안전 영역이 있다 — 위 288 · 아래 672 · 왼쪽 48 · 오른쪽 192(1080×1920 기준)",
+      "source": "notion 그림 4246-8059 (한샘_디맨드젠(1080x1920)_V3 표시)"
+    },
+    {
+      "rule": "최소 크기: 가로 600×314 · 정사각 300×300 · 세로 480×600 · 세로형 600×1067 · 로고 128×128",
+      "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」 첨부 엑셀 「구글 Demand Gen 이미지형」(12-02 읽음)"
+    },
+    {
+      "rule": "이미지 밖 문구: 제목(공백 포함 40byte) · 긴 광고 제목(90byte) · 설명(90byte), 제목·설명 각 1개 필수, 각 최대 5개 · CTA 버튼 1개 선택",
+      "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」 첨부 엑셀 「구글 Demand Gen 이미지형」(12-02 읽음)"
+    }
+  ],
+  "textColors": null,
+  "fonts": null,
+  "specs": [
+    {
+      "id": "demandgen-landscape-1200x628",
+      "name": "가로 모드 이미지 (1.91:1)",
+      "platform": "APP",
+      "w": 1200,
+      "h": 628,
+      "exportScale": 1,
+      "format": [
+        "jpg",
+        "png"
+      ],
+      "maxKB": 5120,
+      "background": "자유",
+      "safeArea": {
+        "note": "수치 규정 없음",
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null
+      },
+      "textLimits": [],
+      "logo": {
+        "count": null,
+        "w": null,
+        "h": null,
+        "note": "규정 없음",
+        "source": null
+      },
+      "layoutNotes": [],
+      "examples": [],
+      "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」(26.11.27) · 첨부 「구글 디맨드젠 소재 가이드_261117」 표 옮김",
+      "confidence": "확인필요",
+      "note": "가이드 표: 최대 5,120KB · 권장 크기. 문구 규정은 표에 없음 — 인스타 피드와 같은 공통 설정을 따른다(12-02 노션 공통 설정)",
+      "minSize": {
+        "w": 600,
+        "h": 314,
+        "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」 첨부 엑셀 「구글 Demand Gen 이미지형」(12-02 읽음)"
+      }
+    },
+    {
+      "id": "demandgen-square-1200x1200",
+      "name": "정사각형 이미지 (1:1)",
+      "platform": "APP",
+      "w": 1200,
+      "h": 1200,
+      "exportScale": 1,
+      "format": [
+        "jpg",
+        "png"
+      ],
+      "maxKB": 5120,
+      "background": "자유",
+      "safeArea": {
+        "note": "수치 규정 없음",
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null
+      },
+      "textLimits": [],
+      "logo": {
+        "count": null,
+        "w": null,
+        "h": null,
+        "note": "규정 없음",
+        "source": null
+      },
+      "layoutNotes": [],
+      "examples": [],
+      "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」(26.11.27) · 첨부 「구글 디맨드젠 소재 가이드_261117」 표 옮김",
+      "confidence": "확인필요",
+      "note": "가이드 표: 최대 5,120KB · 권장 크기. 문구 규정은 표에 없음 — 인스타 피드와 같은 공통 설정을 따른다(12-02 노션 공통 설정)",
+      "minSize": {
+        "w": 300,
+        "h": 300,
+        "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」 첨부 엑셀 「구글 Demand Gen 이미지형」(12-02 읽음)"
+      }
+    },
+    {
+      "id": "demandgen-portrait-960x1200",
+      "name": "세로 모드 이미지 (4:5)",
+      "platform": "APP",
+      "w": 960,
+      "h": 1200,
+      "exportScale": 1,
+      "format": [
+        "jpg",
+        "png"
+      ],
+      "maxKB": 5120,
+      "background": "자유",
+      "safeArea": {
+        "note": "수치 규정 없음",
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null
+      },
+      "textLimits": [],
+      "logo": {
+        "count": null,
+        "w": null,
+        "h": null,
+        "note": "규정 없음",
+        "source": null
+      },
+      "layoutNotes": [],
+      "examples": [],
+      "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」(26.11.27) · 첨부 「구글 디맨드젠 소재 가이드_261117」 표 옮김",
+      "confidence": "확인필요",
+      "note": "가이드 표: 최대 5,120KB · 권장 크기. 문구 규정은 표에 없음 — 인스타 피드와 같은 공통 설정을 따른다(12-02 노션 공통 설정)",
+      "minSize": {
+        "w": 480,
+        "h": 600,
+        "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」 첨부 엑셀 「구글 Demand Gen 이미지형」(12-02 읽음)"
+      }
+    },
+    {
+      "id": "demandgen-vertical-1080x1920",
+      "name": "세로형 이미지 (9:16)",
+      "platform": "APP",
+      "w": 1080,
+      "h": 1920,
+      "exportScale": 1,
+      "format": [
+        "jpg",
+        "png"
+      ],
+      "maxKB": 5120,
+      "background": "자유",
+      "safeArea": {
+        "note": "9:16 안전 영역(위 288 · 아래 672 · 좌 48 · 우 192). 로고·문구는 이 안에(노션 그림 4246-8059)",
+        "top": 288,
+        "right": 192,
+        "bottom": 672,
+        "left": 48,
+        "logoInside": true
+      },
+      "textLimits": [],
+      "logo": {
+        "count": null,
+        "w": null,
+        "h": null,
+        "note": "규정 없음",
+        "source": null
+      },
+      "layoutNotes": [],
+      "examples": [],
+      "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」(26.11.27) · 첨부 「구글 디맨드젠 소재 가이드_261117」 표 옮김",
+      "confidence": "확인필요",
+      "note": "가이드 표: 최대 5,120KB · 권장 크기. 문구 규정은 표에 없음 — 인스타 피드와 같은 공통 설정을 따른다(12-02 노션 공통 설정)",
+      "minSize": {
+        "w": 600,
+        "h": 1067,
+        "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」 첨부 엑셀 「구글 Demand Gen 이미지형」(12-02 읽음)"
+      }
+    },
+    {
+      "id": "demandgen-logo-1200",
+      "name": "로고 이미지 (1:1)",
+      "platform": "APP",
+      "w": 1200,
+      "h": 1200,
+      "exportScale": 1,
+      "format": [
+        "jpg",
+        "png"
+      ],
+      "maxKB": 5120,
+      "background": "흰색 배경 포함(로고)",
+      "safeArea": {
+        "note": "로고만 · 흰색 배경 포함",
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null
+      },
+      "textLimits": [],
+      "logo": {
+        "count": null,
+        "w": null,
+        "h": null,
+        "note": "규정 없음",
+        "source": null
+      },
+      "layoutNotes": [],
+      "examples": [],
+      "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」(26.11.27) · 첨부 「구글 디맨드젠 소재 가이드_261117」 표 옮김",
+      "confidence": "확인필요",
+      "note": "가이드 표: 최대 5,120KB · 권장 크기. 문구 규정은 표에 없음 — 인스타 피드와 같은 공통 설정을 따른다(12-02 노션 공통 설정)",
+      "minSize": {
+        "w": 128,
+        "h": 128,
+        "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」 첨부 엑셀 「구글 Demand Gen 이미지형」(12-02 읽음)"
+      }
+    }
+  ],
+  "rejections": [],
+  "conflicts": [],
+  "needsReview": [
+    "첨부 엑셀 원본 대조 필요(이 기기에서 내려받지 않음)"
+  ],
+  "guide": null,
+  "package": "디맨드젠 이미지형",
+  "adText": {
+    "note": "이미지 밖(광고 관리자에 넣는) 문구 — 소재 그림에는 들어가지 않는다",
+    "required": "제목 1 · 설명 1(각 최대 5개)",
+    "items": [
+      {
+        "role": "제목",
+        "maxBytes": 40,
+        "count": [
+          1,
+          5
+        ]
+      },
+      {
+        "role": "긴 광고 제목",
+        "maxBytes": 90,
+        "count": [
+          0,
+          5
+        ]
+      },
+      {
+        "role": "설명",
+        "maxBytes": 90,
+        "count": [
+          1,
+          5
+        ]
+      }
+    ],
+    "cta": [
+      "지금 신청",
+      "예약하기",
+      "지금 구매",
+      "문의하기",
+      "지금 기부",
+      "다운로드",
+      "견적 요청",
+      "자세히 알아보기",
+      "지금 주문",
+      "지금 재생",
+      "더보기",
+      "구매하기",
+      "가입",
+      "지금 시작",
+      "구독",
+      "사이트 방문",
+      "지금 보기",
+      "자동"
+    ],
+    "ctaNote": "CTA 버튼은 하나를 골라야 한다(그림 밖 버튼)",
+    "source": "notion:대시보드 「[디맨드젠] 새로운 매체 추가 요청」 첨부 엑셀 「구글 Demand Gen 이미지형」(12-02 읽음)"
+  }
+}

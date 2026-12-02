@@ -159,11 +159,21 @@ export function extractRecruit(text, now = new Date()) {
   }
   // 11-18 노션 「영문 고객사명 자동 인식 오류」(AK PLAZA): 채용 구절이 둘째 줄이고 첫 줄이 이름 한 줄뿐이면 그 줄이 고객사다 —
   //   날짜·라벨(:)·채용 낱말·문장 부호가 없고 4낱말 이하. 「AK PLAZA ⏎ 경력 전문직 채용 모집 ⏎ 지원기간: …」
-  if (!out.client && ci > 0) {
+  //   12-02 노션 재확인(11-30 「보완필요」): 첫 줄이 영문 한 낱말(「Coupang ⏎ 물류 신입 채용」)이면 채용 구절 앞 한글 낱말(「물류」 — 직무)이 고객사로 잡혔다.
+  //   첫 줄이 한글 없는 영문 이름 줄이면 그 줄이 고객사, 구절에서 잡힌 낱말은 직무로 돌린다
+  if (ci > 0) {
     const first = clauses.findIndex(c => c.trim()), line = first >= 0 && first < ci ? clauses[first].trim() : null;
-    if (line && line.length <= 30 && line.split(/\s+/).length <= 4 && !/[:：~\d]/.test(line) && !/채용|모집|구인|공채|접수|마감|지원/.test(line) && /^[A-Za-z가-힣(㈜]/.test(line) && !JOB.test(line.split(/\s+/)[0])) out.client = line;
+    const nameLine = line && line.length <= 30 && line.split(/\s+/).length <= 4 && !/[:：~\d]/.test(line) && !/채용|모집|구인|공채|접수|마감|지원/.test(line) && /^[A-Za-z가-힣(㈜]/.test(line) && !JOB.test(line.split(/\s+/)[0]);
+    if (nameLine && !out.client) out.client = line;
+    else if (nameLine && /^[A-Za-z][A-Za-z0-9&.\- ]*$/.test(line) && out.client && !/[A-Za-z]/.test(out.client) && out.client.split(/\s+/).length === 1) { if (!out.role && !labRole) out.role = out.client; out.client = line; }
   }
   if (labRole && !out.role) out.role = labRole;
+  // 12-02 노션 「채용 문구를 행사로 인식」 사례: 라벨 없이 직무만 한 줄(「R&D · Engineering · 품질 · 경영지원 · 마케팅/영업 등」) — 날짜·채용 낱말이 없고
+  //   구분자(· , /)로 셋 이상 나열했거나 「등」으로 끝나는 줄은 모집직무
+  if (!out.role) {
+    const roleLine = tb.split('\n').map(x => x.trim()).find(x => x && !/채용|모집|공채|\d{1,2}\s?[./월]\s?\d|[:：]/.test(x) && (x.split(/\s*[·,ㆍ]\s*/).filter(Boolean).length >= 3 || (/등$/.test(x) && /[·,ㆍ/]/.test(x))));
+    if (roleLine) out.role = roleLine;
+  }
   // 채용 구분이 없으면 고객사 뒤 ~ 「채용」 앞 구절이 채용 구분이다 — 「○○ 채용」(서울아산병원 「디자이너 채용」·제일약품 「ETC 영업 채용(전국)」·
   //   10-28 피에스케이 「전문연구요원 채용」·인천국제공항보안 「2026-6 일반직 직원 채용」·현대오일터미널 「생산전문직 채용」). 메인 = 고객사 + 그 구절. 괄호의 지역은 근무지
   if (!out.hiringType && clause && rest.length && (out.client || out.role)) {

@@ -110,7 +110,7 @@ const state = {
 const $ = id => document.getElementById(id);
 const frames = new Map();  // artifact.key → {frame, iframe, badge, label}
 // 선택하기(11-02, app/select.js) — 선택은 세션만(저장 안 함). 켜져 있으면 카드 클릭·빈 곳 드래그가 선택이 되고, 내보내기 모달에 「선택한 소재만」이 뜬다
-const SEL = createSelect({ state, frames, $ });
+const SEL = createSelect({ state, frames, $, onChange: sel => { const n = sel?.size ?? 0; if (n === state.selN) return; state.selN = n; if (!state.selected && state.campaign && !document.activeElement?.closest?.('#inspector')) setTimeout(() => { try { renderInspector(); } catch {} }, 0); } });   // 12-02 고른 소재 범위가 오른쪽 경로에 보이게
 // 글자 범위 색(11-09 사용자 「글자 하나하나 단위로 — 드래그해서」, app/charsel.js): 고른 프레임 글자 더블클릭 → 끌어 고르기 → 그 글자만 색(overrides.elements[요소].runs)
 const CS = createCharSel({ frames, keyOf: a => a.key ?? a.specId, onApply: (a, id, run, text) => charApply(a, id, run, text), onText: (a, id, text, was) => charText(a, id, text, was), onBold: (a, pick) => boldToggle(a, pick), toast: t => toast(t),
   // 피그마처럼: 편집 중엔 선택 손잡이를 숨기고, 끌어 고른 범위는 오른쪽 패널(고른 글자 · 칠)로
@@ -308,7 +308,7 @@ function applyElOps(a, id, ops, label) {
   let style = null;
   if (el.color) { runs = stripRuns(runs, ['c'], text); if (styled) style = { ...(a.overrides.style ?? {}), roleColors: { ...(a.overrides.style?.roleColors ?? {}), [role]: el.color } }; else elPatch.color = el.color; }
   if (el.scale) {
-    if (styled) { const cur = a.overrides.style?.roleScale?.[role] ?? 1, v = Math.round(Math.min(1.6, Math.max(0.6, cur * el.scale)) * 100) / 100; style = { ...(style ?? a.overrides.style ?? {}), roleScale: { ...(a.overrides.style?.roleScale ?? {}), [role]: v } }; if (runs?.some(r => r.px)) runs = scaleRuns(runs, v / cur); }
+    if (styled) { const cur = a.overrides.style?.roleScale?.[role] ?? 1, v = Math.round(Math.min(roleScaleMax(a), Math.max(0.6, cur * el.scale)) * 100) / 100; style = { ...(style ?? a.overrides.style ?? {}), roleScale: { ...(a.overrides.style?.roleScale ?? {}), [role]: v } }; if (runs?.some(r => r.px)) runs = scaleRuns(runs, v / cur); }
     else elPatch.scale = (ed.scale ?? 1) * el.scale;
   }
   for (const r of ops.runs ?? []) runs = addRun(runs, r, text);
@@ -705,6 +705,8 @@ const campStore = createCampStore({
 });
 function loadStore() { return campStore.list(); }
 window.__mbmCampStore = campStore;   // index.html 작업공간 메뉴가 목록을 읽는다
+// 12-02 노션 「홈화면 업데이트」 3: 탭 더블클릭 이름 고치기 — 지금 연 캠페인 이름(context.userName)을 바꾸고 저장
+window.__mbmRename = name => { const c = state.campaign; const n = String(name ?? '').trim().slice(0, 60); if (!c || !n) return null; c.context = { ...c.context, userName: n }; $('campPill').textContent = n; saveCampaignToStore(); renderSidebar(side.query); return { id: c.id, name: n }; };
 function parseQuery(q) {
   const cond = {};
   const y = q.match(/20\d{2}/); if (y) cond.year = y[0];
@@ -822,12 +824,15 @@ function openDeleteCampaignModal(c) {
   });
 }
 // 11-25 노션 「[공통] 이미지 그라데이션 조정 기능 추가」: 키비주얼 가장자리 녹임 세기 — 기본은 한 칸(%), 오른쪽 아이콘을 켜면 위·오른쪽·아래·왼쪽 따로. 0% = 녹임 없음(그림 원형)
-const FADE_SIDES = [['top', '위', '┌┐'], ['right', '오른쪽', '┐┘'], ['bottom', '아래', '└┘'], ['left', '왼쪽', '┌└']];
+// 12-02 노션 「이미지 그라데이션」 첨부 아이콘(이미지 그라데이션 조정 아이콘.zip — border_top·right·bottom·left.svg, 24×24) 경로 그대로
+const FADE_ICO = { top: 'M3.5 20.5V18.8845H5.1155V20.5H3.5ZM3.5 16.6538V15.0385H5.1155V16.6538H3.5ZM3.5 12.8077V11.1923H5.1155V12.8077H3.5ZM3.5 8.9615V7.34625H5.1155V8.9615H3.5ZM3.5 5V3.5H20.5V5H3.5ZM7.34625 20.5V18.8845H8.9615V20.5H7.34625ZM11.1923 20.5V18.8845H12.8077V20.5H11.1923ZM15.0385 20.5V18.8845H16.6538V20.5H15.0385ZM18.8845 20.5V18.8845H20.5V20.5H18.8845ZM18.8845 16.6538V15.0385H20.5V16.6538H18.8845ZM18.8845 12.8077V11.1923H20.5V12.8077H18.8845ZM18.8845 8.9615V7.34625H20.5V8.9615H18.8845Z', right: 'M3.5 20.5V18.8845H5.1155V20.5H3.5ZM3.5 16.6538V15.0385H5.1155V16.6538H3.5ZM3.5 12.8077V11.1923H5.1155V12.8077H3.5ZM3.5 8.9615V7.34625H5.1155V8.9615H3.5ZM3.5 5.1155V3.5H5.1155V5.1155H3.5ZM7.34625 20.5V18.8845H8.9615V20.5H7.34625ZM7.34625 5.1155V3.5H8.9615V5.1155H7.34625ZM11.1923 20.5V18.8845H12.8077V20.5H11.1923ZM11.1923 5.1155V3.5H12.8077V5.1155H11.1923ZM15.0385 20.5V18.8845H16.6538V20.5H15.0385ZM15.0385 5.1155V3.5H16.6538V5.1155H15.0385ZM19 20.5V3.5H20.5V20.5H19Z', bottom: 'M3.5 20.5V19H20.5V20.5H3.5ZM3.5 16.6538V15.0385H5.1155V16.6538H3.5ZM3.5 12.8077V11.1923H5.1155V12.8077H3.5ZM3.5 8.9615V7.34625H5.1155V8.9615H3.5ZM3.5 5.1155V3.5H5.1155V5.1155H3.5ZM7.34625 5.1155V3.5H8.9615V5.1155H7.34625ZM11.1923 5.1155V3.5H12.8077V5.1155H11.1923ZM15.0385 5.1155V3.5H16.6538V5.1155H15.0385ZM18.8845 16.6538V15.0385H20.5V16.6538H18.8845ZM18.8845 12.8077V11.1923H20.5V12.8077H18.8845ZM18.8845 8.9615V7.34625H20.5V8.9615H18.8845ZM18.8845 5.1155V3.5H20.5V5.1155H18.8845Z', left: 'M3.5 20.5V3.5H5V20.5H3.5ZM7.34625 20.5V18.8845H8.9615V20.5H7.34625ZM7.34625 5.1155V3.5H8.9615V5.1155H7.34625ZM11.1923 20.5V18.8845H12.8077V20.5H11.1923ZM11.1923 5.1155V3.5H12.8077V5.1155H11.1923ZM15.0385 20.5V18.8845H16.6538V20.5H15.0385ZM15.0385 5.1155V3.5H16.6538V5.1155H15.0385ZM18.8845 20.5V18.8845H20.5V20.5H18.8845ZM18.8845 16.6538V15.0385H20.5V16.6538H18.8845ZM18.8845 12.8077V11.1923H20.5V12.8077H18.8845ZM18.8845 8.9615V7.34625H20.5V8.9615H18.8845ZM18.8845 5.1155V3.5H20.5V5.1155H18.8845Z' };
+const fadeIco = s0 => `<svg class="fsvg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="${FADE_ICO[s0] ?? ''}" fill="currentColor"/></svg>`;
+const FADE_SIDES = [['top', '위', fadeIco('top')], ['right', '오른쪽', fadeIco('right')], ['bottom', '아래', fadeIco('bottom')], ['left', '왼쪽', fadeIco('left')]];
 function kvFadeHtml(f) {
   const v = s0 => f?.[s0] ?? 50, same = FADE_SIDES.every(([s0]) => v(s0) === v('top')), each = !same || state.kvFadeEach;
   return `<section class="isec" id="secKvFade"><h3>이미지 그라데이션</h3>
     <div class="fadebar">${each ? `<div class="fade4">${FADE_SIDES.map(([s0, n, ico]) => `<label class="numf" title="${n} 가장자리"><span class="fico">${ico}</span><input type="number" min="0" max="100" step="5" value="${v(s0)}" data-fade="${s0}" aria-label="${n} 가장자리 그라데이션 %"><em>%</em></label>`).join('')}</div>`
-      : `<label class="numf" title="가장자리 그라데이션 폭(0% = 없음)"><span class="fico">▥</span><input type="number" min="0" max="100" step="5" value="${v('top')}" data-fade="all" aria-label="이미지 가장자리 그라데이션 %"><em>%</em></label>`}
+      : `<label class="numf" title="가장자리 그라데이션 폭(0% = 없음)"><span class="fico"><svg class="fsvg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="4.25" y="4.25" width="15.5" height="15.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></span><input type="number" min="0" max="100" step="5" value="${v('top')}" data-fade="all" aria-label="이미지 가장자리 그라데이션 %"><em>%</em></label>`}
     <button type="button" class="iconb fadeeach${each ? ' on' : ''}" id="iFadeEach" aria-pressed="${each}" title="상하좌우 따로">⛶</button></div></section>`;
 }
 function bindKvFade(insp, c, restyle) {
@@ -839,6 +844,20 @@ function bindKvFade(insp, c, restyle) {
     restyle({ kvFade: f }, `이미지 그라데이션 ${s0 === 'all' ? '' : FADE_SIDES.find(x => x[0] === s0)?.[1] + ' '}${n}%`); renderInspector();
   });
   box.querySelector('#iFadeEach')?.addEventListener('click', () => { const f = cur(), same = FADE_SIDES.every(([s0]) => f[s0] === f.top); if (state.kvFadeEach && !same) { restyle({ kvFade: { top: f.top, right: f.top, bottom: f.top, left: f.top } }, '이미지 그라데이션 한 값으로'); } state.kvFadeEach = !state.kvFadeEach; renderInspector(); });
+}
+// 12-02 노션 [NAPDSP] 「320x50·320x100 유형 3가지」: 틀이 유형(mold.types)을 두면 소재 패널에서 고른다 — 고른 유형은 이 소재 개별값(overrides.style.moldType)
+const moldTypesOf = a => SPECS[a?.specId]?.rules?.safeArea?.measuredFromTemplate?.mold?.types ?? null;
+function moldTypeHtml(a) {
+  const T = moldTypesOf(a); if (!T?.length) return '';
+  const cur = a.overrides?.style?.moldType ?? T[0].id;
+  return `<section class="isec" id="secMoldType"><h3>유형</h3><div class="fseg mtypes" role="group" aria-label="배너 유형">${T.map(t => `<button type="button" class="${t.id === cur ? 'on' : ''}" data-mtype="${escH(t.id)}" aria-pressed="${t.id === cur}">${escH(t.id)} · ${escH(t.name)}</button>`).join('')}</div></section>`;
+}
+function bindMoldType(insp, a) {
+  insp.querySelectorAll('#secMoldType [data-mtype]').forEach(b => b.onclick = () => {
+    const T = moldTypesOf(a), id = b.dataset.mtype, st = { ...(a.overrides.style ?? {}) };
+    if (id === T?.[0]?.id) delete st.moldType; else st.moldType = id;
+    elCommit(a, { style: st }, `유형 ${id}`); renderInspector();
+  });
 }
 function folderSection(g, st, idx) {
   const s = document.createElement('section');
@@ -1715,7 +1734,7 @@ function slotStyleBody() {
     <div class="styleRow">
       <div><div class="kvthumb" id="kvThumb" title="${escH(kvGuideText())} — 누끼·사진·일러스트 어느 것이든 한 칸에. 누끼(투명 PNG)면 오브젝트형 가이드, 배경 있는 그림이면 썸네일/풀이미지형으로 자동 판정합니다" style="${it.kv ? `background-image:url(${it.kv})` : ''}">${it.kv ? '' : '키비주얼<br>(필수 · 누끼도 여기)'}</div>
         <input type="file" id="kvFile" accept="image/*" style="display:none"></div>
-      ${[['wide', '가로형', '폭이 긴 규격(가로 띠·배너)에 쓸 그림 — 없으면 기본 키비주얼'], ['tall', '세로형', '세로로 긴 규격(세로 배너·스토리)에 쓸 그림 — 없으면 기본 키비주얼']].map(([k, n, t]) => { const v = it.kvVariants?.[k]; return it.kv ? `<div><div class="kvthumb logo" id="kvV-${k}" title="${t}" style="${v ? `background-image:url(${refOf(v.keyVisual)})` : ''}">${v ? '' : `${n}<br>(선택)`}</div><input type="file" id="kvV-${k}File" accept="image/*" style="display:none">${v ? `<button type="button" class="lnk" data-kvvdel="${k}" style="font-size:11px">${n} 빼기</button>` : ''}</div>` : ''; }).join('')}
+      ${''/* 12-02 노션 「업로드 단계의 가로형·세로형 항목 제거」: 키비주얼을 올려도 칸이 늘지 않게(올리기 전 배치 그대로) — 가로형·세로형 그림은 쓰지 않는 입구라 걷음(데이터 it.kvVariants 는 그대로 읽는다) */}
       <div><div class="kvthumb logo" id="logoThumb" title="${escH(logoGuideText())}" style="${it.logo ? `background-image:url(${it.logo})` : ''}">${it.logo ? '' : '로고<br>(필수)'}</div>
         <input type="file" id="logoFile" accept="image/*" style="display:none"></div>
       <div><div class="kvthumb logo dark" id="logoLightThumb" title="어두운 지면(브랜드색 배경)에 올라갈 흰색 로고. 없으면 원색 로고를 반전해서 씁니다 — 컬러 로고는 뭉개집니다" style="${it.logoLight ? `background-image:url(${it.logoLight})` : ''}">${it.logoLight ? '' : '흰색 로고<br>(다크용)'}</div>
@@ -2124,6 +2143,7 @@ function specIdsFor(channels) {
 /* ═══ 생성 → 아트보드 ═══ */
 // 캠페인 이름 — 행사는 행사명, 채용은 고객사+직무
 function campaignName(ctx) {
+  if (ctx?.userName) return ctx.userName;   // 12-02 노션 「홈화면 업데이트」 3: 탭 더블클릭으로 고친 캠페인 이름
   const c = ctx?.core ?? {};
   return ctx?.kind === 'recruit' ? [c.client, c.role].filter(Boolean).join(' ') || '채용 캠페인' : (c.name || '캠페인');
 }
@@ -2222,6 +2242,7 @@ function revealStaged() {
 function enterWork(opts = {}) {
   show('work');
   $('campPill').textContent = campaignName(state.campaign.context);
+  window.dispatchEvent(new CustomEvent('mbm:work', { detail: { id: state.campaign.id, name: campaignName(state.campaign.context) } }));   // 12-02 상단 탭(index.html)
   $('logBody').innerHTML = ''; $('logCount').textContent = '';
   state.selected = null; state.elSel = null; EL.hide();
   document.getElementById('work').classList.toggle('noL', innerWidth <= 1200);   // 좁은 창(1200 이하, 11-10 결정)은 왼쪽 입력 패널 접고 시작 — 툴바 패널 버튼으로 연다
@@ -3228,7 +3249,8 @@ function scopeHtml(a) {
   const elOn = !!(a && state.elSel && EL.find(a, state.elSel));
   const scope = !a ? 'all' : elOn ? 'el' : 'art';
   const own = a ? ownCount(a) : 0;
-  const crumb = !a ? `모든 소재 · ${(state.campaign?.artifacts ?? []).length}종` : elOn ? `${escH(artLabel(a))} › ${escH(elementName(state.elSel))}` : escH(artLabel(a));
+  const sc = !a && state.campaign ? scopedArts(state.campaign) : null;
+  const crumb = !a ? (sc ? `고른 소재 ${sc.length}개 · 바꾼 값은 이 소재들에만` : `모든 소재 · ${(state.campaign?.artifacts ?? []).length}종`) : elOn ? `${escH(artLabel(a))} › ${escH(elementName(state.elSel))}` : escH(artLabel(a));
   return `<div class="scope">
     <div class="rtabs" role="tablist" aria-label="패널">${[['design', '디자인'], ['review', '검수']].map(([k, n]) => `<button type="button" role="tab" data-rtab="${k}" aria-selected="${(state.rightTab ?? 'design') === k}" class="${(state.rightTab ?? 'design') === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     ${''/* 11-25 노션 「선택/편집 방식 — 『전체 일괄』 탭 제거」: 범위 탭을 걷고 선택 상태가 범위 — 선택 없음 = 모든 소재, 소재 = 이 소재, 요소 = 이 요소. 지금 범위는 아래 경로(crumb)로 */}
@@ -3270,17 +3292,50 @@ function elLocks(a, id) {
 }
 const isStyleRole = id => { const { role, n } = parseElementId(id); return !n && STYLE_ROLES.includes(role); };
 // 요소 하나의 값 패널 — 위치 · 크기 · 글꼴 · 굵기 · 정렬 · 색
+// 12-02 노션 「[추가희망] 요소 간 정렬 기능」(피그마 Alignment): 소재 안에서 고른 요소들을 왼쪽·가운데·오른쪽 / 위·가운데·아래로 맞춘다.
+//   두 개 이상 고르면 고른 요소들의 바깥 상자 기준, 하나만 고르면 소재(프레임) 기준. 위치가 잠긴 글자(매체 가이드 고정)는 움직이지 않는다
+const EL_ALIGN = [['l', '왼쪽 맞춤', 'M3 2v12M6 5h7M6 11h4'], ['ch', '가로 가운데', 'M8 2v12M4 5h8M5.5 11h5'], ['r', '오른쪽 맞춤', 'M13 2v12M3 5h7M6 11h4'], ['t', '위 맞춤', 'M2 3h12M5 6v7M11 6v4'], ['cv', '세로 가운데', 'M2 8h12M5 4v8M11 5.5v5'], ['b', '아래 맞춤', 'M2 13h12M5 3v7M11 6v4']];
+function elAlignTargets(a, id) { const ids = [id, ...(EL.allSel?.() ?? []).slice(1).filter(x => x.a === a).map(x => x.id)]; return [...new Set(ids)]; }
+function elAlignHtml(a, id) {
+  const n = elAlignTargets(a, id).length;
+  return `<div class="elalign" role="group" aria-label="${n > 1 ? `요소 ${n}개 서로 정렬` : '소재 기준 정렬'}"><span class="ela-l">정렬</span>${EL_ALIGN.map(([k, t, d]) => `<button type="button" class="iconb" data-ela="${k}" title="${t}${n > 1 ? ' · 고른 요소끼리' : ' · 소재 기준'}" aria-label="${t}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>`).join('')}</div>`;
+}
+function bindElAlign(insp, a, id) {
+  insp.querySelectorAll('[data-ela]').forEach(b => b.onclick = () => {
+    const ids = elAlignTargets(a, id), items = ids.map(x => EL.find(a, x)).filter(Boolean);
+    if (!items.length) return;
+    const fr = frameBoxOf(a);
+    const U = items.length > 1 ? { x0: Math.min(...items.map(t => t.box.x)), y0: Math.min(...items.map(t => t.box.y)), x1: Math.max(...items.map(t => t.box.x + t.box.w)), y1: Math.max(...items.map(t => t.box.y + t.box.h)) }
+      : { x0: 0, y0: 0, x1: fr?.w ?? SPECS[a.specId]?.w ?? 0, y1: fr?.h ?? SPECS[a.specId]?.h ?? 0 };
+    const k = b.dataset.ela;
+    for (const t of items) {
+      const x = k === 'l' ? U.x0 : k === 'r' ? U.x1 - t.box.w : k === 'ch' ? (U.x0 + U.x1 - t.box.w) / 2 : null;
+      const y = k === 't' ? U.y0 : k === 'b' ? U.y1 - t.box.h : k === 'cv' ? (U.y0 + U.y1 - t.box.h) / 2 : null;
+      EL.setXY(a, t.id, x == null ? null : Math.round(x * 10) / 10, y == null ? null : Math.round(y * 10) / 10);
+    }
+  });
+}
 function elementPanelHtml(a, spec, id) {
   const it = EL.find(a, id), c = state.campaign, locks = elLocks(a, id), { role } = parseElementId(id);
   const box = it.box, r1 = v => Math.round(v * 10) / 10;
   const ed = a.overrides.elements?.[id] ?? {}, st = a.overrides.style ?? {};
   const own = !!(a.overrides.elements?.[id] || (isStyleRole(id) && (st.roleColors?.[role] || st.roleScale?.[role])) || a.overrides.layout?.[role]);
   const multi = (EL.allSel?.() ?? []).slice(1);
-  const head = `${multi.length ? `<div class="fnote" id="iElMulti" style="margin:0 0 6px"><b>${multi.length + 1}개 선택</b> — ${escH([{ a, id }, ...multi].map(x => (x.a === a ? '' : `${artLabel(x.a)} `) + elementName(x.id)).join(' · '))} · 끌기·화살표로 함께 옮겨요 · Shift+클릭으로 더하기/빼기</div>` : ''}<h3>${escH(elementName(id))} ${own ? `<button type="button" class="ovr" id="iElReset" title="일괄값으로 되돌리기" aria-label="${escH(elementName(id))} 일괄값으로 되돌리기">개별 ${ic('swap')}</button>` : ''}</h3>`;
+  // 12-02 R2: 같은 종류 여럿을 고르면 패널 맨 위(요소 정보 줄)에 보이게 — 안내 문구(.fnote)는 11-25 「패널 설명 제거」로 숨겨져 있다
+  const sameKind = multi.length && [{ a, id }, ...multi].every(x => EL.find(x.a, x.id)?.kind === EL.find(a, id)?.kind);
+  const sameBar = sameKind ? `<div class="elsame" id="iElSame"><b>요소 ${multi.length + 1}개</b> · 같은 종류 · 바꾼 값은 모두에</div>` : '';
+  const head = `${sameBar}${multi.length ? `<div class="fnote" id="iElMulti" style="margin:0 0 6px"><b>${multi.length + 1}개 선택</b>${(() => { const g = [{ a, id }, ...multi].map(x => EL.find(x.a, x.id)?.kind); return g.every(k => k === g[0]) ? ' · 같은 종류 — 바꾼 값은 고른 요소 모두에' : ''; })()} — ${escH([{ a, id }, ...multi].map(x => (x.a === a ? '' : `${artLabel(x.a)} `) + elementName(x.id)).join(' · '))} · 끌기·화살표로 함께 옮겨요 · Shift+클릭으로 더하기/빼기</div>` : ''}<h3>${escH(elementName(id))} ${own ? `<button type="button" class="ovr" id="iElReset" title="일괄값으로 되돌리기" aria-label="${escH(elementName(id))} 일괄값으로 되돌리기">개별 ${ic('swap')}</button>` : ''}</h3>`;
   // 11-10 피그마 UI3 글자 패널: 글자 편집 중 끌어 고른 범위가 있으면 아래 「글자」·「칠」 칸이 그 범위의 값(섞이면 혼합)을 보이고 그 범위에 먹는다
   const pk = CS.on && CS.key === (a.key ?? a.specId) && CS.pick?.id === id ? CS.pick : null;
   const posLock = it.kind === 'text' && textPosLocked(spec);   // 11-15 노션 [06] 문구 위치 고정 규격
-  const posRow = `<div class="fgrid2">${numField({ id: 'iElX', value: r1(box.x), label: 'X 위치', prefix: 'X', ...(posLock ? { attrs: 'disabled' } : {}) })}${numField({ id: 'iElY', value: r1(box.y), label: 'Y 위치', prefix: 'Y', ...(posLock ? { attrs: 'disabled' } : {}) })}</div>${posLock ? `<div class="fnote" id="iElPosLock">${POS_LOCK_NOTE} · 내용·서식은 고칠 수 있어요</div>` : ''}`;
+  const grp = elSelGroup(a, id), mixed = grp.length > 1 && new Set(grp.map(x => x.it.kind)).size > 1;
+  if (mixed) {   // 12-02 R2: 문구 + 이미지(또는 그림 + 로고) — 공통 속성만. 위치는 고른 묶음(이 소재 안)의 바깥 상자, 크기는 배율
+    const mine = grp.filter(x => x.a === a), U = { x: Math.min(...mine.map(x => x.it.box.x)), y: Math.min(...mine.map(x => x.it.box.y)) };
+    return `<section class="isec" id="iElCommon"><h3>요소 ${grp.length}개 <span class="mode">공통 속성</span></h3>${head}<div class="fnote" style="margin:0 0 6px">종류가 다른 요소를 같이 골랐어요 — 공통 속성(위치·정렬·크기)만 바꿔요</div>${elAlignHtml(a, id)}
+      <div class="fgrid2">${numField({ id: 'iGrpX', value: r1(U.x), label: '묶음 X 위치', prefix: 'X' })}${numField({ id: 'iGrpY', value: r1(U.y), label: '묶음 Y 위치', prefix: 'Y' })}</div>
+      <div class="fgrid2" style="margin-top:6px">${numField({ id: 'iGrpScale', value: 100, label: '크기 배율 %', prefix: '%' })}</div></section>`;
+  }
+  const posRow = elAlignHtml(a, id) + `<div class="fgrid2">${numField({ id: 'iElX', value: r1(box.x), label: 'X 위치', prefix: 'X', ...(posLock ? { attrs: 'disabled' } : {}) })}${numField({ id: 'iElY', value: r1(box.y), label: 'Y 위치', prefix: 'Y', ...(posLock ? { attrs: 'disabled' } : {}) })}</div>${posLock ? `<div class="fnote" id="iElPosLock">${POS_LOCK_NOTE} · 내용·서식은 고칠 수 있어요</div>` : ''}`;
   if (it.kind !== 'text') {   // 11-10 hub 이식: 이름 · 정렬 · 위치 · 크기(비율 고정) → 외관 → 채움(이 소재만 그림·로고) — app/artkv.js
     const P = ED.partsOf(a), why = !P?.[it.kind] ? P?.why?.[it.kind] : null;
     const sizeRow = `${numField({ id: 'iElW', value: r1(box.w), label: '너비', prefix: 'W' })}${numField({ id: 'iElH', value: r1(box.h), label: '높이', prefix: 'H' })}`;
@@ -3388,6 +3443,15 @@ function boxFillHtml(a, id, it, cs) {
 }
 // 11-23 여러 소재에 걸친 요소를 함께 옮길 때 — 되돌리기 한 걸음으로 묶는다(EL.commitMany)
 let elHistSkip = false;
+// 12-02 노션 R2 「선택/편집 방식」: 고른 요소 묶음(패널 요소 + Shift 로 더한 요소). 같은 종류면 바꾼 값을 모두에, 문구+이미지가 섞이면 공통 속성(위치·정렬·크기)만
+function elSelGroup(a, id) {
+  const all = [{ a, id }, ...(EL.allSel?.() ?? []).slice(1)], out = [];
+  for (const x of all) { if (out.some(y => y.a === x.a && y.id === x.id)) continue; const it = EL.find(x.a, x.id); if (it) out.push({ a: x.a, id: x.id, it }); }
+  return out;
+}
+function elEach(list, label, fn) { pushHistory(label); elHistSkip = true; try { for (const x of list) fn(x); } finally { elHistSkip = false; } }
+// 12-02 노션 NAPDSP·인스타·GDN 공통 설정 「최대 편집 사이즈 제한 해제」: 새 가이드 틀(note1202) 규격은 글자 크기 배율 상한 1.6 → 4(최소 0.6 은 그대로)
+const roleScaleMax = a => SPECS[a?.specId]?.rules?.safeArea?.measuredFromTemplate?.mold?.note1202 ? 4 : 1.6;
 function elCommitMany(list, label) { pushHistory(label); elHistSkip = true; try { for (const { a, patch } of list) elCommit(a, patch, label); } finally { elHistSkip = false; } }
 function elCommit(a, patch, label, coalesce = false) {
   liveOrig = new WeakMap();   // 실시간 미리보기 끝 — 정식 그림이 덮는다
@@ -3410,7 +3474,7 @@ function textScaleCommit(a, id, k, runsTo) {   // runsTo: 범위 서식을 이�
   if (elLocks(a, id).size) return;
   const { role } = parseElementId(id);
   if (isStyleRole(id)) {
-    const cur = a.overrides.style?.roleScale?.[role] ?? 1, v = Math.round(Math.min(1.6, Math.max(0.6, cur * k)) * 100) / 100;
+    const cur = a.overrides.style?.roleScale?.[role] ?? 1, v = Math.round(Math.min(roleScaleMax(a), Math.max(0.6, cur * k)) * 100) / 100;
     const rs = { ...(a.overrides.style?.roleScale ?? {}) }; if (v === 1) delete rs[role]; else rs[role] = v;
     const st = { ...(a.overrides.style ?? {}), roleScale: rs }; if (!Object.keys(rs).length) delete st.roleScale;
     const runs = a.overrides.elements?.[id]?.runs;   // 11-10 범위 크기도 같은 비율로(혼합 크기를 한 크기로 맞추면 runsTo)
@@ -3420,7 +3484,7 @@ function textScaleCommit(a, id, k, runsTo) {   // runsTo: 범위 서식을 이�
 }
 function textScaleLive(a, id, k) {
   const key = a.key ?? a.specId, { role } = parseElementId(id);
-  if (isStyleRole(id)) { const cur = a.overrides.style?.roleScale?.[role] ?? 1; LIVE.push({ style: state.campaign.style, only: key, ov: { roleScale: { ...(a.overrides.style?.roleScale ?? {}), [role]: Math.round(Math.min(1.6, Math.max(0.6, cur * k)) * 100) / 100 } } }); }
+  if (isStyleRole(id)) { const cur = a.overrides.style?.roleScale?.[role] ?? 1; LIVE.push({ style: state.campaign.style, only: key, ov: { roleScale: { ...(a.overrides.style?.roleScale ?? {}), [role]: Math.round(Math.min(roleScaleMax(a), Math.max(0.6, cur * k)) * 100) / 100 } } }); }
   else LIVE.push({ style: state.campaign.style, only: key, elements: withElementEdit(a.overrides.elements, id, { scale: (a.overrides.elements?.[id]?.scale ?? 1) * k }) });
 }
 // 11-25 노션 「[잡다] 하단 태그 편집 기능 추가」: 태그 칸을 고르면 오른쪽에 「태그 편집」 — 행마다 끌기 손잡이 · 태그 n · 내용 · 빼기(−), 맨 아래 추가(+).
@@ -3462,6 +3526,7 @@ function bindElementPanel(insp, a, c, spec, id) {
   const q = s => insp.querySelector(s);
   if (role === 'tags') bindTagEdit(insp, a);
   q('#iElOmit')?.addEventListener('click', () => omitElement(a, id));
+  bindElAlign(insp, a, id);   // 12-02 요소 간 정렬
   // 11-17 노션 N3: 문구 칸(이 소재만) — 바뀐 값만 charText 로(캔버스 글자 고치기와 같은 길 · 되돌리기 한 걸음)
   { const ta = q('#iElText');
     if (ta) { const was = ta.value; const go = () => { if (ta.value.trim() && ta.value !== was) charText(a, id, ta.value, was); };
@@ -3473,7 +3538,19 @@ function bindElementPanel(insp, a, c, spec, id) {
   const pk = CS.on && CS.key === key && CS.pick?.id === id ? CS.pick : null;
   const it = EL.find(a, id), text = it?.el?.textContent ?? '', ed = a.overrides.elements?.[id] ?? {};
   const rng = (patch, label) => rangeApply(a, id, { s: pk.s, e: pk.e, ...patch }, pk.text);
-  const edit = (patch, label) => elCommit(a, { elements: withElementEdit(a.overrides.elements, id, patch) }, `${elementName(id)} ${label}`);
+  const grp = elSelGroup(a, id), same = !pk && grp.length > 1 && grp.every(x => x.it.kind === it?.kind);   // 12-02 R2: 같은 종류 여럿 — 그 요소들 모두에
+  const edit = (patch, label) => same
+    ? elEach(grp, `요소 ${grp.length}개 ${label}`, x => { const { runs, ...rest } = patch; elCommit(x.a, { elements: withElementEdit(x.a.overrides.elements, x.id, x.a === a && x.id === id ? patch : rest) }, label); })
+    : elCommit(a, { elements: withElementEdit(a.overrides.elements, id, patch) }, `${elementName(id)} ${label}`);
+  if (q('#iElCommon')) {   // 12-02 R2: 섞인 묶음 — 묶음 위치(같은 만큼 옮김) · 크기 배율(문구 = 글자 크기, 그림 = 상자)
+    const mine = grp.filter(x => x.a === a), U = { x: Math.min(...mine.map(x => x.it.box.x)), y: Math.min(...mine.map(x => x.it.box.y)) };
+    const mv = (dx, dy) => elEach(grp, `요소 ${grp.length}개 위치`, x => EL.setXY(x.a, x.id, x.it.box.x + dx, x.it.box.y + dy));
+    q('#iGrpX')?.addEventListener('change', e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) mv(v - U.x, 0); });
+    q('#iGrpY')?.addEventListener('change', e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) mv(0, v - U.y); });
+    q('#iGrpScale')?.addEventListener('change', e => { const k = parseFloat(e.target.value) / 100; if (!(k > 0) || k === 1) return;
+      elEach(grp, `요소 ${grp.length}개 크기 ${Math.round(k * 100)}%`, x => x.it.kind === 'text' ? textScaleCommit(x.a, x.id, k) : EL.setSize(x.a, x.id, x.it.box.w * k, null)); renderInspector(); });
+    return;
+  }
   const strip = keys => (ed.runs?.length ? { runs: stripRuns(ed.runs, keys, text) } : {});
   for (const [sel, set] of [['#iElX', v => EL.setXY(a, id, v, null)], ['#iElY', v => EL.setXY(a, id, null, v)], ['#iElW', v => EL.setSize(a, id, v, null)], ['#iElH', v => EL.setSize(a, id, null, v)]]) {
     const n = q(sel); if (n && !n.disabled) n.addEventListener('change', () => { const v = parseFloat(n.value); if (Number.isFinite(v)) set(v); });
@@ -3486,7 +3563,8 @@ function bindElementPanel(insp, a, c, spec, id) {
     sz.addEventListener('change', () => {
       const v = Math.round(parseFloat(sz.value) * 10) / 10; if (!(v > 0) || v === px0) return;
       if (pk) { rng({ px: Math.abs(v - base) < 0.05 ? null : v }); return; }
-      if (Number.isFinite(px0)) textScaleCommit(a, id, v / px0);
+      if (Number.isFinite(px0) && same) elEach(grp, `요소 ${grp.length}개 크기`, x => textScaleCommit(x.a, x.id, v / px0));
+      else if (Number.isFinite(px0)) textScaleCommit(a, id, v / px0);
       else { // 혼합 → 문구 전체를 그 크기로: 범위 크기를 걷고 바탕 크기를 맞춘다
         textScaleCommit(a, id, v / base, ed.runs?.length ? stripRuns(ed.runs, ['px'], text) : undefined);
       }
@@ -3507,7 +3585,9 @@ function bindElementPanel(insp, a, c, spec, id) {
     if (pk) col.onchange = () => rng({ c: col.value.toUpperCase() });   // 손을 떼면(피커 닫기·헥스 Enter) 한 걸음
     else {
       const ov = v => styled ? { roleColors: { ...(a.overrides.style?.roleColors ?? {}), [role]: v } } : null;
-      col.onchange = () => { const v = col.value.toUpperCase(); if (styled) elCommit(a, { style: { ...(a.overrides.style ?? {}), ...ov(v) }, ...(ed.runs?.some(r => r.c) ? { elements: withElementEdit(a.overrides.elements, id, strip(['c'])) } : {}) }, `${elementName(id)} 색`); else edit({ color: v, ...strip(['c']) }, '색'); };
+      col.onchange = () => { const v = col.value.toUpperCase();
+        if (same) { elEach(grp, `요소 ${grp.length}개 색`, x => { const r = parseElementId(x.id).role; if (isStyleRole(x.id)) elCommit(x.a, { style: { ...(x.a.overrides.style ?? {}), roleColors: { ...(x.a.overrides.style?.roleColors ?? {}), [r]: v } } }, '색'); else elCommit(x.a, { elements: withElementEdit(x.a.overrides.elements, x.id, { color: v }) }, '색'); }); return; }
+        if (styled) elCommit(a, { style: { ...(a.overrides.style ?? {}), ...ov(v) }, ...(ed.runs?.some(r => r.c) ? { elements: withElementEdit(a.overrides.elements, id, strip(['c'])) } : {}) }, `${elementName(id)} 색`); else edit({ color: v, ...strip(['c']) }, '색'); };
     }
   }
   const opn = q('#iElOp');
@@ -3535,6 +3615,11 @@ function bindElementPanel(insp, a, c, spec, id) {
       if (!f.length) { if (styled) { delete rc[role]; if (Object.keys(rc).length) st0.roleColors = rc; else delete st0.roleColors; } return elCommit(a, { style: st0, elements: withElementEdit(a.overrides.elements, id, { color: null, op: null, hid: null, fill: null, ...strip(['c']) }) }, `${elementName(id)} 칠 지우기`); }
       if (f.length === 1 && f[0].type === 'solid') {
         const p0 = f[0], patch = { fill: null, op: (p0.opacity ?? 100) < 100 ? p0.opacity : null, hid: p0.hidden ? 1 : null, ...strip(['c']) };
+        if (same) return elEach(grp, `요소 ${grp.length}개 ${lab}`, x => {   // 12-02 R2: 같은 종류 여럿 — 고른 요소 모두 같은 색
+          const r = parseElementId(x.id).role, { runs, ...pp } = patch, pt = x.a === a && x.id === id ? patch : pp;
+          if (isStyleRole(x.id)) elCommit(x.a, { style: { ...(x.a.overrides.style ?? {}), roleColors: { ...(x.a.overrides.style?.roleColors ?? {}), [r]: p0.color } }, elements: withElementEdit(x.a.overrides.elements, x.id, { ...pt, color: null }) }, lab);
+          else elCommit(x.a, { elements: withElementEdit(x.a.overrides.elements, x.id, { ...pt, color: p0.color }) }, lab);
+        });
         if (styled) { st0.roleColors = { ...rc, [role]: p0.color }; return elCommit(a, { style: st0, elements: withElementEdit(a.overrides.elements, id, { ...patch, color: null }) }, `${elementName(id)} ${lab}`); }
         return edit({ ...patch, color: p0.color }, lab);
       }
@@ -3663,7 +3748,7 @@ function bindTextRoles(insp, a, c) {
     inp.oninput = () => liveStyle(c, null, { only: a.key ?? a.specId, ov: { roleColors: { ...(a.overrides.style?.roleColors ?? {}), [k]: inp.value.toUpperCase() } } });
     inp.onchange = () => save({ ...(a.overrides.style ?? {}), roleColors: { ...(a.overrides.style?.roleColors ?? {}), [k]: inp.value.toUpperCase() } }, 'roleColors');
   }
-  box.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => { const k = b.dataset.rs, cur = a.overrides.style?.roleScale?.[k] ?? 1, v = Math.round(Math.min(1.6, Math.max(0.6, cur + +b.dataset.d / 100)) * 100) / 100; save({ ...(a.overrides.style ?? {}), roleScale: { ...(a.overrides.style?.roleScale ?? {}), [k]: v } }, 'roleScale'); });
+  box.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => { const k = b.dataset.rs, cur = a.overrides.style?.roleScale?.[k] ?? 1, v = Math.round(Math.min(roleScaleMax(a), Math.max(0.6, cur + +b.dataset.d / 100)) * 100) / 100; save({ ...(a.overrides.style ?? {}), roleScale: { ...(a.overrides.style?.roleScale ?? {}), [k]: v } }, 'roleScale'); });
   box.querySelectorAll('[data-rr]').forEach(b => b.onclick = () => { const k = b.dataset.rr, st = { ...(a.overrides.style ?? {}) }; for (const key of ['roleColors', 'roleScale']) if (st[key]) { const o = { ...st[key] }; delete o[k]; if (Object.keys(o).length) st[key] = o; else delete st[key]; } save(st, 'roleReset'); });
 }
 // 캔버스 클릭 → 누른 자리의 글자 줄(iframe 문서 좌표로 환산)
@@ -3993,6 +4078,7 @@ function renderInspectorBody() {
   const omitSec = omitA.length ? `<section class="isec"><h3>뺀 요소</h3>${omitA.map(r => `<div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;margin:4px 0"><span>${OMIT_NAME[r] ?? r}${omitList(a.overrides?.core?.omit).includes(r) ? '' : ' <span style="opacity:.6">(일괄)</span>'}</span>${omitList(a.overrides?.core?.omit ?? null).includes(r) || a.overrides?.core?.omit != null ? `<button type="button" class="lnk" data-unomit="${r}">다시 넣기</button>` : ''}</div>`).join('')}</section>` : '';
   const designSections = state.elSel && a.channel === 'ad' && EL.find(a, state.elSel) ? elementPanelHtml(a, spec, state.elSel) : omitSec + `
     ${a.channel === 'ad' ? `<section class="isec"><h3>레이아웃</h3><div class="fgrid2">${numField({ id: 'iArtW', value: SPECS[a.specId].w, label: '너비(규격 고정)', prefix: 'W', attrs: 'disabled' })}${numField({ id: 'iArtH', value: SPECS[a.specId].h, label: '높이(규격 고정)', prefix: 'H', attrs: 'disabled' })}</div><div class="fnote">매체 규격 크기 · 제출 ${escH(subSizeText(a))}</div></section>` : ''}
+    ${a.channel === 'ad' ? moldTypeHtml(a) : ''}
     ${(a.channel === 'ad' && ((a.variants?.length ?? 0) > 1 || FREE.templatesFor(a.specId).length || SPECS[a.specId]?.rules)) ? `<section class="isec isec-var">
       <h3>레이아웃 안 <span class="mode">${a.variants.length}안</span></h3>
       <div class="vcur" id="iVariants">${(() => { const i = currentVariantIndex(a), v = a.variants[i]; const sub = !v || v.kind === 'free' ? '' : (v.sub ?? variantSubOf(v.style, SPECS[a.specId])); return v ? `<span class="vcur-n">${i + 1}</span><span class="vcur-t"><b>${escH(v.label)}</b>${sub ? `<em>${escH(sub)}</em>` : ''}</span>` : ''; })()}</div>
@@ -4061,6 +4147,7 @@ function renderInspectorBody() {
     <div id="inspNote"></div>`;
   bindScope(insp, a, c);
   if (a.channel === 'ad' && state.elSel) bindElementPanel(insp, a, c, spec, state.elSel);
+  if (a.channel === 'ad') bindMoldType(insp, a);
   insp.querySelectorAll('[data-unomit]').forEach(b => b.onclick = () => setArtOmit(a, omitOf(c, a).filter(r => r !== b.dataset.unomit)));
   if (a.channel === 'ad') bindArtifactStyle(insp, a, c);
   // 폰트 — 이 산출물만(overrides.style.fonts). 매체가 고정한 규격엔 선택 칸이 없다(artifactFontHtml)
@@ -4298,7 +4385,21 @@ function regenKeepingGate(c) {
   let n = 0; for (const a of c.artifacts) if (a.status === 'approved' && a.html !== before.get(a)) { a.status = 'draft'; a.gateOverride = null; n++; }
   if (n) toast(`모습이 바뀐 ${n}장은 승인을 풀었어요 — 다시 확인해 주세요`);
 }
+// 12-02 노션 「선택/편집 방식 — 선택된 소재만 부분 편집」: 보드에서 소재를 1개 이상 골랐으면(전부는 아님) 일괄 패널의 바꾼 값은 고른 소재에만 —
+//   캠페인 스타일은 그대로 두고 바뀐 키만 그 소재의 개별값(overrides.style)으로. 선택이 없거나 전부면 예전처럼 전체
+function scopedArts(c) { const sel = SEL.selected(); if (!sel || !sel.size) return null; const ads = c.artifacts.filter(a => a.channel === 'ad'); const hit = ads.filter(a => sel.has(a.key ?? a.specId)); return hit.length && hit.length < ads.length ? hit : null; }
 function restyleWith(c, patch = {}, label = '스타일 변경', coalesce = false, { colors, fonts } = {}) {
+  const only = scopedArts(c);
+  if (only) {
+    pushHistory(`${label} · 고른 소재 ${only.length}개`, coalesce);
+    const next = nextStyle(c, patch, { colors, fonts }), diff = {};
+    for (const k of Object.keys(next)) if (JSON.stringify(next[k]) !== JSON.stringify(c.style[k])) diff[k] = next[k];
+    for (const a of only) { a.overrides.style = { ...(a.overrides.style ?? {}), ...diff }; a.status = 'draft'; a.gateOverride = null; }
+    logEvent(c, 'style_changed', { scoped: only.length });
+    regen(c); autosave(); refreshFrames();
+    toast(`고른 소재 ${only.length}개에만 반영했어요`);
+    return;
+  }
   pushHistory(label, coalesce);
   c.style = nextStyle(c, patch, { colors, fonts });
   logEvent(c, 'style_changed', {});
@@ -4465,8 +4566,10 @@ function packageAddModal() {
   const byMedium = new Map();
   for (const g of extractSpecGroups()) { const sp = SPECS[g.id]; if (!sp || sp.channel !== 'ad' && sp.channel !== 'asset') continue; const m = sp.medium; const pk = packageOf(sp) ?? sp.mediumName ?? m; if (!byMedium.has(m)) byMedium.set(m, new Map()); const P = byMedium.get(m); if (!P.has(pk)) P.set(pk, []); P.get(pk).push(g.id); }
   const media = [...byMedium.keys()].sort((x, y) => mediumRank(x) - mediumRank(y));
-  const body = `<div class="pkgpick">${media.map(m => { const P = byMedium.get(m); const all = [...P.values()].flat(), allHave = all.every(id => have.has(id));
-    return `<label class="pm"><input type="checkbox" data-pm="${m}" ${allHave ? 'checked disabled' : ''}>${escH(mediumName(m))}</label>${[...P].map(([pk, ids]) => { const h = ids.every(id => have.has(id)); return `<label class="pp${h ? ' have' : ''}"><input type="checkbox" data-pkm="${m}" data-pk="${escH(pk)}" ${h ? 'checked disabled' : ''}>${escH(pk)}<small>${ids.length}종${h ? ' · 만듦' : ''}</small></label>`; }).join('')}`; }).join('')}</div>`;
+  // 12-02 노션 좌측 패널 추가 요청: 팝업 위에 매체별 버튼 탭 필터(전체 · 자소설닷컴 · 리멤버 …) — 누른 매체만 보인다
+  const tabs = `<div class="pkgtabs" role="tablist" aria-label="매체 필터"><button type="button" class="on" data-pkt="" aria-selected="true">전체</button>${media.map(m => `<button type="button" data-pkt="${m}" aria-selected="false">${escH(mediumName(m))}</button>`).join('')}</div>`;
+  const body = tabs + `<div class="pkgpick">${media.map(m => { const P = byMedium.get(m); const all = [...P.values()].flat(), allHave = all.every(id => have.has(id));
+    return `<div class="pkgm" data-pkgm="${m}"><label class="pm"><input type="checkbox" data-pm="${m}" ${allHave ? 'checked disabled' : ''}>${escH(mediumName(m))}</label>${[...P].map(([pk, ids]) => { const h = ids.every(id => have.has(id)); return `<label class="pp${h ? ' have' : ''}"><input type="checkbox" data-pkm="${m}" data-pk="${escH(pk)}" ${h ? 'checked disabled' : ''}>${escH(pk)}<small>${ids.length}종${h ? ' · 만듦' : ''}</small></label>`; }).join('')}</div>`; }).join('')}</div>`;
   modal({ title: '매체 추가 생성', body, actions: [{ label: '취소' }, { label: '추가 생성', pri: true, fn: () => {
     const picked = [...$('modalBody').querySelectorAll('input[data-pk]:checked:not(:disabled)')];
     const ids = picked.flatMap(i => byMedium.get(i.dataset.pkm)?.get(i.dataset.pk) ?? []).filter(id => !have.has(id));
@@ -4479,6 +4582,7 @@ function packageAddModal() {
     toast(`소재 ${n}장 추가 — 기존 소재는 그대로`); renderInspector();
   } }] });
   const box = $('modalBody');
+  box.querySelectorAll('[data-pkt]').forEach(t => t.onclick = () => { const m = t.dataset.pkt; box.querySelectorAll('[data-pkt]').forEach(x => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); }); box.querySelectorAll('.pkgm').forEach(d => { d.hidden = !!m && d.dataset.pkgm !== m; }); });
   box.querySelectorAll('input[data-pm]').forEach(cb => cb.onchange = () => box.querySelectorAll(`input[data-pkm="${cb.dataset.pm}"]:not(:disabled)`).forEach(x => { x.checked = cb.checked; }));
   box.querySelectorAll('input[data-pk]').forEach(cb => cb.onchange = () => { const m = cb.dataset.pkm, all = [...box.querySelectorAll(`input[data-pkm="${m}"]`)], head = box.querySelector(`input[data-pm="${m}"]`); if (head && !head.disabled) head.checked = all.every(x => x.checked); });
 }

@@ -15,7 +15,7 @@ test('roleScale: 메인만 커지고 서브는 그대로 — 범위 밖 값은 �
   const big = renderAd(createContext(f, 'recruit'), normalizeStyle({ colors: ['#123456'], roleScale: { main: 1.2 } }), S['google-gdn-580x400']);
   const px = h => +tag(h, 'main').match(/font-size:([\d.]+)px/)[1];
   assert.equal(px(big), Math.round(px(base) * 1.2));
-  assert.deepEqual(normalizeStyle({ colors: ['#123456'], roleScale: { main: 9 } }).roleScale, { main: 1.6 });
+  assert.deepEqual(normalizeStyle({ colors: ['#123456'], roleScale: { main: 9 } }).roleScale, { main: 4 });   // 12-02 「최대 편집 사이즈 제한 해제」: 정규화 상한 4 — 다른 규격의 1.6 은 앱(roleScaleMax)이 지킨다
 });
 test('roleColors: 규정 없는 규격은 그 색, 비즈보드는 잠금', () => {
   const st = normalizeStyle({ colors: ['#123456'], roleColors: { main: '#AA0011' } });
