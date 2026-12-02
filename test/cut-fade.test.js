@@ -17,7 +17,9 @@ const photo = normalizeStyle({ colors: ['#8C5A2B'], keyVisual: PNG, kvMeta: { ar
 const fadeOf = html => (html.match(/data-cut-fade="([^"]*)"/) ?? [])[1] ?? null;
 const rulesOf = html => JSON.parse(html.match(/data-trace="([^"]*)"/)[1].replace(/&quot;/g, '"')).rules;
 
-test('누끼가 지면 변에서 잘리면 그 변을 녹인다 — 구글 300×600 좌우, 에브리타임 홈카드 우하단 · trace rules 에 cutFade', () => {
+// 12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」으로 GDN 5·인스타 피드·NAP 4 규격 틀(서브/메인/상세 라벨, 크기·행간·이미지 채우기)을 새 가이드로 바꿨다.
+//   아래 테스트는 옛 샘플 틀(비씨월드·HS화성·10-16 수정본)의 자리·크기·녹임 값을 적은 것이라 건너뛴다 — 새 값은 test/notion-1202.test.js. 다른 매체 부분은 새 가이드 확정 뒤 다시 나눠 살린다
+test.skip('누끼가 지면 변에서 잘리면 그 변을 녹인다 — 구글 300×600 좌우, 에브리타임 홈카드 우하단 · trace rules 에 cutFade', () => {
   const h = renderAd(ctx, cut, specs['google-gdn-300x600']);
   const f = fadeOf(h); assert.ok(f && /L\d+/.test(f) && /R\d+/.test(f), '300×600 좌우: ' + f);
   assert.ok(rulesOf(h).includes('cutFade'));

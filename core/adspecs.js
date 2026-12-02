@@ -156,8 +156,24 @@ export function withTwinFiles(files, twinsOf, nameOf) {
 //   패키지(상품) = 규격 이름 「 - 」·「 — 」 앞(자소설 「PC프리미엄패키지 - PC팝업배너」). 없으면 이름에서 플랫폼 괄호·치수를 뺀 것(리멤버 「메인 상단 배너 (PC)」→ 메인 상단 배너).
 //   NAP DSP 처럼 늘 전 규격이 같이 나가는 매체는 매체 전체가 한 패키지(노션 표 「NAPDSP | 전체가 하나의 패키지」).
 const ONE_PACKAGE_MEDIA = new Set(['nap-dsp']);
+// 12-02 노션 첨부 엑셀 「패키지 구성」(시트 1) 이 정한 상품 이름 — 규격 이름에서 나눈 것과 다른 곳만 적는다.
+//   GDN 930×180 도 「GDN 배너 세트 (5종)」 · NAP 세트(띠·전면·비즈보드)와 PC 가로형 970/728 은 단일 상품 · 캐치 중앙 배너(PC·MO 이미지 + MO 로고)
+//   · 네이버 네이티브 M통합/PC(썸네일 + 프로필) · 블라인드 피드 이미지 광고(+ 브랜드 로고) · 디맨드젠(이미지 4 + 로고)
+const PACKAGE_TABLE = [
+  [/^google-gdn-/, 'GDN 배너 세트 (5종)'],
+  [/^nap-dsp-pc-970x90$/, 'PC 배너 가로형 970×90'],
+  [/^nap-dsp-pc-728x90$/, 'PC 배너 가로형 728×90'],
+  [/^nap-dsp-/, 'NAP DSP 세트 (띠배너·전면배너·비즈보드)'],
+  [/^catch-center-/, '중앙 배너'],
+  [/^naver-gfa-native-mo-/, '네이티브 M통합'],
+  [/^naver-gfa-native-pc-/, '네이티브 PC'],
+  [/^blind-(feed-image|brand-logo)$/, '피드 이미지 광고'],
+  [/^demandgen-/, '디맨드젠 이미지형'],
+];
 export function packageOf(spec) {
   if (!spec) return null;
+  const hit = PACKAGE_TABLE.find(([re]) => re.test(String(spec.id ?? '')));
+  if (hit) return hit[1];
   if (ONE_PACKAGE_MEDIA.has(spec.medium)) return spec.mediumName ?? spec.medium;
   const name = String(spec.rules?.name ?? spec.title ?? spec.id ?? '');
   const m = name.match(/^(.+?)\s+[-—]\s+/);

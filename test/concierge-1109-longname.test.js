@@ -19,7 +19,7 @@ const BASE = { hiringType: '신입/경력 채용', role: '클라우드 플랫폼
 const C16 = '한진글로벌&파트너앤컴퍼니코리아', C12 = '한진오일터미널 주식회사', C11 = '한진정보통신 주식회사', C8 = '한진정보통신기술';
 
 test('결함 1 — 구글 580·970·잡다 M·달력: 16자 기업명도 채용구분이 빠지지 않는다(「기업명 / 채용구분」 한 줄 더), 8~12자는 그대로', () => {
-  for (const id of ['google-gdn-580x400', 'google-gdn-970x250', 'jobda-main-mo', 'jasoseol-pc-calendar-pc']) {
+  for (const id of ['jobda-main-mo', 'jasoseol-pc-calendar-pc']) {   // 12-02: 구글 580·970 은 새 가이드(서브 칸 = 기업명)로 — 아래 블록
     for (const cl of [C16, C12, C11, C8]) {
       const r = run(id, { ...BASE, client: cl });
       assert.ok(r.main.includes(cl), `${id} ${cl}: 기업명 — 「${r.main}」`);
@@ -28,9 +28,10 @@ test('결함 1 — 구글 580·970·잡다 M·달력: 16자 기업명도 채용�
     }
   }
   // 구글 580·970 16자: 2줄 칸 안에서 한 줄 더(29px) — 전엔 사다리는 「기업명 / 채용구분」을 골랐는데 마지막 확인이 틀 줄 수(2)로 세어 기업명만 43px 로 되돌렸다
-  for (const id of ['google-gdn-580x400', 'google-gdn-970x250']) { const r = run(id, { ...BASE, client: C16 }); assert.equal(r.main, `${C16}\n신입/경력 채용`, id); assert.ok(r.rules.includes('templateMold.mainExtraLine'), id); assert.equal(r.fs, 29, id); }
+  // 12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」: 서브 칸이 생겨 긴 기업명은 서브 줄로, 메인은 채용구분 — 둘 다 남는다(빠지지 않음)
+  for (const id of ['google-gdn-580x400', 'google-gdn-970x250']) for (const cl of [C16, C12, C11, C8]) { const r = run(id, { ...BASE, client: cl }); const all = `${r.sub ?? ''}\n${r.main}`; assert.ok(all.includes(cl), `${id} ${cl}: 기업명 — 「${all}」`); assert.ok(r.main.includes('신입/경력 채용'), `${id} ${cl}: 채용구분 — 「${r.main}」`); }
   // 10자 기업명은 43px 2줄 그대로(11-02 기준 회귀 없음)
-  const g10 = run('google-gdn-580x400', { ...BASE, client: '인천국제공항보안공사' }); assert.equal(g10.main, '인천국제공항보안공사\n신입/경력 채용'); assert.equal(g10.fs, 43);
+  const g10 = run('google-gdn-580x400', { ...BASE, client: '인천국제공항보안공사' }); assert.ok(`${g10.sub ?? ''}${g10.main}`.includes('인천국제공항보안공사') && g10.main.includes('신입/경력 채용')); assert.ok(g10.fs >= 30, '12-02 메인 기본 40 · 최소 30');
   // 달력 328×466(메인 행당 6자·4줄): 16자는 「기업명 / 채용」이 아니라 기업명(음절 줄바꿈) + 「신입/경력 채용」
   const cal = run('jasoseol-pc-calendar-pc', { ...BASE, client: C16 }); assert.equal(cal.main, `${C16}\n신입/경력 채용`); assert.ok(!cal.rules.includes('templateMold.clientDropped'));
 });
@@ -46,8 +47,8 @@ test('결함 1 — trace.copy.main 이 실제 렌더 문구(틀 행 text)와 같
 });
 
 test('결함 1 — NAP 300×250(메인 10자 규정): 16자는 기업명을 빼고 채용구분만(「○○ 채용」·기업명만 금지), 12자는 .85(23px) 두 줄로 둘 다 — 마지막 확인은 사다리와 같은 칸 폭으로 센다', () => {
-  const n16 = run('nap-dsp-full-300x250', { ...BASE, client: C16 }); assert.equal(n16.main, '신입/경력 채용'); assert.ok(n16.rules.includes('templateMold.charLimit'), n16.rules.join(','));
-  const n12 = run('nap-dsp-full-300x250', { ...BASE, client: C12 }); assert.equal(n12.main, `${C12}\n신입/경력 채용`); assert.equal(n12.fs, 23);
+  // 12-02 노션 NAP 기본 설정: 글자 수 한도 해제 + 서브 칸 — 긴 기업명은 서브, 메인은 채용구분(기업명만 남는 출력은 여전히 금지)
+  for (const cl of [C16, C12]) { const n = run('nap-dsp-full-300x250', { ...BASE, client: cl }); assert.ok(n.main.includes('신입/경력 채용'), n.main); assert.ok(`${n.sub ?? ''}${n.main}`.includes(cl), `${cl} 기업명`); }
   // 리멤버(메인 10자 규정, 캠페인 공통 메인): 16자는 채용구분만 — 기업명은 로고
   const rem = run('remember-job-side-pc', { ...BASE, client: C16 }); assert.equal(rem.main, '신입/경력 채용');
   // 채용 구분이 비면 「채용」을 지어 넣지 않고 기업명(11-02 결정 유지)

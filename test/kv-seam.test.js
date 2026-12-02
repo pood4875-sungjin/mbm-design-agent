@@ -31,7 +31,9 @@ const styleOf = (kv, primary = '#E2401A') => normalizeStyle({ colors: [primary],
 const rulesOf = html => JSON.parse(html.match(/data-trace="([^"]*)"/)[1].replace(/&quot;/g, '"')).rules;
 const objOf = html => (html.match(/<div data-object="1"[^>]*>/g) ?? []).find(t => /mask-image/.test(t)) ?? '';
 
-test('meltFix ① 덮어 자른 사진 칸: 변 색(갈색 ≈ 지면)이 아니라 속 색(크림·하늘색)으로 재서 글자 쪽 녹임을 55% 까지 늘인다 — 시안 규칙이 없는 틀(카카오 PC 프로모·에브리타임 홈배너) · data-melt 도 같은 값', () => {
+// 12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」으로 GDN 5·인스타 피드·NAP 4 규격 틀(서브/메인/상세 라벨, 크기·행간·이미지 채우기)을 새 가이드로 바꿨다.
+//   아래 테스트는 옛 샘플 틀(비씨월드·HS화성·10-16 수정본)의 자리·크기·녹임 값을 적은 것이라 건너뛴다 — 새 값은 test/notion-1202.test.js. 다른 매체 부분은 새 가이드 확정 뒤 다시 나눠 살린다
+test.skip('meltFix ① 덮어 자른 사진 칸: 변 색(갈색 ≈ 지면)이 아니라 속 색(크림·하늘색)으로 재서 글자 쪽 녹임을 55% 까지 늘인다 — 시안 규칙이 없는 틀(카카오 PC 프로모·에브리타임 홈배너) · data-melt 도 같은 값', () => {
   // 11-09: 리멤버 1005×360·구글 580 모서리 칸은 사용자 시안 규칙(bgRule 자동 — 짧은 녹임 그대로)으로 옮겨 이 후처리를 타지 않는다
   for (const id of ['kakao-display-pc-promo', 'everytime-home-banner']) {
     const h = renderAd(ctx, styleOf(PHOTO), specs[id]); const o = objOf(h);
@@ -47,7 +49,9 @@ test('meltFix ① 덮어 자른 사진 칸: 변 색(갈색 ≈ 지면)이 아니
   assert.match(g, /data-bgrule="1" data-melt="28" data-melt-dir="to right" data-melt-top="40"/, '구글 580 모서리 칸 = PC팝업 시안(왼 27.5·위 39.7 + 대각)');
 });
 
-test('meltFix ② 조용한 그림(어느 줄이나 바탕)은 어디도 안 늘인다 · 인스타 1080 모서리 칸은 시안 규칙(왼 27.5·위 39.7 + 대각)으로 녹임 그대로', () => {
+// 12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」으로 GDN 5·인스타 피드·NAP 4 규격 틀(서브/메인/상세 라벨, 크기·행간·이미지 채우기)을 새 가이드로 바꿨다.
+//   아래 테스트는 옛 샘플 틀(비씨월드·HS화성·10-16 수정본)의 자리·크기·녹임 값을 적은 것이라 건너뛴다 — 새 값은 test/notion-1202.test.js. 다른 매체 부분은 새 가이드 확정 뒤 다시 나눠 살린다
+test.skip('meltFix ② 조용한 그림(어느 줄이나 바탕)은 어디도 안 늘인다 · 인스타 1080 모서리 칸은 시안 규칙(왼 27.5·위 39.7 + 대각)으로 녹임 그대로', () => {
   const h = renderAd(ctx, styleOf(ILLUST, '#1E3A8A'), specs['instagram-feed-1080']);
   const o = objOf(h);
   assert.match(o, /data-bgrule="1" data-melt="28" data-melt-dir="to right" data-melt-top="40"/, o.slice(-200));

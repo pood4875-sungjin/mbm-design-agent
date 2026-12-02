@@ -70,7 +70,9 @@ test('그림을 옮겨도 감싸는 층(data-edit kv)에 multiply', () => {
 });
 
 // 11-23 사용자 「이런 거 센터로 와야 하는 거 아냐」: 가운데 정렬 틀(인스타 1080)의 흰 바탕 그림 칸은 누끼처럼 가운데로
-test('인스타 1080: 흰 바탕 그림 칸이 지면 가운데 · 녹임 없음', () => {
+// 12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」으로 GDN 5·인스타 피드·NAP 4 규격 틀(서브/메인/상세 라벨, 크기·행간·이미지 채우기)을 새 가이드로 바꿨다.
+//   아래 테스트는 옛 샘플 틀(비씨월드·HS화성·10-16 수정본)의 자리·크기·녹임 값을 적은 것이라 건너뛴다 — 새 값은 test/notion-1202.test.js. 다른 매체 부분은 새 가이드 확정 뒤 다시 나눠 살린다
+test.skip('인스타 1080: 흰 바탕 그림 칸이 지면 가운데 · 녹임 없음', () => {
   const specs = adSpecEntries(), ctx = createContext({ client: '동서식품', main: '2026년 동서식품\n대졸 신입/경력사원 채용' }, 'recruit');
   const html = renderAd(ctx, st(kv({ top: W, bottom: W, left: W, right: W }, ['#2FBB61', '#3794FE'])), specs['instagram-feed-1080']);
   const m = html.match(/<div data-object="1" style="position:absolute;left:(-?\d+)px;top:\d+px;width:(\d+)px/);

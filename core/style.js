@@ -67,6 +67,8 @@ export function normalizeStyle(input = {}) {
     kvUse: ['full', 'part'].includes(input.kvUse) ? input.kvUse : 'auto',
     // 11-25 노션 「이미지 그라데이션 조정」: 키비주얼 가장자리 녹임 세기 % — { all } 또는 { top, right, bottom, left }(0 = 녹임 없음 · 50 = 규칙 그대로 · 100 = 두 배). 없으면 키를 두지 않는다(기본 그림 바이트 동일)
     ...(normKvFade(input.kvFade) ? { kvFade: normKvFade(input.kvFade) } : {}),
+    // 12-02 노션 NAPDSP 「320x50·320x100 유형 3가지」: 틀 유형(mold.types 의 id — A·B·C). 소재별 개별값으로 쓴다. 없으면 키를 두지 않는다
+    ...(/^[A-Z]$/.test(String(input.moldType ?? '')) ? { moldType: input.moldType } : {}),
     // 오브젝트 누끼(선택) — 투명 PNG 필수 자리·상자 자리에만 쓰는 두 번째 그림. 키비주얼은 배경 노릇을 그대로 한다(2026-10-06)
     object: input.object ?? null,
     objectMeta: input.objectMeta ?? null,
@@ -110,7 +112,7 @@ export function normalizeStyle(input = {}) {
     textTone: ['dark', 'light'].includes(input.textTone) ? input.textTone : 'auto',
     ...(typeof input.tpl === 'string' && input.tpl ? { tpl: input.tpl } : {}),
     ...(input.roleColors && typeof input.roleColors === 'object' ? { roleColors: Object.fromEntries(['main', 'sub', 'detail'].filter(k => HEX.test(input.roleColors[k] ?? '')).map(k => [k, input.roleColors[k].toUpperCase()])) } : {}),   // 글자별 색(N6)
-    ...(input.roleScale && typeof input.roleScale === 'object' ? { roleScale: Object.fromEntries(['main', 'sub', 'detail'].filter(k => Number.isFinite(input.roleScale[k]) && input.roleScale[k] !== 1).map(k => [k, Math.min(1.6, Math.max(0.6, input.roleScale[k]))])) } : {}),   // 글자별 크기 배율(N6)
+    ...(input.roleScale && typeof input.roleScale === 'object' ? { roleScale: Object.fromEntries(['main', 'sub', 'detail'].filter(k => Number.isFinite(input.roleScale[k]) && input.roleScale[k] !== 1).map(k => [k, Math.min(4, Math.max(0.6, input.roleScale[k]))])) } : {}),   // 글자별 크기 배율(N6) · 12-02 상한 4(새 가이드 틀 「최대 편집 사이즈 제한 해제」 — 다른 규격의 1.6 상한은 앱 roleScaleMax 가 지킨다)
     textColor: HEX.test(input.textColor ?? '') ? input.textColor.toUpperCase() : null,   // 직접 고른 글자색(11-02 컨시어지 「브랜드컬러 외 폰트 색상 지정」) — 규정 없는 매체에서만 렌더러가 쓴다(core/renderers/ad.js customFg). null = 톤(textTone)대로   // 글자색 톤(10-19 사용자 「폰트 컬러 다크/라이트 선택」) — 규정 없는 매체에서 'dark' = #333 글자 · 'light' = 흰 글자. 'auto' 는 지면 밝기로   // 사람이 색 자리를 손으로 고쳤다(10-19) — 지면이 주색을 따라간다(core/field.js palette-manual)
     ...(input.logoAsKv === true ? { logoAsKv: true } : {}),   // 11-17 노션 N2: 비즈보드 「이미지 대신 로고 사용」(보통 소재 개별값 overrides.style — core/logokv.js). 꺼짐이면 키 없음
     logoMono: input.logoMono ?? null,    // 단색 변환용 로고(글자 속까지 지운 사본, core/logo.js prepLogoRGBA mono) — 렌더러가 흰/검정 단색으로 바꿀 때만 쓴다(10-12 결정 12)

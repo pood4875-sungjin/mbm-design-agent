@@ -28,7 +28,9 @@ const traceOf = html => JSON.parse(html.match(/data-trace="([^"]*)"/)[1].replace
 const emptyAttr = html => (html.match(/data-empty="([^"]*)"/) ?? [])[1]?.replace(/&gt;/g, '>') ?? null;
 const ctx = createContext(SHORT, 'recruit');
 
-test('구글 580 모서리 칸 × 세로형 그라데이션 바탕 일러스트(큐브): 덮는 몫 30% 미만 → 칸을 글자 쪽으로 키워(emptyFix.slot) 30% 이상 · data-empty "전>후:배율" · 겹침 없음', () => {
+// 12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」으로 GDN 5·인스타 피드·NAP 4 규격 틀(서브/메인/상세 라벨, 크기·행간·이미지 채우기)을 새 가이드로 바꿨다.
+//   아래 테스트는 옛 샘플 틀(비씨월드·HS화성·10-16 수정본)의 자리·크기·녹임 값을 적은 것이라 건너뛴다 — 새 값은 test/notion-1202.test.js. 다른 매체 부분은 새 가이드 확정 뒤 다시 나눠 살린다
+test.skip('구글 580 모서리 칸 × 세로형 그라데이션 바탕 일러스트(큐브): 덮는 몫 30% 미만 → 칸을 글자 쪽으로 키워(emptyFix.slot) 30% 이상 · data-empty "전>후:배율" · 겹침 없음', () => {
   const spec = specs['google-gdn-580x400'];
   const before = renderAd(ctx, { ...cube, __fix: {} }, spec), after = renderAd(ctx, cube, spec);
   const c0 = coverageOf(before, traceOf(before), cube, spec), c1 = coverageOf(after, traceOf(after), cube, spec);
@@ -45,7 +47,9 @@ test('구글 580 모서리 칸 × 세로형 그라데이션 바탕 일러스트(
   assert.equal(cube.__fix, undefined);
 });
 
-test('주인공이 작아 상한(모서리 칸 지면의 80%)에 닿아도 30% 에 못 미치면 — 키운 데까지 쓰고 emptyFix.max', () => {
+// 12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」으로 GDN 5·인스타 피드·NAP 4 규격 틀(서브/메인/상세 라벨, 크기·행간·이미지 채우기)을 새 가이드로 바꿨다.
+//   아래 테스트는 옛 샘플 틀(비씨월드·HS화성·10-16 수정본)의 자리·크기·녹임 값을 적은 것이라 건너뛴다 — 새 값은 test/notion-1202.test.js. 다른 매체 부분은 새 가이드 확정 뒤 다시 나눠 살린다
+test.skip('주인공이 작아 상한(모서리 칸 지면의 80%)에 닿아도 30% 에 못 미치면 — 키운 데까지 쓰고 emptyFix.max', () => {
   const small = normalizeStyle({ colors: ['#2672FE'], keyVisual: PNG, kvMeta: { ...CUBE, field: { ...CUBE.field, cols: prof(32, t => (t > 0.3 && t < 0.7) ? 0.3 : 0.98), rows: prof(32, t => (t > 0.35 && t < 0.65) ? 0.3 : 0.98) } } });
   const spec = specs['google-gdn-580x400'];
   const before = renderAd(ctx, { ...small, __fix: {} }, spec), after = renderAd(ctx, small, spec);

@@ -36,7 +36,8 @@ const MEDIA_KW = {
 export function fieldsFor(kind) { return KINDS[kind]?.required ?? KINDS.event.required; }
 const labelOf = (kind, f) => KINDS[kind]?.labels?.[f] ?? KINDS.event.labels[f] ?? f;
 
-export function detectKind(t) { return /채용|모집|공고|구인|입사|지원자|인재/.test(t ?? '') ? 'recruit' : 'event'; }
+// 12-02 노션 「채용 문구를 행사로 인식」: 「한국타이어앤테크놀로지 신입 공채 · 9/9~9/27 · R&D · 경영지원 등」에 채용 낱말이 「공채」뿐이라 행사로 읽었다 — 공채·신입/경력·인턴·직무·전형도 채용
+export function detectKind(t) { return /채용|모집|공고|구인|입사|지원자|인재|공채|신입|경력\s?(?:직|사원|채용)|인턴|모집\s?직무|전형|직무|채용연계/.test(t ?? '') ? 'recruit' : 'event'; }
 export function detectMedia(t) { return MEDIA_IDS.filter(id => MEDIA_KW[id]?.test(t ?? '')); }
 export function detectTrack(t) {
   const s = t ?? '';
