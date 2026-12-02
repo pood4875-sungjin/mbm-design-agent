@@ -31,13 +31,16 @@ export function normPaint(p, { allowImage = false, opaque = false, allowKv = fal
     const num = (x, lo, hi, d) => Number.isFinite(+x) ? clamp(+x, lo, hi) : d;
     return { type: 'image', src: p.src, fit: ['cover', 'contain', 'tile'].includes(p.fit) ? p.fit : 'cover', tile: num(p.tile, 10, 100, 30), x: num(p.x, 0, 100, 50), y: num(p.y, 0, 100, 50), ...(num(p.scale, 50, 300, 100) !== 100 ? { scale: num(p.scale, 50, 300, 100) } : {}), ...(['x', 'y'].includes(p.rep) ? { rep: p.rep } : {}), ...base, ...(p.name ? { name: String(p.name).slice(0, 80) } : {}) };
   }
-  const { stops: _s, ...geo } = normGradient({ ...p }) ?? {}; const g = normGradient({ ...p }); if (!g) return null;
-  return { ...geo, stops: opaque ? g.stops.map(({ a, ...s }) => s) : g.stops, ...base };
+  const g = normGradient({ ...p }); if (!g) return null;
+  return { ...g, stops: opaque ? g.stops.map(({ a, ...s }) => s) : g.stops, ...base };
 }
 // 층 목록 정리 — 맨 아래부터. 비면 null
 export function normFills(list, opts = {}) {
   if (!Array.isArray(list)) return null;
-  let kv = 0; const out = list.map(p => normPaint(p, opts)).filter(p => p && (p.type !== 'kv' || !kv++)).slice(-(MAX_FILLS + 1));
+  // 칠 층은 MAX_FILLS 장까지(넘치면 아래 칠부터 뺀다) — 키비주얼 자리 표시는 장수에 안 세고 어디 있든 지킨다
+  let kv = 0; const all = list.map(p => normPaint(p, opts)).filter(p => p && (p.type !== 'kv' || !kv++));
+  let drop = all.filter(p => p.type !== 'kv').length - MAX_FILLS;
+  const out = drop > 0 ? all.filter(p => p.type === 'kv' || drop-- <= 0) : all;
   return out.length ? out : null;
 }
 
@@ -75,7 +78,7 @@ export const isPlainSolid = fills => fills?.length === 1 && fills[0].type === 's
 
 // 종류 바꾸기 — 피그마처럼 색을 잃지 않는다: 단색 → 그라데이션은 그 색에서 투명까지(피그마 기본), 그라데이션 → 단색은 첫 정지점 색
 export function convertPaint(p, type) {
-  if (!p || p.type === type) return p;
+  if (!p || p.type === type || p.type === 'kv' || type === 'kv') return p;   // 키비주얼 자리 표시는 다른 칠로 바뀌지 않는다
   const keep = { opacity: p.opacity ?? 100, ...(p.hidden ? { hidden: true } : {}) };
   const first = p.type === 'solid' ? p.color : p.type === 'image' ? '#D9D9D9' : p.stops[0].color;
   if (type === 'solid') return { type: 'solid', color: first, ...keep };

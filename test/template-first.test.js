@@ -402,8 +402,10 @@ test('네이버 모바일 DA·블라인드 피드/게시글 틀(공식 템플릿
   assert.equal(ti.mode, 'templateMold', '인스타 1080 은 10-16 사용자 수정본 틀');
   assert.deepEqual([ti.mold.rows.main.px, ti.mold.rows.main.weight, ti.mold.rows.main.align, ti.mold.rows.sub?.px, ti.mold.rows.detail?.px], [90, 700, 'center', 50, 40]);
   assert.match(detailOf(hi), /모집직무 ㅣ/, '12-02 새 가이드: 상세는 「라벨 ㅣ 내용」');
-  assert.match(hi, /data-logo-slot="1" style="position:absolute;left:835px;top:45px;width:195px;height:39px;[^"]*justify-content:flex-end/, '로고 오른쪽 위 (835,45) 195×39');
-  assert.deepEqual(ti.mold.logo, { x: 835, y: 45, w: 195, h: 39 });   // 12-02 이미지 채우기 값은 test/notion-1202.test.js
+  assert.match(hi, /data-logo-slot="1" style="position:absolute;left:835px;top:45px;width:195px;height:54px;[^"]*justify-content:flex-end/, '로고 오른쪽 위 (835,45) 195×39 틀 — 12-02 덩어리형 로고(1043×304, 가로:세로 3.4)는 칸 높이를 짧은 변 5%(54)까지(CANON.logoFloor)');
+  { const wide = renderAd(ctx, normalizeStyle({ colors: ['#00146E'], keyVisual: PNG, kvMeta: RING, logo: PNG, logoTone: 'dark', logoMeta: { px: [1550, 182], tone: 'dark', solid: 0.56, colors: [{ hex: '#0F0F0F', share: 1 }] } }), specs['instagram-feed-1080']);
+    assert.match(wide, /data-logo-slot="1" style="position:absolute;left:835px;top:45px;width:195px;height:39px;/, '가로형 워드마크(8.5:1)는 틀 칸 195×39 그대로'); }
+  assert.deepEqual(ti.mold.logo, { x: 835, y: 45, w: 195, h: 54 });   // 12-02 덩어리형 로고 하한으로 그린 칸(틀 39 → 54) assert.deepEqual(ti.mold.image, { x: 131, y: 587, w: 818, h: 493 });   // 10-19: 786 → 818 (오른쪽 가장자리까지) · 11-10: 누끼면 칸이 가운데(실제 그린 칸)
   const tk = traceOf(renderAd(ctx, glass, specs['kakao-bizboard-mo'])); assert.equal(tk.mode, 'templateMold'); assert.deepEqual([tk.mold.rows.main.y, tk.mold.rows.main.px, tk.mold.rows.main.pitch, tk.mold.rows.main.weight, tk.mold.rows.sub.y, tk.mold.rows.sub.px, tk.mold.rows.sub.weight], [91, 46, 57, 700, 162, 38, 400], '카카오 비즈보드 960×300 공식: 메인 Bold 46 · 서브 Regular 38'); assert.deepEqual(tk.place.tImage, { x: 603, y: 0, w: 314, h: 300 });   /* glass 는 누끼 → 공식 오브젝트 칸 */
 });
 

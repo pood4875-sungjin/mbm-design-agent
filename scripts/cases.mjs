@@ -14,7 +14,7 @@
 //   node scripts/cases.mjs type <id> <유형|세분 유형|auto>   키비주얼 유형 직접 지정(장부 typeOverride) — 앱의 「키비주얼 유형」과 같은 값
 //   node scripts/cases.mjs intake [폴더] [--round "..."]   폴더(기본 ref/learned/cases/_inbox)의 그림을 한 번에 add + run --shots + 보고서(_out/intake-날짜.md)
 //                                                        <이름>.logo.png 는 같은 이름 그림의 로고로 붙는다. 처리한 파일은 _inbox/done/ 으로 옮긴다
-import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, readdirSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, readdirSync, renameSync, realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -22,7 +22,7 @@ import path from 'node:path';
 const ROOT = path.resolve(path.dirname(decodeURIComponent(new URL(import.meta.url).pathname)), '..');
 // 번들 폰트(app/fonts) 를 하네스 페이지에도 넣는다 — 기본 글꼴 Paperlogy(10-15 저녁)는 CDN 이 없어 파일로만 그려진다
 const BUNDLED_FACES = await (async () => { const F = await import(pathToFileURL(path.join(ROOT, 'core/fonts.js')).href); const pre = pathToFileURL(path.join(ROOT, 'app')).href + '/'; return F.fontIds().filter(id => F.isBundledFont(id)).map(id => F.localFaceCss(id, pre)).join(''); })();
-const CASES = path.join(ROOT, 'ref/learned/cases');
+const CASES = process.env.CASES_DIR ? realpathSync.native(path.resolve(process.env.CASES_DIR)) : path.join(ROOT, 'ref/learned/cases');   // 시험용 임시 장부(_out) — 고객사 이름을 장부에 넣지 않으려고. realpath.native = 디스크 표기(macOS 한글 NFD)
 const OUT = path.join(CASES, '_out');
 const LEDGER = path.join(CASES, 'cases.json');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -61,11 +61,13 @@ function prepLogoFile(src, dst) {
 function logoMetaOf(file) { const j = rgbaOf(file, 0); return logoMeta(j.rgba, j.w, j.h); }
 
 // 렌더 스타일 — 앱과 같게: 로고 톤은 로고 실측(흰색 로고면 logoLight도 그 로고 — app.js 로고 올리기). 예전엔 톤을 'dark'로 박아 흰색 로고가 밝은 지면에서 사라졌다
+// 그림은 data: 로 — Chrome 158 헤드리스가 file:// 하네스 페이지에서 다른 file:// 그림을 일부 칸(자소설 등)에서 못 그렸다(12-02 실측: KV·로고 빈 칸)
+const dataUrlOf = f => `data:${/\.jpe?g$/i.test(f) ? 'image/jpeg' : /\.webp$/i.test(f) ? 'image/webp' : /\.svg$/i.test(f) ? 'image/svg+xml' : 'image/png'};base64,${readFileSync(f).toString('base64')}`;
 function styleInput(c, dir, meta) {
-  const logo = c.logo ? pathToFileURL(path.join(dir, c.logo)).href : null;
+  const logo = c.logo ? dataUrlOf(path.join(dir, c.logo)) : null;
   if (c.logo && !c.logoMeta) c.logoMeta = logoMetaOf(path.join(dir, (c.logoMono && existsSync(path.join(dir, c.logoMono))) ? c.logoMono : c.logo));
   const tone = c.logoMeta?.tone ?? 'dark';
-  return { colors: [c.primary ?? meta.colors?.[0] ?? '#1428A0'], keyVisual: pathToFileURL(path.join(dir, c.kv)).href, kvMeta: meta, kvTypeOverride: c.typeOverride ?? null, logo, logoMono: (c.logo && c.logoMono && existsSync(path.join(dir, c.logoMono))) ? pathToFileURL(path.join(dir, c.logoMono)).href : null, logoLight: tone === 'light' ? logo : null, logoTone: tone, logoMeta: c.logoMeta ?? null };
+  return { colors: [c.primary ?? meta.colors?.[0] ?? '#1428A0'], keyVisual: dataUrlOf(path.join(dir, c.kv)), kvMeta: meta, kvTypeOverride: c.typeOverride ?? null, logo, logoMono: (c.logo && c.logoMono && existsSync(path.join(dir, c.logoMono))) ? dataUrlOf(path.join(dir, c.logoMono)) : null, logoLight: tone === 'light' ? logo : null, logoTone: tone, logoMeta: c.logoMeta ?? null };
 }
 
 // 인물 상자(Apple Vision 인물 분리 + 얼굴) — 색으로 사람을 못 가른 사진의 주인공 상자(core/palette.js personFocus). macOS 가 아니거나 실패하면 null

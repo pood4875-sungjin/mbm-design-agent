@@ -46,6 +46,16 @@ export function warmLightBrand(brand) {
   const [h, sat] = rgbToHsl(hexToRgb(brand));
   return sat >= 0.4 && h >= W.hueMin && h <= W.hueMax && contrast(brand, WHITE) < W.maxWhiteContrast;
 }
+// 12-02: 브랜드색이 사진 KV 대표색(유채)과 색상이 멀면 그 KV 색을 돌려준다(아니면 null) — resolveField 의 사진 브랜드 딥 지면 대신
+export function photoKvColour(brand, kvColors) {
+  const K = CANON.photoKvHue; if (!K || !/^#[0-9A-Fa-f]{6}$/.test(brand ?? '')) return null;
+  const [bh, bs] = rgbToHsl(hexToRgb(brand)); if (bs < (K.minSat ?? 0.2)) return null;
+  const pal = (kvColors ?? []).slice(0, 3).filter(x => /^#[0-9A-Fa-f]{6}$/.test(x ?? '')).map(hex => ({ hex, hsl: rgbToHsl(hexToRgb(hex)) })).filter(c => c.hsl[1] >= (K.minSat ?? 0.2) && c.hsl[2] > 0.1 && c.hsl[2] < 0.92);
+  if (!pal.length) return null;
+  const gap = h => { const d = Math.abs(h - bh) % 1; return Math.min(d, 1 - d) * 360; };
+  if (Math.min(...pal.map(c => gap(c.hsl[0]))) <= (K.maxGap ?? 45)) return null;
+  return pal.sort((a, b) => b.hsl[1] - a.hsl[1])[0].hex;
+}
 export function brandDeep(brand) {
   let d = -0.06;
   while (d < 0.5 && contrast(shiftHue(brand, 0, -d, 0), WHITE) < CANON.contrastMin.small) d += 0.02;
@@ -206,12 +216,18 @@ export function resolveField(style, { facing = 'left', solidOnly = false, light 
     else if (f?.kind === 'photo' && !tint && contrast(brand, WHITE) < 1.6) { stops = [brand]; angle = 180; source = 'brand-light-photo'; }
     else if (tint) { stops = [mix(brand, WHITE, CANON.warmLightBrand.tint), WHITE]; angle = 180; source = 'brand-tint-warm'; }
     else {
-      stops = brandDeep(brand); angle = 135; source = f.kind === 'photo' ? 'brand-photo' : 'brand';
+    // 12-02 사용자 「KV 색 쪽으로」(AI 시안 판정 11-25 「KV 와 동떨어진 색을 지면에 쓰지 않는다 — 브랜드색이라도」): 사진의 브랜드 딥 지면인데 브랜드 색상이
+    //   KV 대표색(유채, 앞 셋) 어느 것과도 CANON.photoKvHue.maxGap 넘게 멀면(KG 보라 #5B2C8F × 하늘·베이지 사진) 브랜드 대신 가장 진한 KV 유채색의 딥으로
+    //   딥 다음의 브릿지(사진 쪽 끝을 사진 변 색으로 당김)도 같이 탄다 — 처음엔 건너뛰어 지면과 밝은 하늘 사이에 희뿌연 띠가 섰다(12-02 사용자 「더 자연스럽게 연결」)
+      const kvc = f?.kind === 'photo' ? photoKvColour(brand, style.kvMeta?.colors ?? []) : null;
+      stops = brandDeep(kvc ?? brand); angle = 135; source = kvc ? 'kv-colour-photo' : f.kind === 'photo' ? 'brand-photo' : 'brand';
       // 10-12 GC녹십자(밝은 사진 × 네이비 브랜드): 지면이 그림과 따로 정해져 이음매 쪽 색이 멀면(거리 ≥ bridgeFrom) 이음매 쪽 끝을 그림 변 색 쪽으로 당긴다 —
       //   흰 글자 4.5:1을 지키는 데까지만. 글자 쪽 끝은 브랜드 딥 그대로
-      const eh = f?.edges?.left?.hex ?? e?.hex, B = CANON.melt;   // 10-20: 브릿지 색도 규격(facing)과 무관하게 왼변 기준
+      // 12-02 KV 색 지면(kvc)은 사진 변의 밝은 쪽(하늘·안개)으로 당긴다 — 평균 변 색(회색)으로는 거리가 짧아 안 당겨져 희뿌연 띠가 섰다(KG 사진 왼변 #A6A9B2 → #65606F)
+      const lighter = (a, b) => (a && b) ? (rgbToHsl(hexToRgb(a))[2] >= rgbToHsl(hexToRgb(b))[2] ? a : b) : (a ?? b);
+      const eh = kvc ? (lighter(f?.edges?.left?.from, f?.edges?.left?.to) ?? f?.edges?.left?.hex ?? e?.hex) : (f?.edges?.left?.hex ?? e?.hex), B = CANON.melt;   // 10-20: 브릿지 색도 규격(facing)과 무관하게 왼변 기준
       // 밝은 사진만(그림 밝기 ≥ bridgeMinLum) — 어두운 사진(한진 빌딩 0.40)은 브랜드 딥 그대로 녹인다: 당기면 남색이 청록 회색으로 탁해졌다(10-14 t1014 한진정보통신 디자이너 9/9 남색 브랜드)
-      if (eh && B?.bridgeFrom && colorDistance(eh, stops[stops.length - 1]) >= B.bridgeFrom && (f?.lum ?? 1) >= (B.bridgeMinLum ?? 0)) {
+      if (eh && B?.bridgeFrom && (kvc || (colorDistance(eh, stops[stops.length - 1]) >= B.bridgeFrom && (f?.lum ?? 1) >= (B.bridgeMinLum ?? 0)))) {
         let t = B.bridgeMax ?? 0.6, end = null;
         while (t > 0.05) { const c = mix(stops[0], eh, t); if (contrast(c, WHITE) >= CANON.contrastMin.small) { end = c; break; } t -= 0.05; }
         if (end) { stops = [stops[0], end]; angle = 90; source += '-bridge'; }
