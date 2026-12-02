@@ -297,7 +297,7 @@ function renderOnce(ctx, style, spec) {
   const bust = bustOf(style, spec);
   const html = !bust ? renderAdBase(ctx, style, spec) : bustCrop(renderAdBase(ctx, { ...style, kvMeta: bust.meta }, spec), style, bust, spec);
   const used = bust ? { ...style, kvMeta: bust.meta } : style;
-  return { html: whiteMelt(titleEmph(logoCap(cutFade(meltFix(fieldAlign(regionFit(html, style, spec, LAST_TR), used, spec, LAST_TR), used, spec, LAST_TR), used, spec, LAST_TR), style), style, spec, ctx), style), tr: LAST_TR, styleUsed: used };
+  return { html: whiteMelt(titleEmph(logoCap(meltTint(cutFade(meltFix(fieldAlign(regionFit(html, style, spec, LAST_TR), used, spec, LAST_TR), used, spec, LAST_TR), used, spec, LAST_TR), LAST_TR), style), style, spec, ctx), style), tr: LAST_TR, styleUsed: used };
 }
 // 11-23 사용자 「비주얼 부분만 하얗게 되면 어색해 — 자연스럽게 연결되어야」: 흰 바탕 그림을 틴트 지면(kv-edge-tint, CANON.whiteLift)에 얹으면 그림 칸만 흰 사각형으로 남았다.
 //   그림 층을 곱하기(multiply)로 섞으면 흰 바탕은 지면 틴트가 되고 그림 속 색은 거의 그대로(틴트가 옅어 어둡힘 ≤ 수 %) — 칸 경계가 사라진다. SVG 내보내기도 같은 혼합(core/svgexport.js)
@@ -718,13 +718,27 @@ function aiBoxRender(ctx, style, spec) {
 // 빈 지면 보정 사다리(10-21 사용자 「이런 경우 키비주얼이 꽤 크게 들어가야 비어 보이지 않고 임팩트」):
 //   글자 행 ∪ 그림 주인공이 지면을 덮는 몫(coverageOf)이 CANON.emptyFix.min 미만이면 키비주얼 배율 steps 순으로 다시 그려(__fix.kvK — 편집 「키비주얼 크기」와 같은 자리, 틀 칸은 emptyFix.slot)
 //   처음 min 에 닿는 것을 쓴다. 겹침이 overlapFix 문턱을 넘는 단계, 더 커지지 않는 단계(상한에 닿음)에서 멈추고 그 전 단계를 쓴다. 그림이 지면 전체(질감·배경형·사진 전체)·로고만·투명·편집으로 크기를 정한 것·규정 매체 틀(emptyFix.regulated)은 제외
+// 세로 띠 빈 칸(12-02): 글자 행 바닥 ~ 그림 칸 윗변(윗변 녹임 몫만큼 내려서 — 녹은 부분은 지면처럼 보인다) 사이 ÷ 지면 높이. 글자 행이나 그림 칸이 없으면 null
+function towerGapOf(html, tr, spec) {
+  const rows = tr?.textBox?.rows ?? []; if (!rows.length) return null;
+  const tb = Math.max(...rows.map(r => r.y + r.h));
+  const objs = [...String(html).matchAll(/<div data-object="1"[^>]*>/g)].map(m => m[0]); if (!objs.length) return null;
+  let top = Infinity;
+  for (const o of objs) { const t = +(/top:(-?[\d.]+)px/.exec(o)?.[1] ?? NaN), hh = +(/height:([\d.]+)px/.exec(o)?.[1] ?? NaN); if (!Number.isFinite(t)) continue; const mt = +(/data-melt-top="([\d.]+)"/.exec(o)?.[1] ?? (/data-melt-dir="to bottom"/.test(o) ? (/data-melt="([\d.]+)"/.exec(o)?.[1] ?? 0) : 0)); top = Math.min(top, t + (Number.isFinite(hh) ? hh * mt / 100 * 0.5 : 0)); }
+  if (!Number.isFinite(top)) return null;
+  return Math.max(0, top - tb) / spec.h;
+}
 function emptyFix(ctx, style, spec, first) {
   const C = CANON.emptyFix; if (!C || !style?.keyVisual || style.__fix) return first.html;
   if (editOf(style)?.kvSize) return first.html;
   const T = first.tr, g = T?.gate; if (!g?.hasKv || g.logoOnly || g.transparent || g.textureFull || g.frameFull || g.photoFull || g.roomFull) return first.html;
   if (!(spec.h >= C.minH)) return first.html;
   const regulated = !!spec.mediumRules?.fonts?.required; if (regulated && !C.regulated) return first.html;
-  const c0 = coverageOf(first.html, T, first.styleUsed, spec); if (c0 == null || c0.all >= C.min) return first.html;
+  const c0 = coverageOf(first.html, T, first.styleUsed, spec); if (c0 == null) return first.html;
+  // 12-02: 세로 띠(높이 ≥ 폭 × 3 — 구글 300×1050)는 덮는 몫이 넘어도 글자 아래 ~ 그림 위가 크게 비면(gapMax) 키운다 — KG 차·삼구 누끼가 바닥에 붙고 가운데 36~56% 가 비었다
+  const towerGap = spec.h >= spec.w * 3 ? towerGapOf(first.html, T, spec) : null;
+  const gapBad = g => g != null && g > (C.towerGapMax ?? 0.22);
+  if (c0.all >= C.min && !gapBad(towerGap)) return first.html;
   const f0 = style.kvMeta?.field, profiled = (f0?.opaque ?? 1) < 0.5 && Array.isArray(f0?.cols) && Array.isArray(f0?.rows);
   const OV = CANON.overlapFix, thr = OV ? ((kvTypeOf(style.kvMeta)?.flags?.character || profiled) ? OV.character : OV.other) : 0.15;
   const bo0 = overlapRatio(first.html, T, first.styleUsed, spec, { box: true }) ?? 0;   // 그림 상자 기준 겹침(녹임 무시) — 키워서 이보다 나빠지고 문턱도 넘으면 안 쓴다
@@ -733,11 +747,13 @@ function emptyFix(ctx, style, spec, first) {
     const out = renderOnce(ctx, { ...style, __fix: { kvK: k } }, spec);
     const ov = overlapRatio(out.html, out.tr, out.styleUsed, spec) ?? 0; if (ov > thr) break;
     const bo = overlapRatio(out.html, out.tr, out.styleUsed, spec, { box: true }) ?? 0; if (bo > thr && bo > bo0 + 0.01) break;
-    const c = coverageOf(out.html, out.tr, out.styleUsed, spec); if (!c || c.all <= best.cov + 0.005) break;
-    best = { ...out, cov: c.all, k }; if (c.all >= C.min) break;
+    const c = coverageOf(out.html, out.tr, out.styleUsed, spec); if (!c) break;
+    const tg = towerGap != null ? towerGapOf(out.html, out.tr, spec) : null;
+    if (towerGap != null ? !(tg != null && tg < (best.gap ?? towerGap) - 0.01) : c.all <= best.cov + 0.005) break;
+    best = { ...out, cov: c.all, k, gap: tg }; if (c.all >= C.min && !gapBad(tg)) break;
   }
   if (best.k == null) return first.html;
-  const mark = best.cov >= C.min ? 'emptyFix.ok' : 'emptyFix.max';
+  const mark = (best.cov >= C.min && !gapBad(best.gap ?? null)) ? 'emptyFix.ok' : 'emptyFix.max';
   return best.html
     .replace('&quot;rules&quot;:[', `&quot;rules&quot;:[&quot;${mark}&quot;,`)
     .replace('<div data-ad="1"', `<div data-ad="1" data-empty="${Math.round(c0.all * 100)}&gt;${Math.round(best.cov * 100)}:${best.k}"`);
@@ -978,6 +994,24 @@ function meltFix(html, style, spec, tr) {
 // 끊김 녹임(10-19 사용자 「그라데이션으로 옅게 처리하던지 해 줘. 끊기는 건. 네이버도 마찬가지」) — 그린 뒤 오브젝트 상자마다 실제 그림 사각형을 계산해, 뚝 잘린 변을 지면으로 녹이는 마스크를 더한다(기존 녹임과 교집합).
 //   누끼: 그림이 상자 밖으로 넘친 변(지면 변에서 잘리든 상자 변에서 잘리든) · 사진·바탕 있는 그림: 상자 변이 지면 안쪽에 있는 변(지면 변에 붙은 변은 자연스러운 끝)
 //   제외: 지면 전체 그림(data-kv-only·inset:0) · 둥근 상자(카카오 썸네일·비즈보드 r10) · 템플릿이 여백을 적어 둔 변(mold.image.edgeInset — 자소설 PC팝업 8/30)은 누끼만(사진·바탕 그림은 10-21부터 녹인다) · 이미 그 변을 녹인 마스크
+// 12-02 사용자 「더 자연스럽게 연결」(KV 색 사진 지면 kv-colour-photo — KG 하늘·안개 사진 × 리멤버 초광폭 2240×360): 시안 녹임(27%)이 짧아 사진 왼변의 밝은 안개가
+//   지면 위에 희뿌옇게 떴다. 녹임을 늘리면 차 앞부분까지 뿌옇게 먹혀(시험 40%) 안 되고, 대신 녹는 구간의 사진을 지면색으로 곱하기(multiply) 물들인다 —
+//   지면 쪽 끝은 지면색(살짝 밝게) → 녹임 길이의 0.45 에서 반쯤 → 녹임 길이 × CANON.meltTint.reach 에서 흰색(곱하기 흰색 = 원본). 가로 녹임(% 정지점)만
+function meltTint(html, tr) {
+  const T = CANON.meltTint; if (!T || !/^kv-colour-photo/.test(tr?.field?.source ?? '')) return html;
+  const stops = tr.field.stops ?? []; const fc = stops[stops.length - 1]; if (!/^#[0-9A-Fa-f]{6}$/.test(fc ?? '')) return html;
+  let hit = false;
+  const out = html.replace(/<div data-object="1"((?:\s+data-[a-z0-9-]+="[^"]*")*) style="([^"]*)"([^>]*)>/g, (m, attrs, st, rest) => {
+    const mk = st.match(/-webkit-mask-image:linear-gradient\((to (?:right|left)),transparent 0%,[^;]*?#000 ([\d.]+)%\)/); if (!mk) return m;
+    const bg = st.match(/background:url\(('[^']*')\) ([^;]*?)\/([^;/]*?) no-repeat;/); if (!bg || /blend-mode/.test(st)) return m;
+    const L = parseFloat(mk[2]), reach = Math.min(100, Math.round(L * (T.reach ?? 1.1) * 10) / 10), mid = Math.round(reach * (T.mid ?? 0.4) * 10) / 10;
+    const g = `linear-gradient(${mk[1]},${mix(fc, WHITE, T.edge ?? 0.06)} 0%,${mix(fc, WHITE, T.half ?? 0.35)} ${mid}%,#FFFFFF ${reach}%)`;
+    hit = true;
+    return `<div data-object="1"${attrs} style="${st.replace(bg[0], `background:${g},url(${bg[1]});background-position:0 0,${bg[2]};background-size:100% 100%,${bg[3]};background-repeat:no-repeat;background-blend-mode:multiply;`)}"${rest}>`;
+  });
+  if (hit) (tr.rules ??= []).push?.('meltTint');
+  return out;
+}
 function cutFade(html, style, spec, tr = null) {
   const C = CANON.cutFade; if (!C || !style?.keyVisual) return html;
   const fStops = tr?.field?.stops ?? null, AL = tr?.field?.aligned ?? null;
@@ -1469,7 +1503,8 @@ function renderAdBase(ctx, style, spec) {
   //   캐치 오브젝트형 가이드 「배경이미지는 FULL 로 배치」(PDF p.11)·틀 image 칸 = 통이미지 전체. 누끼(opaque<0.5)는 그대로 모서리 칸(cutCorner). 「한쪽에 넣기」(part)는 안 바꾼다
   const moldNoSlot = !!(moldFreeKv && !tImage && !moldCutZone && hasKv && !logoOnly && !transparent && (style.kvMeta?.field?.opaque ?? 1) >= 0.5 && style.kvUse !== 'part');
   if (moldNoSlot) fired('templateMold.noSlotFull');
-  const textureFull = hasKv && (!mold || moldNoSlot) && (kvKind === 'texture' || frameFull) && !logoOnly && style.kvUse !== 'part';
+  // 12-02 판정(11-25 「주인공 없는 그림(질감·패턴)을 작은 칸에 담지 않는다 — 정체 모를 사각형」): 틀 매체도 질감은 지면 전체로(그림 칸은 주인공 있는 그림의 자리). 칸이 매체 규정인 것(slotOfficial·자소설)은 그대로
+  const textureFull = hasKv && (!mold || moldNoSlot || (kvKind === 'texture' && !moldCutZone && !mold.slotOfficial && !/^jasoseol-/.test(String(spec.id ?? '')))) && (kvKind === 'texture' || frameFull) && !logoOnly && style.kvUse !== 'part';
   if (textureFull) { tImage = null; vCenter = true; }
   const hasLogo = !!(style.logo || style.logoLight);
   // 사진 전체형(보드 예시 9/136: 코엑스·원광대병원·호반) — 담당자가 고른 때만. 사진이 지면 전체를 채우고 글자 쪽에서 시작하는 브랜드색 스크림 위에 흰 글자
@@ -1717,7 +1752,9 @@ function renderAdBase(ctx, style, spec) {
   const rgba = (hex, a) => { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; };
   const kvFocus = style.kvMeta?.field?.focus;
   const kvPos = kvFocus ? `${Math.round(kvFocus.x * 100)}% ${Math.round(kvFocus.y * 100)}%` : 'center';
-  const scrimDir = (L.shape === 'tall' || L.shape === 'tower' || TA === 'center') ? 'to bottom' : (TA === 'right' || mirrorX) ? 'to left' : 'to right';   // 가운데 정렬 전면은 위(글자)에서 아래로, 오른쪽 정렬은 오른쪽에서
+  // 12-02: 틀 글자가 가운데 정렬(인스타 1080 틀 mold.rows.main.align center)이면 위→아래 — 「왼→오른」이면 가운데 글자 뒤 질감이 그대로 지나갔다
+  const moldCenter = !TA && (mold?.rows?.main?.align ?? mold?.align) === 'center';
+  const scrimDir = (L.shape === 'tall' || L.shape === 'tower' || TA === 'center' || moldCenter) ? 'to bottom' : (TA === 'right' || mirrorX) ? 'to left' : 'to right';   // 가운데 정렬 전면은 위(글자)에서 아래로, 오른쪽 정렬은 오른쪽에서
   const scrimEnd = scrimDir === 'to bottom' ? (TA === 'center' && L.shape !== 'tall' && L.shape !== 'tower' ? 100 : 78) : 70;
   // 모서리 상자의 그림이 지면과 같은 색으로 이어지지 않으면(하늘 그라데이션 vs 단색 지면) 글자 쪽 두 변을 녹인다 — 글자 칸도 그 녹인 구간(28%)까지 넓어진다
   // 모서리 상자는 글자 쪽 두 변(위·왼쪽)이 모두 지면과 같은 색이어야 이음매가 없다 — facing 한 변만 보고 seamless로 두면 윗변이 상자 선으로 드러난다
@@ -2796,8 +2833,11 @@ function renderAdBase(ctx, style, spec) {
   //   매체 공식 템플릿(글꼴 고정 매체 — 자소설·리멤버·카카오)은 칸이 곧 규정이라 그대로
   const moldMainPx = mold?.rows?.main?.px ? mold.rows.main.px * tScale : null, officialMold = !!(mold && (spec.mediumRules?.fonts?.required || mr?.fonts?.required));
   const lockedMold = !!(mold && (officialMold || CANON.lockedMedia.includes(spec.medium) || CANON.lockedMedia.some(m => String(spec.id ?? '').startsWith(m + '-'))));   // 11-10 밤: 잠긴 매체 틀은 오늘 넣은 틀 고침을 안 받는다
-  const logoCapW = (LC && !mold) ? Math.max(24, Math.round(Math.min(mainFs * LC.perMainPx, w * (w <= 320 ? LC.wRatioTower : LC.wRatio))))
-    : (LC && mold && !officialMold && moldMainPx && !moldLogoObj) ? Math.max(24, Math.round(moldMainPx * LC.perMainPx)) : Infinity;   // 로고가 오브젝트 자리를 맡으면(moldLogoObj) 글자 대비 상한을 안 건다
+  // 12-02 사용자 「16%로 키워」(AI 시안 판정 「로고 너무 작아서 안 보임」): 가로형 로고(가로:세로 ≥ logoFloor.wideAr)는 폭 상한을 캔버스 폭 × wideW 아래로 두지 않는다 — 메인 × 2.4·폭 12% 상한이 8:1 워드마크를 10~11%로 묶었다
+  const logoAr0 = style.logoMeta?.px ? style.logoMeta.px[0] / Math.max(1, style.logoMeta.px[1]) : null, wideLogo0 = !!(logoAr0 && logoAr0 >= (CANON.logoFloor?.wideAr ?? 4));
+  const wideFloorW = wideLogo0 && !officialMold ? Math.round(w * (CANON.logoFloor?.wideW ?? 0.16)) : 0;
+  const logoCapW = (LC && !mold) ? Math.max(24, wideFloorW, Math.round(Math.min(mainFs * LC.perMainPx, w * (w <= 320 ? LC.wRatioTower : LC.wRatio))))
+    : (LC && mold && !officialMold && moldMainPx && !moldLogoObj) ? Math.max(24, wideFloorW, Math.round(moldMainPx * LC.perMainPx)) : Infinity;   // 로고가 오브젝트 자리를 맡으면(moldLogoObj) 글자 대비 상한을 안 건다
   const capW = mw => Math.min(mw, logoCapW);
   // 11-10 밤: 그리기 직전 최종 크기·줄 수로 한 번 더 — 넘치면(줄 제한에 잘림) 채용 구분이 든, 들어가는 후보로(긴 붙임 회사명 × 띠·가로형)
   if (!mold && copy.main && Number.isFinite(mainLines) && mainLines >= 1 && !CANON.lockedMedia.includes(spec.medium)) {
@@ -2842,9 +2882,17 @@ function renderAdBase(ctx, style, spec) {
   // 열·띠 칸의 cover 가 보일 부분 규칙에 걸리면 그 칸(그림 크기로 줄인 것)과 위치 — 아니면 null(칸·위치 그대로)
   const colFit = (tImage && hasKv && !cutout && !isCutout && !transparent && !field?.seamless && !logoAsObject && !subjectCrop(style, tImage.w, tImage.h) && (imgLeftCol || imgRightCol || imgBottomBand))
     ? fitCover(tImage, imgLeftCol ? 'left' : imgRightCol ? 'right' : 'center', imgBottomBand ? { fallback: 'center bottom' } : { fallback: 'center', headroom: 0.04 }) : null;
+  // 12-02: 이음매 없는 지면(seamless)이면 그림 변을 칸 변에 붙인다(join) — 그런데 그림이 칸보다 훨씬 넓으면(흰 바탕 사물 1000px × 카카오 PC 프로모 382px 칸) 주인공이 칸 밖으로 나갔다(「Sa」만 보임).
+  //   바탕이 지면과 같은 색이라 어디서 잘라도 이음매는 없다 — 주인공이 90% 넘게 보일 때만 붙이고, 아니면 주인공 기준(coverPos)으로 놓는다
+  const joinKeepsFocus = join => { const ar = style.kvMeta?.ar, f = style.kvMeta?.field?.focus; if (!ar || !f || !tImage) return true;
+    const bw = tImage.w, bh = tImage.h, ih = Math.max(bh, bw / ar), iw = ih * ar;
+    const ox = /^left/.test(join) ? 0 : /^right/.test(join) ? bw - iw : (bw - iw) / 2, oy = /top$/.test(join) ? 0 : /bottom$/.test(join) ? bh - ih : (bh - ih) / 2;
+    const fx0 = ox + (f.x - f.w / 2) * iw, fx1 = ox + (f.x + f.w / 2) * iw, fy0 = oy + (f.y - f.h / 2) * ih, fy1 = oy + (f.y + f.h / 2) * ih;
+    const vis = (Math.max(0, Math.min(bw, fx1) - Math.max(0, fx0)) * Math.max(0, Math.min(bh, fy1) - Math.max(0, fy0))) / Math.max(1, (fx1 - fx0) * (fy1 - fy0));
+    return vis >= 0.9; };
   const kvFill = (pos, join) => { const c = (cutout || !tImage) ? null : subjectCrop(style, tImage.w, tImage.h);
     // 10-20 종합 점수표 ① character.head: 가운데 cover 가 주인공 윗변을 5~16% 잘랐다(리멤버·잡다 오른쪽 열, 자소설 PC메인 왼쪽 열) — 자유 배치·M팝업과 같은 coverPos(머리 지킴, 숨 4%)
-    return `background:url('${esc(style.keyVisual)}') ${cutout ? `${pos}/${containSz(tImage.w, tImage.h)}` : c ? `${c.pos}/${c.size}` : `${field?.seamless ? join : (colFit?.fit ? colFit.pos : coverPos(style, tImage.w, tImage.h, { fallback: 'center', headroom: 0.04 }).pos)}/cover`} no-repeat;`; };
+    return `background:url('${esc(style.keyVisual)}') ${cutout ? `${pos}/${containSz(tImage.w, tImage.h)}` : c ? `${c.pos}/${c.size}` : `${field?.seamless && joinKeepsFocus(join) ? join : (colFit?.fit ? colFit.pos : coverPos(style, tImage.w, tImage.h, { fallback: 'center', headroom: 0.04 }).pos)}/cover`} no-repeat;`; };
   // 로고가 오브젝트일 때 — 칸 가운데에 크게(칸 폭의 2/3, 높이의 절반 안). 셀트리온·LX 예시처럼 로고 하나가 그림 노릇을 한다
   const logoZone = (x, y, zw, zh) => `<div data-object="logo" style="position:absolute;left:${mirrorX ? w - x - zw : x}px;top:${y}px;width:${zw}px;height:${zh}px;display:flex;align-items:center;justify-content:center"><img data-logo="1" src="${esc(logoSrc)}" alt="" style="width:66%;max-height:56%;height:auto;object-fit:contain;${logoFilter}"/></div>`;
   // 매체 오브젝트 상자(카카오 썸네일형): 둥근 상자 안에 그림을 채운다(누끼는 맞춰 넣기). 상하 여백이 남는다 — 가이드 Good Case
@@ -2870,6 +2918,25 @@ function renderAdBase(ctx, style, spec) {
   // 틀 로고 흰 상자(mold.logo.box — 구글 ABL: 둥근 흰 상자 안에 원색 심볼, 10-15 저녁): 상자가 있으면 로고는 원색 그대로(흰 변환 안 함), 안쪽 여백 box.pad. 반대쪽 끝 작은 보조 로고(mold.logo2)는 지면 규칙대로(어두우면 흰색)
   const LB = mold?.logo?.box ?? null;
   const boxCss = LB ? `background:${LB.bg ?? '#FFFFFF'};border-radius:${Math.round((LB.radius ?? 6) * tScale)}px;padding:${Math.round((LB.pad ?? 6) * tScale)}px;box-sizing:border-box;` : '';
+  // 12-02 판정(11-25 「로고 너무 작아서 안 보임」 — 덩어리형 로고): 틀 로고 칸은 가로형 워드마크 기준 높이라 덩어리형(가로:세로 < 4)은 높이에 막혀 작게 보였다(KG 인스타 1080 126×39 = 짧은 변 3.6%).
+  //   매체 규정이 아닌 틀(글꼴 고정·공식 칸·면적 상한·흰 상자 없음)에서 덩어리형이면 칸 높이를 짧은 변 5%까지(칸 높이 1.4배 상한, 폭은 칸 안) 키운다 — 칸 가운데 기준
+  if (tLogo && mold && !mold.slotOfficial && !mold?.logo?.maxArea && !LB && !mr?.fonts?.required && !moldLogoH && !mold?.logo?.fitH) {
+    const ar0 = style.logoMeta?.px ? style.logoMeta.px[0] / Math.max(1, style.logoMeta.px[1]) : null;
+    if (ar0 && ar0 >= (CANON.logoFloor?.wideAr ?? 4)) {   // 12-02 가로형: 보이는 폭 ≥ 캔버스 폭 × wideW — 칸 폭을 정렬 반대쪽으로 넓히고, 높이가 모자라면 높이도(칸 가운데 기준)
+      const needW = Math.round(w * (CANON.logoFloor?.wideW ?? 0.16)), visW = Math.min(tLogo.w, tLogo.h * ar0);
+      if (visW < needW - 1) {
+        const nw = Math.max(tLogo.w, needW), nh = Math.max(tLogo.h, Math.ceil(needW / ar0)), al = mold?.logo?.align ?? 'center';
+        const nx = al === 'right' ? tLogo.x + tLogo.w - nw : al === 'left' ? tLogo.x : Math.round(tLogo.x - (nw - tLogo.w) / 2);
+        const dy = mold?.logo?.valign === 'top' ? 0 : mold?.logo?.valign === 'bottom' ? nh - tLogo.h : Math.round((nh - tLogo.h) / 2);
+        tLogo = { ...tLogo, x: Math.max(0, Math.min(w - nw, nx)), y: Math.max(0, tLogo.y - dy), w: nw, h: nh }; fired('logoFloor');
+      }
+    }
+    if (ar0 && ar0 < (CANON.logoFloor?.wideAr ?? 4)) {
+      const want = Math.round(Math.min(w, h) * (CANON.logoFloor?.compactH ?? 0.05)), fitH = Math.min(tLogo.h, tLogo.w / ar0);
+      const nh = Math.min(want, Math.round(tLogo.h * (CANON.logoFloor?.slotGrow ?? 1.4)), Math.floor(tLogo.w / ar0));
+      if (fitH < want && nh > tLogo.h) { const dy = mold?.logo?.valign === 'top' ? 0 : mold?.logo?.valign === 'bottom' ? nh - tLogo.h : Math.round((nh - tLogo.h) / 2); tLogo = { ...tLogo, y: Math.max(0, tLogo.y - dy), h: nh }; fired('logoFloor'); }
+    }
+  }
   const tplLogo = (allowLogo && logoSrc && tLogo && !logoAsObject)
     ? `<div data-logo-slot="1"${LB ? ' data-logo-box="1"' : ''} style="position:absolute;left:${tLogo.x}px;top:${tLogo.y}px;width:${tLogo.w}px;height:${tLogo.h}px;display:flex;align-items:${({ bottom: 'flex-end', top: 'flex-start' }[mold?.logo?.valign ?? ''] ?? 'center')};justify-content:${AM?.logo === 'center' ? 'center' : mold?.logo?.align ? ({ right: 'flex-end', left: 'flex-start' }[AM?.logo === 'mirror' ? flipLR(mold.logo.align) : mold.logo.align] ?? 'center') : (tpl?.logoHorizontal && !tpl?.logo) ? 'flex-end' : 'center'};${boxCss}${mold ? 'z-index:2;' : ''}"><img data-logo="1" src="${esc(LB ? style.logo : logoSrc)}" alt="" style="display:block;max-width:${Number.isFinite(logoCapW) ? `min(100%,${logoCapW}px)` : '100%'};max-height:100%;width:auto;height:${moldLogoH ? `${moldLogoH}px` : mold?.logo?.fitH ? `${Math.round(mold.logo.fitH * tScale)}px` : 'auto'};object-fit:contain;${LB ? '' : logoFilter}"/></div>${(() => { const L2 = (mold?.logo2 && style.logo2) ? rect(mold.logo2, tScale) : null; if (!L2) return ''; /* 보조 로고 칸(ABL 샘플의 그룹 로고)은 보조 자산(style.logo2)이 있을 때만 — 같은 로고를 두 번 넣지 않는다(10-15 밤) */ fired('templateMold.logo2'); return `<div data-logo-slot="2" style="position:absolute;left:${L2.x}px;top:${L2.y}px;width:${L2.w}px;height:${L2.h}px;display:flex;align-items:center;justify-content:${mold.logo2.align === 'left' ? 'flex-start' : 'flex-end'}"><img data-logo="2" src="${esc(style.logo2)}" alt="" style="display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;${logoFilter}"/></div>`; })()}`
     : '';

@@ -216,7 +216,8 @@ test('the field colour is read from the key visual, not chosen as light or dark'
   assert.match(busyHtml, /data-field-source="kv-edge"/);
   // 네 변이 모두 복잡한 사진(한독 사옥)은 브랜드색 지면 — 사진의 변은 바탕이 아니다
   const rough = (a, b) => edge(a, b, 0.12);
-  const photo = { ...kv, kvMeta: { ...kvMeta, field: { opaque: 1, kind: 'photo', flatEdges: 0, edges: { left: rough('#777777', '#333333'), top: rough('#8899AA', '#445566'), right: rough('#777777', '#333333'), bottom: rough('#555555', '#222222') } } } };
+  const photo = { ...kv, kvMeta: { ...kvMeta, colors: ['#777777', '#445566', '#333333'], field: { opaque: 1, kind: 'photo', flatEdges: 0, edges: { left: rough('#777777', '#333333'), top: rough('#8899AA', '#445566'), right: rough('#777777', '#333333'), bottom: rough('#555555', '#222222') } } } };
+  // 12-02: 대표색도 무채(회색) — 유채 대표색이 브랜드와 멀면 KV 색(photoKvColour, test/rule-verdict-1202.test.js ④)
   // 11-09 사용자 「유채 A′ + 무채 브랜드색」: 회색 변(#777777) 사진은 사진에서 색을 지어내지 않고 브랜드 딥(+ 사진 쪽 브릿지) — 10-16~11-09 엔 화사 지면(kv-vivid-photo)
   assert.match(renderAd(ctx, photo, specs['kakao-display-pc-promo']).split('>')[0], /data-field-source="brand-photo/);
   // 유채 변(#3A6EA5 파랑) 사진은 그 색상 그대로 채도만 조금 + 흰 글자 4.5:1

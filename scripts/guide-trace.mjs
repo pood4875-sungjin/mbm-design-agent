@@ -9,13 +9,13 @@
 //   실측은 headless Chrome 의 DOM 에서(글자 상자·글자 크기·굵기·자간·로고 상자·마스크 녹임 길이·스크림 불투명) + KV 알파를 캔버스로 읽어 보이는 면적·잘린 변을 센다.
 //   기대값은 scripts/guide-rules.mjs(CANON·kvtypes·매체 guide, ref/learned/rules.json 이 있으면 문장 덮어씀). 판정은 숫자에서만(못 재면 –).
 //   렌더러의 결정은 ad.js 가 루트 data-trace(JSON)에 적은 것을 그대로 읽는다 — 그림엔 영향 없음.
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(decodeURIComponent(new URL(import.meta.url).pathname)), '..');
-const CASES = path.join(ROOT, 'ref/learned/cases');
+const CASES = process.env.CASES_DIR ? realpathSync.native(path.resolve(process.env.CASES_DIR)) : path.join(ROOT, 'ref/learned/cases');   // 시험용 임시 장부(scripts/cases.mjs 와 같은 CASES_DIR)
 const OUT0 = path.join(CASES, '_out');
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const FONT = 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css';
@@ -48,11 +48,13 @@ const L = JSON.parse(readFileSync(path.join(CASES, 'cases.json'), 'utf8'));
 const ids = positional.length ? positional : L.cases.map(c => c.id);
 const maxWarned = Number(opt('--warned', 8));
 
+// 그림은 data: 로(scripts/cases.mjs 와 같은 이유 — Chrome 158 이 file:// 그림을 일부 칸에서 못 그림, 12-02)
+const dataUrlOf = f => `data:${/\.jpe?g$/i.test(f) ? 'image/jpeg' : /\.webp$/i.test(f) ? 'image/webp' : /\.svg$/i.test(f) ? 'image/svg+xml' : 'image/png'};base64,${readFileSync(f).toString('base64')}`;
 // 케이스 스타일 — scripts/cases.mjs styleInput 과 같은 입력(로고 톤·단색 사본·유형 지정)
 function styleOf(c, dir, meta) {
-  const logo = c.logo ? pathToFileURL(path.join(dir, c.logo)).href : null;
+  const logo = c.logo ? dataUrlOf(path.join(dir, c.logo)) : null;
   const tone = c.logoMeta?.tone ?? 'dark';
-  return normalizeStyle({ colors: [c.primary ?? meta.colors?.[0] ?? '#1428A0'], keyVisual: pathToFileURL(path.join(dir, c.kv)).href, kvMeta: meta, kvTypeOverride: c.typeOverride ?? null, logo, logoMono: (c.logo && c.logoMono && existsSync(path.join(dir, c.logoMono))) ? pathToFileURL(path.join(dir, c.logoMono)).href : null, logoLight: tone === 'light' ? logo : null, logoTone: tone, logoMeta: c.logoMeta ?? null });
+  return normalizeStyle({ colors: [c.primary ?? meta.colors?.[0] ?? '#1428A0'], keyVisual: dataUrlOf(path.join(dir, c.kv)), kvMeta: meta, kvTypeOverride: c.typeOverride ?? null, logo, logoMono: (c.logo && c.logoMono && existsSync(path.join(dir, c.logoMono))) ? dataUrlOf(path.join(dir, c.logoMono)) : null, logoLight: tone === 'light' ? logo : null, logoTone: tone, logoMeta: c.logoMeta ?? null });
 }
 function specsFor(c) {
   const want = (opt('--specs') ?? DEFAULT_SPECS.join(',')).split(',').filter(Boolean);
