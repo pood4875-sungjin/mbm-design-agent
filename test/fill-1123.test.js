@@ -130,3 +130,15 @@ test('스크림 색 — 직접 정한 그라데이션이면 막이 시작하는 
   assert.match(scrimOf({ mode: 'gradient', gradient: g }), /rgba\(0,0,0,0\.35\) 0%/);
   assert.match(scrimOf({}), /rgba\(34,68,170,0\.35\) 0%/, '자동 지면은 첫 색 그대로');
 });
+
+test('11-24 검수 — 칠 층은 8장까지(키비주얼 자리는 안 세고 지킨다) · 키비주얼 자리는 종류 바꾸기에서 그대로', () => {
+  const s = c => ({ type: 'solid', color: c });
+  const nine = Array.from({ length: 9 }, (_, i) => s(`#00000${i}`));
+  assert.equal(normFills(nine).length, 8, '키비주얼 없이 9장 → 8장');
+  assert.equal(normFills(nine)[0].color, '#000001', '넘치면 맨 아래 칠부터 뺀다');
+  const withKv = normFills([{ type: 'kv' }, ...nine], { allowKv: true });
+  assert.equal(withKv.length, 9); assert.equal(withKv[0].type, 'kv', '맨 아래 키비주얼 자리는 남는다');
+  assert.equal(normFills([...nine.slice(0, 4), { type: 'kv' }, ...nine.slice(4)], { allowKv: true }).findIndex(p => p.type === 'kv'), 3, '중간 키비주얼 자리도 남는다');
+  assert.deepEqual(convertPaint({ type: 'kv' }, 'solid'), { type: 'kv' });
+  assert.equal(normPaint({ type: 'linear', angle: 90, stops: [{ color: '#000000', pos: 0 }, { color: '#FFFFFF', pos: 100 }] }).angle, 90);
+});
