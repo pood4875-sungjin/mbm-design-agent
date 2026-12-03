@@ -40,6 +40,7 @@ import { fillSectionHtml, bindFillSection, closePaintPopover, strokeSectionHtml,
 import { renderFit } from './adfit.js';
 import { buildZip } from './zip.js';
 import { htmlToSvg, svgImgNote, SVG_IMG_NOTE_ALL } from '../core/svgexport.js';
+import { readSvgAd } from '../core/svgimport.js';   // 12-02 노션 R4 홈화면 SVG 불러오기
 import { moldImageGuides } from '../core/guideboxes.js';
 import { parseRoster } from '../core/roster.js';
 import { assessForSpecs } from '../core/imagequality.js';
@@ -685,7 +686,8 @@ function initHome() {
       if (ext === 'txt' || ext === 'md') afterFileText(f.name, await f.text());
       else if (ext === 'pdf') { toast(`${f.name} 읽는 중…`); afterFileText(f.name, await pdfText(await f.arrayBuffer())); }
       else if (ext === 'docx') { toast(`${f.name} 읽는 중…`); afterFileText(f.name, await docxText(await f.arrayBuffer())); }
-      else toast('txt · md · PDF · 워드(docx)만 — PPT·한글은 서버 연동 후');
+      else if (ext === 'svg') await importSvgFile(f);
+      else toast('txt · md · PDF · 워드(docx) · SVG만 — PPT·한글은 서버 연동 후');
     } catch (e) { toast(`${f.name} 읽기 실패 — ${e.message}`); }
     $('fileIn').value = '';
   };
@@ -1116,7 +1118,7 @@ function renderSteps() {
     `<span class="${p === it.phase ? 'on' : PHASES.indexOf(p) < PHASES.indexOf(it.phase) ? 'done' : ''}">${PHASE_LABEL[p]}</span>`).join('');
 }
 
-async function startIntake(text) {
+async function startIntake(text, { svg = null } = {}) {
   state.intake = {
     kind: 'event', track: null, media: [], fields: {}, channels: [], extra: {}, kv: null, logo: null, signage: {}, sizes: {},
     mode: 'light', colors: ['#0A3D91', '#11095F', '#B56705'], font: DEFAULT_FONT, mood: '',
@@ -1135,12 +1137,44 @@ async function startIntake(text) {
   Object.assign(state.intake.fields, seed.fields);
   state.intake.channels = seed.channels;
   state.intake.kind = seed.kind; state.intake.suggestTrack = seed.track; state.intake.media = seed.media ?? [];
+  if (svg) applySvgImport(state.intake, svg);
   $('thread').innerHTML = '';
   clearSlot();
   show('intake');
   renderSteps();
-  bub('user', text);
+  bub('user', svg ? `${svg.fileName} 불러오기\n${text}` : text);
+  if (svg) bub('agent', svg.say);
   await turn(text, { initial: true });
+}
+
+// 12-02 노션 R4 「홈화면 — SVG 불러오기」(사용자 「알아서 판단해줘」로 정함):
+//   크기가 같은 매체 규격이 있으면 그 규격 소재로, 없으면 비율이 가장 가까운 규격으로 연다(앱엔 규격 없는 캔버스 흐름이 없다).
+//   글자 → 메인·서브·상세(브리프 글로 넣어 기존 규칙 파서가 읽는다), 가장 넓은 그림 → 키비주얼, 작은 그림 → 로고(스타일 단계에 미리 올린다)
+async function importSvgFile(f) {
+  const raw = await f.text();
+  const r = readSvgAd(raw, adSpecEntries());
+  if (!r.size) { toast(`${f.name} — SVG 크기를 못 읽었어요`); return; }
+  const e = r.spec?.entry;
+  const grp = e ? adSpecGroups([e.medium]).find(g => g.id === e.id || g.twins.includes(e.id)) : null;
+  const sizeTxt = `${r.size.w}×${r.size.h}`;
+  const specTxt = e ? (r.spec.exact ? `${e.title} 규격과 크기(${sizeTxt})가 같아 그 소재로 열어요.` : `크기(${sizeTxt})가 같은 규격이 없어 비율이 가장 가까운 ${e.title}(${e.w}×${e.h})로 열어요.`) : `${sizeTxt}에 맞는 규격을 못 찾았어요.`;
+  const got = [r.roles.main.length && `메인 「${r.roles.main.map(x => x.lines.join(' ')).join(' / ').slice(0, 30)}」`, r.roles.sub.length && `서브 「${r.roles.sub[0].lines.join(' ').slice(0, 20)}」`, r.roles.detail.length && `상세 ${r.roles.detail.reduce((n, x) => n + x.lines.length, 0)}줄`, r.kv && '키비주얼', r.logo && '로고'].filter(Boolean);
+  const say = `SVG 를 읽었어요. ${specTxt} ${got.length ? `찾은 것: ${got.join(' · ')}.` : ''}${r.outlined ? ' 글자가 윤곽선(패스)이라 읽지 못했어요 — 피그마 내보내기에서 「Outline text」를 끄고 다시 내보내면 글자까지 읽어요.' : ''}${r.kv || r.logo ? ' 그림은 스타일 단계에 미리 올려 둘게요.' : ''}`;
+  const brief = r.brief || `${f.name.replace(/\.svg$/i, '')} — SVG 불러오기 ${sizeTxt}`;
+  const headline = r.roles.main.map(x => x.lines.join(' ')).join(' ').trim() || null;   // SVG 의 메인 문구 그대로 — 비우면 앱이 고객사·채용 구분으로 짓는다
+  const subText = r.roles.sub.map(x => x.lines.join(' ')).join(' ').trim() || null;   // 서브도 SVG 문구 그대로(추가 문구 칸 — 비면 자동)
+  await startIntake(brief, { svg: { fileName: f.name, headline, subText, kv: r.kv, logo: r.logo, medium: e?.medium ?? null, groupId: grp?.id ?? null, extract: !!grp?.entry.extract, say } });
+}
+function applySvgImport(it, svg) {
+  it.svgImport = { kv: svg.kv, logo: svg.logo, kvDone: false, logoDone: false };
+  if (svg.headline) it.fields.headline = svg.headline;
+  if (svg.subText) it.fields.subText = svg.subText;
+  if (!svg.medium || !svg.groupId) return;
+  it.suggestTrack = 'online';
+  it.media = [svg.medium];
+  // 그 규격만 만든다 — 같은 매체의 다른 추출 규격은 끄고, 참고 규격이면 일부러 켠다(어디에 단계에서 다시 켤 수 있다)
+  for (const g of adSpecGroups([svg.medium])) if (g.id !== svg.groupId && g.entry.extract) it.specOff.add(g.id);
+  if (!svg.extract) { it.specOn.add(svg.groupId); it.specRefs = true; }
 }
 
 function agentState() {
@@ -1856,6 +1890,10 @@ function slotStyleBody() {
     } catch { it.objectMeta = null; }
     slotStyle();
   });
+  // 12-02 SVG 불러오기: 읽은 키비주얼·로고를 한 번만 올린다(사람이 바꾸면 그 값이 이긴다)
+  const sv = it.svgImport;
+  if (sv?.kv && !sv.kvDone && !it.kv && $('kvThumb')?.__accept) { sv.kvDone = true; $('kvThumb').__accept(sv.kv); }
+  if (sv?.logo && !sv.logoDone && !it.logo && $('logoThumb')?.__accept) { sv.logoDone = true; setTimeout(() => $('logoThumb')?.__accept(sv.logo), 0); }
   $('stOk').onclick = () => {
     // 키비주얼·로고는 필수(10-06 사용자 결정) — 그림 없는 소재는 예시에 없다. 되묻지 않고 막는다
     if (!it.kv || !it.logo) { say(!it.kv && !it.logo ? '키비주얼과 로고를 올려 주세요. 둘 다 있어야 소재를 만들 수 있어요.' : !it.kv ? '키비주얼을 올려 주세요.' : '로고를 올려 주세요.'); return; }
@@ -1999,6 +2037,7 @@ async function logoCheckOf(orig, { changed = null, tone = null } = {}) { return 
 }
 function bindUpload(thumb, file, set) {
   thumb.onclick = () => file.click();
+  thumb.__accept = d => { set(d); thumb.style.backgroundImage = `url(${d})`; thumb.innerHTML = ''; };   // 12-02 SVG 불러오기가 그림을 미리 올린다
   file.onchange = () => {
     const f = file.files[0]; if (!f) return;
     const r = new FileReader();
