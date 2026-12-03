@@ -805,6 +805,7 @@ export function gateIssues(a) {
     if (S) for (const t of a.measure?.texts ?? []) if (t.role !== 'notice' && t.fontPx && t.fontPx < minTextPx(sp)) out.push(`4항-3 tiny: ${t.role} 글자 ${Math.round(t.fontPx)}px < 최소 ${minTextPx(sp)}px(이 규격 √면적의 ${Math.round(MIN_TEXT_FRAC * 1000) / 10}%) — 정보 글자를 키운다`); }   // 11-09 6단계: 로고가 바탕에 묻힘(흰 로고 · 밝은 지면)   // 11-09 6단계: 앱 디자인 검수(core/adcheck.js)와 같은 「글자-주인공 15% · 로고 가림 5%」 — 앱에서만 잡혀 경고 카드로 추천되던 것
   for (const x of a.overlap?.issues ?? []) out.push(x);   // 11-09 글자 ↔ 사진(실측 대비)·장식 겹침(core/typoaudit.js overlapAudit)
   if (a.kvLoaded === false) out.push('키비주얼 그림을 불러오지 못함');
+  for (const x of a.partial ?? []) out.push(`측정 빠짐: ${x} 실패 — 이 검사를 못 해 통과로 보지 않는다`);   // 12-02 측정이 빠지면 통과가 아니다
   return out;
 }
 // 로고 하한이 상한(logo-big: 메인 px × 2.4)과 함께 닿을 수 있을 때만 게이트로(origin L1 상한이 이긴다)
@@ -821,10 +822,20 @@ export function gateHints(a) {
   if (a.logoMin && !logoMinGate(a)) out.push(`${a.logoMin.issue.replace(/^L1 logo-small: /, '로고 작음(참고 — 메인 글자 × 2.4 상한과 부딪혀 키우지 않음): ').replace(/ — 자동으로 키운다\)/, ')')}`);
   return out;
 }
+export const MEASURE_TRIES = Math.max(1, Number(process.env.FREEDESIGN_MEASURE_TRIES ?? 3) || 3);
+export const measureFailIssue = e => `측정 실패: 렌더 측정이 끝나지 않음(${String(e?.message ?? e ?? '').split('\n')[0].slice(0, 80)}) — 검수를 못 해 통과로 보지 않는다`;
+export const isMeasureFail = s => /^(측정 실패|측정 빠짐|규정 measure)/.test(String(s));   // AI 에게 고치라고 할 것이 아니다(디자인 문제 아님) — 재요청 없이 반려
 export async function measureFreeHtml(inp, html, dir, name) {
   const R = await loadRenderer(); if (!R || !R.chromeAvailable()) return null;
   const meta = inp.kv?.meta ?? {};
-  const a = await R.renderFreeAsync({ specId: inp.specId, html, rules: inp.rules, brief: inp.brief ?? {}, name }, dir, { kvFocus: meta.focus ?? meta.field?.focus ?? null, kvKind: meta.field?.kind ?? meta.kind ?? null, kvMeta: meta.field ? meta : null });
+  // 12-02: 동시 렌더 중 헤드리스 Chrome 이 가끔 실패한다 — 측정이 통째로 실패(throw)하거나 일부가 빠지면 MEASURE_TRIES 번까지 다시 잰다. 끝내 안 되면 「측정 실패/빠짐」 사유로 막는다(조용히 통과 금지)
+  let a = null, err = null;
+  for (let k = 0; k < MEASURE_TRIES; k++) {
+    try { a = await R.renderFreeAsync({ specId: inp.specId, html, rules: inp.rules, brief: inp.brief ?? {}, name: k ? `${name}-m${k}` : name }, dir, { kvFocus: meta.focus ?? meta.field?.focus ?? null, kvKind: meta.field?.kind ?? meta.kind ?? null, kvMeta: meta.field ? meta : null }); err = null; }
+    catch (e) { a = null; err = e; continue; }
+    if (!a.measureError && !(a.partial ?? []).length) break;
+  }
+  if (!a) return { error: String(err?.message ?? err).slice(0, 200), issues: [measureFailIssue(err)], hints: [] };
   const rows = a.measure ? R.typoRowsOf(a.measure, a.free) : [];
   const mainPx = rows.find(r => r.role === 'main')?.px ?? null; const sa = inp.rules?.safeArea ?? {};
   const fix = rows.length ? { rows, hi: mainPx ? typoNormsFor(inp.specId).gap.hi * mainPx : null, H: inp.rules?.h ?? SPECS[inp.specId]?.h, safe: sa.hard ? { t: sa.top, b: sa.bottom } : null, codes: (a.typoRules?.fails ?? []).map(f => f.code), logo: a.measure?.logo?.bbox ?? null, want: mainPx ? mainPx * TYPO_RULE_FIXED.assetGap : null, contrast: a.contrast ?? null, subject: a.subject?.m?.subjects?.[0] ?? null, cap: Math.max(inp.rules?.w ?? 0, inp.rules?.h ?? 0) * TYPO_RULE_FIXED.assetGapMaxFrac || null, hl: a.hl ?? [], logoMin: logoMinGate(a) } : null;
@@ -971,12 +982,13 @@ async function designVariant(inp, dir, X, { doReview = false, onStage = null, ki
     if (X.measureFn) {
       onStage?.('review');
       if (signal?.aborted) throw cancelError();
-      try { gate = await X.measureFn(html, dir, inp, attempts); } catch (e) { gate = { error: String(e?.message ?? e), issues: [] }; }
+      try { gate = await X.measureFn(html, dir, inp, attempts); } catch (e) { gate = { error: String(e?.message ?? e), issues: [measureFailIssue(e)] }; }   // 12-02: 측정 실패는 통과가 아니다
       let gi = gate?.issues ?? [];
       if (gi.length) {   // 간격만이면 LLM 없이 스택 다시 쌓기(0초) → 다시 측정
         const af = await tryAutoFix(X, html, rr, gate, dir, inp, attempts);
         if (af) { tries.push({ attempt: attempts, errors: gi, autofix: af.moves }); html = af.html; raw = af.raw; gate = af.gate; gi = gate.issues ?? []; }
       }
+      if (gi.length && gi.every(isMeasureFail)) { tries.push({ attempt: attempts, errors: gi, measureFail: true }); errors = gi; break; }   // 12-02: 측정만 실패 — 디자인을 다시 시키지 않고 반려(측정은 measureFreeHtml 이 이미 다시 쟀다)
       if (gi.length) { tries.push({ attempt: attempts, errors: gi }); errors = gi; retryErrors = [...gi, ...measureLines(gate)]; retryHtml = raw; continue; }
     }
     tries.push({ attempt: attempts, errors: [] });
@@ -997,7 +1009,7 @@ async function designVariant(inp, dir, X, { doReview = false, onStage = null, ki
       if (fixedRaw) {
         const fixed = substituteAssets(fixedRaw, X.assets);
         const v2 = validateFreeHtml(fixed, inp);
-        let g2 = null; if (v2.ok && X.measureFn && gate) { try { g2 = await X.measureFn(fixed, dir, inp, 'r'); } catch {} }
+        let g2 = null; if (v2.ok && X.measureFn && gate) { try { g2 = await X.measureFn(fixed, dir, inp, 'r'); } catch (e) { g2 = { issues: [measureFailIssue(e)] }; } }   // 12-02: 못 잰 고친 안은 받지 않는다
         if (v2.ok && !(g2?.issues?.length)) { html = fixed; raw = fixedRaw; review.fixed = true; if (g2) gate = g2; const n2 = extractNotes(r.text); if (n2) notes = n2; text = r.text + '\n' + text; }
         else review.rejected = v2.ok ? g2.issues : v2.errors;
       }
@@ -1132,9 +1144,9 @@ export async function freeRevise(input = {}, deps = {}) {
       if (v.ok) {
         // 11-09 6단계: AI 수정본도 게이트(기본 켬 — r1 수정 3건 중 2건이 대비·간격 위반인 채 카드로 왔다). 자동 고침(0초) 먼저, 남으면 LLM 1회
         if (input.measure !== false && X.measureFn) {
-          try { gate = await X.measureFn(html, { id: 'revise' }, inp, attempts); } catch (e) { gate = { error: e.message, issues: [] }; }
+          try { gate = await X.measureFn(html, { id: 'revise' }, inp, attempts); } catch (e) { gate = { error: e.message, issues: [measureFailIssue(e)] }; }
           if (gate?.issues?.length) { const af = await tryAutoFix(X, html, rr, gate, { id: 'revise' }, inp, `v${attempts}`, h => restoreDataUrls(h, map)); if (af) { html = af.html; raw = af.raw; gate = af.gate; } }
-          if (gate?.issues?.length) { errors = gate.issues; if (attempts < 2) { retryErrors = [...errors, ...measureLines(gate)]; cur = raw; continue; } }
+          if (gate?.issues?.length) { errors = gate.issues; if (attempts < 2 && !errors.every(isMeasureFail)) { retryErrors = [...errors, ...measureLines(gate)]; cur = raw; continue; } }
         }
         break;
       }
