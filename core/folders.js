@@ -1,5 +1,6 @@
 // 내 캠페인 폴더 — 순수 데이터 연산(브라우저·node 공용, DOM 없음).
 // 저장: localStorage 'mbm-folders' = { v, folders:[{id,name,open}], assign:{캠페인id: 폴더id}, noneOpen }
+//   order: [캠페인id…] — 사용자가 끌어 놓아 정한 순서(12-04). 여기 없는 캠페인(새로 만든 것)은 묶음 맨 위에 최근 순.
 //   캠페인 스냅샷(core/campstore.js — IndexedDB)은 손대지 않는다 — 스냅샷은 저장할 때마다 새로 쓰이므로 폴더 정보를 거기 두면 지워진다.
 //   폴더 저장소가 없거나(첫 실행·옛 데이터) 망가졌으면 모든 캠페인이 「폴더 없음」에 그대로 놓인다.
 
@@ -9,7 +10,7 @@ export const NONE = '__none__';           // 「폴더 없음」 묶음의 키(�
 export const NONE_LABEL = '폴더 없음';
 const MAX_NAME = 40;
 
-export function emptyFolders() { return { v: FOLDER_SCHEMA, folders: [], assign: {}, noneOpen: true }; }
+export function emptyFolders() { return { v: FOLDER_SCHEMA, folders: [], assign: {}, noneOpen: true, order: [] }; }
 
 // 옛 데이터·망가진 값 → 현재 스키마. campaignIds 를 주면 없어진 캠페인의 배정은 버린다
 export function migrateFolders(raw, campaignIds = null) {
@@ -33,6 +34,10 @@ export function migrateFolders(raw, campaignIds = null) {
     st.assign[cid] = fid;
   }
   st.noneOpen = raw.noneOpen !== false;
+  if (Array.isArray(raw.order)) {
+    const seenC = new Set();
+    for (const cid of raw.order) if (typeof cid === 'string' && !seenC.has(cid) && (!alive || alive.has(cid))) { seenC.add(cid); st.order.push(cid); }
+  }
   return st;
 }
 
@@ -90,6 +95,16 @@ export function moveCampaign(st, campaignId, folderId) {
   else s.assign[campaignId] = folderId;
   return s;
 }
+// 캠페인을 끌어 놓기 — folderId 묶음으로 옮기고 beforeId 앞에(없으면 그 묶음 맨 끝에) 둔다. 화면에 보이는 순서 전체를 order 로 굳힌다
+export function placeCampaign(st, list, campaignId, folderId, beforeId = null) {
+  const s = moveCampaign(st, campaignId, folderId);
+  const groups = groupCampaigns(list, s).map(g => ({ id: g.id, ids: g.items.map(c => c.id).filter(id => id !== campaignId) }));
+  const key = s.assign[campaignId] ?? NONE;
+  const g = groups.find(x => x.id === key);
+  if (g) { const i = beforeId ? g.ids.indexOf(beforeId) : -1; g.ids.splice(i < 0 ? g.ids.length : i, 0, campaignId); }
+  s.order = groups.flatMap(x => x.ids);
+  return s;
+}
 export function toggleFolder(st, id, open) {
   const s = clone(st);
   if (id === NONE) { s.noneOpen = open ?? !s.noneOpen; return s; }
@@ -104,6 +119,7 @@ export function folderOf(st, campaignId) {
 
 // 목록에 보이는 이름 — 행사는 행사명, 채용은 고객사+직무(app.js campaignName 과 같은 규칙), 없으면 id
 export function displayName(c) {
+  if (c?.context?.userName) return c.context.userName;   // 12-04: 탭에서 고친 이름(app.js campaignName 과 같은 순서) — 홈 목록·검색에도 같은 이름
   const core = c?.context?.core ?? {};
   if (core.name) return core.name;
   const r = [core.client, core.role].filter(Boolean).join(' ');
@@ -125,9 +141,14 @@ export function filterCampaigns(list, cond, st) {
   });
 }
 
-// 폴더 순서대로 묶기 — 폴더(빈 폴더 포함) 다음에 「폴더 없음」. 각 묶음 안은 최근 저장 순
+// 폴더 순서대로 묶기 — 폴더(빈 폴더 포함) 다음에 「폴더 없음」. 각 묶음 안은 끌어 놓아 정한 순서(order), 거기 없는 것은 맨 위에 최근 저장 순
 export function groupCampaigns(list, st) {
-  const byRecent = [...list].sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0));
+  const pos = new Map((st.order ?? []).map((id, i) => [id, i]));
+  const byRecent = [...list].sort((a, b) => {
+    const pa = pos.get(a.id), pb = pos.get(b.id);
+    if (pa == null || pb == null) return pa == null && pb == null ? (b.savedAt ?? 0) - (a.savedAt ?? 0) : pa == null ? -1 : 1;
+    return pa - pb;
+  });
   const groups = st.folders.map(f => ({ id: f.id, name: f.name, open: f.open, folder: true, items: [] }));
   const idx = new Map(groups.map(g => [g.id, g]));
   const none = { id: NONE, name: NONE_LABEL, open: st.noneOpen, folder: false, items: [] };

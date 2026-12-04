@@ -65,7 +65,7 @@ const aiKeyReady = () => { try { return serverOn() && (!!aiGetKey() || claudeRea
 import { createSelect, pickForExport } from './select.js';   // 11-02 선택하기(컨시어지 박진화 「선택한 소재만 추출」) — 카드·드래그·매체 머리글로 골라 그것만 ZIP
 import { mountKvFocus, withManual } from './kvfocus.js';   // 11-02 주인공 확인·직접 지정(컨시어지 한희하) — 썸네일 위 네모, 클릭/드래그   // 10-22 하이브리드(A+AI): 그림 판단 1회 → 모양 묶음별 crop·프리셋
 import { resolveAiStyle, aiEligible } from '../core/trackb/analyze.js';
-import { FOLDERS_LS, NONE, NONE_LABEL, migrateFolders, createFolder, renameFolder, deleteFolder, reorderFolder, moveFolderBy, moveCampaign,
+import { FOLDERS_LS, NONE, NONE_LABEL, migrateFolders, createFolder, renameFolder, deleteFolder, reorderFolder, moveFolderBy, moveCampaign, placeCampaign,
   toggleFolder, folderOf, filterCampaigns, groupCampaigns, nameError, cleanName, displayName, logoSig, tileToneFor, containBox } from '../core/folders.js';
 import { createCampStore, isQuotaError } from '../core/campstore.js';
 import { openCampBackend, legacyStore } from './campdb.js';
@@ -322,7 +322,7 @@ function applyElOps(a, id, ops, label) {
 const FREE = createFreeDesign({
   state, SPECS, $, escH: s => escH(s), previewDoc: (h, f) => previewDoc(h, f), measureArtifact, lintArtifact, approvalGate, STATE_LABEL, adEffCtx: a => adEffCtx(a), apiCopy, rasterizeCanvas,
   toast: t => toast(t), log: t => log(t), useFree: (a, f) => useFree(a, f), artLabel: a => artLabel(a), renderArtifact, checkAdDoc,
-  onFreeSuggest: a => { if (a && state.selected === (a.key ?? a.specId) && !$('inspector').contains(document.activeElement)) renderInspector(); },   // AI 제안 도착(11-06) — 그 산출물을 보고 있으면 인스펙터 다시 그려 「다른 시안 보기」·배지 갱신
+  onFreeSuggest: a => { const tp = $('tplPicker'); if (tp?.__onArrive && a && state.selected === (a.key ?? a.specId)) { tp.__onArrive(); return; } if (a && state.selected === (a.key ?? a.specId) && !$('inspector').contains(document.activeElement)) renderInspector(); },   // AI 제안 도착(11-06) — 그 산출물을 보고 있으면 인스펙터 다시 그려 「다른 시안 보기」·배지 갱신
 });
 const AID = createAiDesign({ state, SPECS, $, escH: s => escH(s), previewDoc: (h, f) => previewDoc(h, f), toast: t => toast(t), log: t => log(t), artLabel: a => artLabel(a), FREE, frames });
 // 자유 시안을 소재의 안(variants kind 'free')으로 넣고 고른다 — 안 style 은 { free:{ id, tpl, texts, notes, logoTone } } 하나뿐이라 안 바꾸기(이전 안 키 지우기)와 같은 길을 탄다
@@ -570,23 +570,40 @@ function modal({ title, desc, body, actions, wide = false }) {
   $('overlay').style.display = 'flex';
 }
 // 시안 고르기 창(11-03 사용자 「작아서 안 보임, 모달로」). 그림은 보이는 칸부터 그린다(시안마다 키비주얼을 통째로 담아 무겁다)
-function openTplPicker({ title, choices, nw, nh, current, docOf, onPick, returnTo }) {
+function openTplPicker({ title, choices, nw, nh, current, docOf, onPick, returnTo, ai }) {
   const wide = nw / nh > 1.5, cardW = Math.min(window.innerWidth - 80, wide ? 640 : 400), k = Math.min(cardW / nw, Math.min(520, window.innerHeight * 0.6) / nh);   // 11-09 「크게」: 카드 폭 가로형 640 · 그 밖 400(화면 안), 높이 상한 520
   const root = document.createElement('div'); root.id = 'tplPicker';
-  root.innerHTML = `<div class="tp-panel" role="dialog" aria-modal="true" aria-labelledby="tpTitle"><div class="tp-head"><h3 id="tpTitle">${escH(title)}</h3><span class="tp-n">${choices.length}개</span><button class="btn" id="tpClose">닫기</button></div><div class="tp-grid" style="--tp-w:${Math.round(nw * k)}px"></div></div>`;
+  root.innerHTML = `<div class="tp-panel" role="dialog" aria-modal="true" aria-labelledby="tpTitle"><div class="tp-head"><h3 id="tpTitle">${escH(title)}</h3><span class="tp-n">${choices.length}개</span><div class="tp-ai" hidden><span class="tp-ai-st" role="status" aria-live="polite"></span><button type="button" class="btn pri" id="tpAiGo"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span>AI로 새 시안 만들기</span></button></div><button type="button" class="tp-x" id="tpClose" aria-label="닫기" title="닫기 (Esc)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tp-grid" style="--tp-w:${Math.round(nw * k)}px"></div></div>`;
   const grid = root.querySelector('.tp-grid');
-  const close = () => { io.disconnect(); root.remove(); document.removeEventListener('keydown', onKey, true); returnTo?.focus?.(); };
+  const close = () => { io.disconnect(); clearInterval(aiTick); root.remove(); document.removeEventListener('keydown', onKey, true); returnTo?.focus?.(); };
   const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const f = e.target; f.srcdoc = docOf(choices[+f.dataset.i]); io.unobserve(f); } }, { root: grid, rootMargin: '300px' });
   choices.forEach((ch, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'tp-card'; const on = (ch.style.tpl ?? ch.style.free?.id ?? null) != null && (ch.style.tpl ?? ch.style.free?.id) === current; if (on) { b.classList.add('on'); b.setAttribute('aria-current', 'true'); }
     const bx = document.createElement('span'); bx.className = 'tp-box'; bx.style.cssText = `width:${Math.round(nw * k)}px;height:${Math.round(nh * k)}px`;
     const f = document.createElement('iframe'); f.width = nw; f.height = nh; f.dataset.i = i; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.style.transform = `scale(${k})`;
     const lb = document.createElement('span'); lb.className = 'tp-lab'; lb.textContent = on ? `${ch.label} · 지금 안` : ch.label; if (ch.sub) { lb.title = ch.sub; const sb = document.createElement('small'); sb.style.cssText = 'display:block;color:var(--sub);font-size:11px'; sb.textContent = ch.sub; lb.append(sb); }   // 라벨은 네 축(11-06), 원래 시안 이름은 툴팁
-    bx.append(f); b.append(bx, lb); b.onclick = () => { close(); onPick(ch); }; grid.append(b); io.observe(f);
+    bx.append(f); if (ch.suggested) { const tg = document.createElement('span'); tg.className = 'tp-tag'; tg.textContent = 'AI'; bx.append(tg); } b.append(bx, lb); b.onclick = () => { close(); onPick(ch); }; grid.append(b); io.observe(f);
   });
+  // 12-04 사용자 「다른 시안 보기 모달에 AI 생성 기능이 붙어야 — 진짜로」: 머리에 「AI로 새 시안 만들기」 → 기존 「AI 추가 제안」 큐(로컬 서버 · Claude Code 로그인)에 건다.
+  //   생성 중엔 맨 앞에 같은 크기 빈 카드 3장(방향 3종)이 「그리는 중 · n분째」로 서 있고, 도착하면 모달을 다시 열어 새 안이 맨 앞(AI 표시)에 온다. 서버가 없으면(배포 앱) 버튼 자체가 안 보인다.
+  let aiTick = 0;
+  if (ai) {
+    const wrap = root.querySelector('.tp-ai'), go = root.querySelector('#tpAiGo'), st = root.querySelector('.tp-ai-st'), sk = [];
+    const paint = () => {
+      const s = ai.status() ?? {}; const run = s.state === 'running';
+      st.textContent = s.text ?? ''; st.dataset.state = s.state ?? '';
+      go.disabled = run; go.querySelector('span').textContent = run ? 'AI가 만드는 중' : 'AI로 새 시안 만들기';
+      while (run && sk.length < 3) { const b = document.createElement('div'); b.className = 'tp-card tp-wait'; b.setAttribute('aria-hidden', 'true'); b.innerHTML = `<span class="tp-box" style="width:${Math.round(nw * k)}px;height:${Math.round(nh * k)}px"><i></i></span><span class="tp-lab">AI 제안 ${sk.length + 1} · 그리는 중</span>`; grid.insertBefore(b, grid.children[sk.length] ?? null); sk.push(b); }
+      while (!run && sk.length) sk.pop().remove();
+    };
+    ai.ready.then(ok => { if (ok && root.isConnected) { wrap.hidden = false; paint(); } });
+    go.onclick = async () => { go.disabled = true; try { await ai.start(); } finally { paint(); } };
+    aiTick = setInterval(() => { if (!wrap.hidden) paint(); }, 2000);
+    root.__onArrive = () => { close(); ai.reopen?.(); };
+  }
   const onKey = e => {
     if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
-    if (e.key === 'Tab') { const fs = [...root.querySelectorAll('button')], a0 = fs[0], z = fs[fs.length - 1]; if (e.shiftKey && document.activeElement === a0) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a0.focus(); } }
+    if (e.key === 'Tab') { const fs = [...root.querySelectorAll('button')].filter(b => b.offsetParent && !b.disabled), a0 = fs[0], z = fs[fs.length - 1]; if (e.shiftKey && document.activeElement === a0) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a0.focus(); } }
   };
   document.addEventListener('keydown', onKey, true);
   root.onclick = e => { if (e.target === root) close(); };
@@ -636,8 +653,9 @@ function parseBriefRegex(text) {
 /* ═══ home ═══ */
 function initHome() {
   const box = $('samples');
-  box.innerHTML = '<div class="cap">예시 브리프 — 누르면 입력 칸에 들어갑니다</div>';
-  for (const s of SAMPLES) {   // 한 줄에 하나, 전문 그대로(10-21). 맨 앞 낱말(고객사)은 알약으로
+  box.innerHTML = '';   // 12-04 사용자 「3개만 남기고 '예시 브리프' 같은 안내 글은 삭제」 — 누르면 입력 칸에 들어가는 동작은 그대로
+  box.setAttribute('aria-label', '예시 브리프 — 누르면 입력 칸에 들어가요');
+  for (const s of SAMPLES.slice(0, 3)) {   // 한 줄에 하나, 전문 그대로(10-21). 맨 앞 낱말(고객사)은 알약으로
     const b = document.createElement('button'); b.type = 'button';
     const sp = s.indexOf(' '); const head = sp > 0 ? s.slice(0, sp) : '', body = sp > 0 ? s.slice(sp + 1) : s;
     b.innerHTML = `<b></b><span></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
@@ -707,6 +725,29 @@ const campStore = createCampStore({
 });
 function loadStore() { return campStore.list(); }
 window.__mbmCampStore = campStore;   // index.html 작업공간 메뉴가 목록을 읽는다
+// 12-04 사용자 「(탭 호버) 썸네일은 소재가 2-3개라도 잘 보이게 확대해서」: 탭 미리보기 카드가 그릴 소재 몇 장(그림 채운 기록 → 미리보기 문서 · 실제 크기)
+const peekCache = new Map();   // id → { at, items } — 저장 기록엔 그림(html)이 없어 한 번 그려(regen, 복사본) 둔다
+window.__mbmPeekItems = (hyd, n = 3) => {
+  const rec = hyd?.rec ?? hyd; if (!rec?.id) return [];
+  const hit = peekCache.get(rec.id); if (hit && hit.at === rec.savedAt) return hit.items;
+  let items = [];
+  try {
+    let c = state.campaign?.id === rec.id ? state.campaign : null;
+    if (!c) {   // openStored 와 같은 순서(산출물 칸 → 저장된 개별 설정 → 그리기) — 화면 상태(state)는 건드리지 않는 복사본
+      registerAll();   // 매체 규격(SPECS)은 캠페인을 열 때 올라온다 — 홈에서 바로 미리 그리려면 먼저
+      const saved = structuredClone(rec);
+      c = { ...saved, log: [], signage: saved.signage ?? {}, roster: saved.roster ?? [], excluded: saved.excluded ?? [], media: saved.media ?? [], adSpecIds: saved.adSpecIds ?? [] };
+      ensureArtifacts(c);
+      for (const a of c.artifacts) { const sv = (saved.artifacts ?? []).find(x => (x.key ?? x.specId) === (a.key ?? a.specId)); if (sv?.overrides) a.overrides = sv.overrides; if (sv?.size) a.size = sv.size; if (sv?.variant != null) a.variant = sv.variant; }
+      regen(c);
+    }
+    const drawn = (c.artifacts ?? []).filter(a => a?.html && SPECS[a.specId]), ads = drawn.filter(a => a.channel === 'ad' && !/logo|profile/i.test(a.specId));   // 광고 소재 먼저(로고만·프로필 규격, 전달물 파일은 없을 때만)
+    items = (ads.length ? ads : drawn.filter(a => a.channel === 'ad' || a.channel === 'asset')).slice(0, n)
+      .map(a => { const [w, h] = naturalSize(effSpec(a)); return { doc: previewDoc(a.html, artifactFontId(a, c)), w, h }; }).filter(x => x.doc && x.w && x.h);
+  } catch (e) { items = []; console.warn('탭 미리보기 그리기 실패', e); }
+  peekCache.set(rec.id, { at: rec.savedAt, items });
+  return items;
+};
 // 12-02 노션 「홈화면 업데이트」 3: 탭 더블클릭 이름 고치기 — 지금 연 캠페인 이름(context.userName)을 바꾸고 저장
 window.__mbmRename = name => { const c = state.campaign; const n = String(name ?? '').trim().slice(0, 60); if (!c || !n) return null; c.context = { ...c.context, userName: n }; $('campPill').textContent = n; saveCampaignToStore(); renderSidebar(side.query); return { id: c.id, name: n }; };
 function parseQuery(q) {
@@ -804,7 +845,7 @@ function campRow(c, st, { showFolder = false, draggable = true } = {}) {
   if (draggable) {
     d.draggable = true;
     d.ondragstart = e => { e.dataTransfer.setData('text/x-mbm-campaign', c.id); e.dataTransfer.effectAllowed = 'move'; d.classList.add('dragging'); $('campList').classList.add('dragging'); };
-    d.ondragend = () => { d.classList.remove('dragging'); $('campList').classList.remove('dragging'); };
+    d.ondragend = () => { d.classList.remove('dragging'); $('campList').classList.remove('dragging'); clearDropMarks(); };
   }
   return d;
 }
@@ -835,7 +876,7 @@ function kvFadeHtml(f) {
   return `<section class="isec" id="secKvFade"><h3>이미지 그라데이션</h3>
     <div class="fadebar">${each ? `<div class="fade4">${FADE_SIDES.map(([s0, n, ico]) => `<label class="numf" title="${n} 가장자리"><span class="fico">${ico}</span><input type="number" min="0" max="100" step="5" value="${v(s0)}" data-fade="${s0}" aria-label="${n} 가장자리 그라데이션 %"><em>%</em></label>`).join('')}</div>`
       : `<label class="numf" title="가장자리 그라데이션 폭(0% = 없음)"><span class="fico"><svg class="fsvg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="4.25" y="4.25" width="15.5" height="15.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></span><input type="number" min="0" max="100" step="5" value="${v('top')}" data-fade="all" aria-label="이미지 가장자리 그라데이션 %"><em>%</em></label>`}
-    <button type="button" class="iconb fadeeach${each ? ' on' : ''}" id="iFadeEach" aria-pressed="${each}" title="상하좌우 따로">⛶</button></div></section>`;
+    <button type="button" class="iconb fadeeach${each ? ' on' : ''}" id="iFadeEach" aria-pressed="${each}" title="상하좌우 따로" aria-label="상하좌우 따로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></svg></button></div></section>`;
 }
 function bindKvFade(insp, c, restyle) {
   const box = insp.querySelector('#secKvFade'); if (!box) return;
@@ -867,14 +908,14 @@ function folderSection(g, st, idx) {
   const bodyId = `fb-${g.id}`;
   s.innerHTML = `<div class="cf-head">
       <button type="button" class="cf-tog" aria-expanded="${g.open}" aria-controls="${escH(bodyId)}"${g.folder ? ' title="Alt+↑/↓ 로 순서 바꾸기"' : ''}>${IC.chev}${IC.folder}<span class="cf-name">${escH(g.name)}</span><span class="cf-count"><span aria-hidden="true">${g.items.length}</span><span class="cf-sr">, 캠페인 ${g.items.length}개</span></span></button>
-      ${g.folder ? `<button type="button" class="cf-more" aria-label="${escH(g.name)} 폴더 관리" title="이름 바꾸기 · 순서 · 삭제">${IC.more}</button>` : ''}
+      ${g.folder ? `<button type="button" class="cf-more" aria-label="${escH(g.name)} 폴더 관리" title="이름 바꾸기 · 삭제">${IC.more}</button>` : ''}
     </div>
     <div class="cf-body" id="${escH(bodyId)}" role="group" aria-label="${escH(g.name)}"${g.open ? '' : ' hidden'}></div>`;
   const body = s.querySelector('.cf-body');
   for (const c of g.items) body.appendChild(campRow(c, st));
-  if (!g.items.length) body.innerHTML = `<p class="cf-empty">${g.folder ? '비어 있어요 — 캠페인을 여기로 끌어 놓거나 행의 폴더 버튼으로 옮기세요.' : '모든 캠페인이 폴더에 들어가 있어요.'}</p>`;
+  if (!g.items.length) body.innerHTML = `<p class="cf-empty">${g.folder ? '비어 있음' : '비어 있음'}</p>`;
   const tog = s.querySelector('.cf-tog');
-  tog.onclick = () => applyFolders(x => toggleFolder(x, g.id), { focus: fsel(g.id) });
+  tog.onclick = e => applyFolders(x => toggleFolder(x, g.id), e.detail === 0 ? { focus: fsel(g.id) } : {});   // 마우스로 누르면 다시 그린 뒤 포커스 링을 띄우지 않는다
   tog.onkeydown = e => {
     if (!g.folder || !e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
     e.preventDefault();
@@ -884,22 +925,60 @@ function folderSection(g, st, idx) {
   if (g.folder) {
     const head = s.querySelector('.cf-head');
     head.draggable = true;
-    head.ondragstart = e => { e.dataTransfer.setData('text/x-mbm-folder', g.id); e.dataTransfer.effectAllowed = 'move'; s.classList.add('dragging'); };
-    head.ondragend = () => s.classList.remove('dragging');
+    head.ondragstart = e => { e.dataTransfer.setData('text/x-mbm-folder', g.id); e.dataTransfer.effectAllowed = 'move'; s.classList.add('dragging'); side.dragFolder = true; };
+    head.ondragend = () => { s.classList.remove('dragging'); side.dragFolder = false; clearDropMarks(); };
   }
-  // 놓기 — 캠페인은 이 폴더로, 폴더는 이 자리로(「폴더 없음」에 놓으면 맨 끝)
-  const accepts = e => [...e.dataTransfer.types].some(t => t === 'text/x-mbm-campaign' || t === 'text/x-mbm-folder');
-  s.ondragover = e => { if (!accepts(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; s.classList.add('drop'); };
-  s.ondragleave = e => { if (!s.contains(e.relatedTarget)) s.classList.remove('drop'); };
-  s.ondrop = e => {
-    s.classList.remove('drop');
-    const cid = e.dataTransfer.getData('text/x-mbm-campaign'), fid = e.dataTransfer.getData('text/x-mbm-folder');
-    if (!cid && !fid) return;
-    e.preventDefault();
-    if (cid) moveCampaignTo(cid, g.id);
-    else if (fid && fid !== g.id) applyFolders(x => reorderFolder(x, fid, g.folder ? idx : x.folders.length), { msg: '폴더 순서를 바꿨어요' });
-  };
+  // 놓기(12-04) — 캠페인: 다른 캠페인 행 위면 그 앞/뒤 자리로(폴더도 따라감), 머리·빈 곳이면 이 폴더 맨 끝으로.
+  //   폴더: 이 폴더 위/아래 절반에 따라 앞/뒤 자리로(「폴더 없음」에 놓으면 맨 끝). 놓일 자리는 가는 파란 선으로 보인다
+  wireDrop(s, g, idx);
   return s;
+}
+
+function dragKind(e) { const t = [...e.dataTransfer.types]; return t.includes('text/x-mbm-campaign') ? 'c' : t.includes('text/x-mbm-folder') ? 'f' : null; }
+function clearDropMarks() { document.querySelectorAll('#campList .drop, #campList .drop-before, #campList .drop-after').forEach(x => x.classList.remove('drop', 'drop-before', 'drop-after')); }
+// 끌어 놓는 자리 계산 — 캠페인 행 위면 그 행 앞/뒤, 아니면 묶음 자체
+function dropSpot(e, s, kind) {
+  if (kind === 'f') { const r = s.getBoundingClientRect(); return { el: s, after: e.clientY > r.top + Math.min(r.height, 36) / 2 }; }
+  const row = e.target.closest?.('.citem');
+  if (row && s.contains(row)) { const r = row.getBoundingClientRect(); return { el: row, row, after: e.clientY > r.top + r.height / 2 }; }
+  return { el: s, into: true };
+}
+function wireDrop(s, g, idx) {
+  s.ondragover = e => {
+    const kind = dragKind(e); if (!kind) return;
+    if (kind === 'f' && !g.folder && !side.dragFolder) return;
+    e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move';
+    const sp = dropSpot(e, s, kind);
+    clearDropMarks();
+    if (sp.into) s.classList.add('drop'); else sp.el.classList.add(sp.after ? 'drop-after' : 'drop-before');
+  };
+  s.ondragleave = e => { if (!s.contains(e.relatedTarget)) clearDropMarks(); };
+  s.ondrop = e => {
+    const kind = dragKind(e); clearDropMarks(); if (!kind) return;
+    e.preventDefault(); e.stopPropagation();
+    const sp = dropSpot(e, s, kind);
+    if (kind === 'c') {
+      const cid = e.dataTransfer.getData('text/x-mbm-campaign'); if (!cid) return;
+      let before = null;
+      if (sp.row) { before = sp.after ? sp.row.nextElementSibling?.closest?.('.citem')?.dataset.id ?? null : sp.row.dataset.id; if (before === cid) return; }
+      placeCampaignAt(cid, g.id, before);
+    } else {
+      const fid = e.dataTransfer.getData('text/x-mbm-folder'); if (!fid || fid === g.id) return;
+      applyFolders(x => {
+        const from = x.folders.findIndex(f => f.id === fid);
+        let to = g.folder ? idx + (sp.after ? 1 : 0) : x.folders.length;
+        if (from < to) to -= 1;
+        return reorderFolder(x, fid, to);
+      });
+    }
+  };
+}
+function placeCampaignAt(cid, fid, beforeId) {
+  const all = loadStore(), st0 = loadFolders(all);
+  const was = st0.assign[cid] ?? NONE;
+  const c = all.find(x => x.id === cid);
+  const to = fid === NONE ? NONE_LABEL : st0.folders.find(f => f.id === fid)?.name;
+  applyFolders(x => placeCampaign(x, all, cid, fid, beforeId), was === (fid ?? NONE) ? {} : { msg: `${c ? displayName(c) : '캠페인'} → ${to ?? NONE_LABEL}` });
 }
 
 function moveCampaignTo(cid, fid) {
@@ -922,6 +1001,7 @@ function renderSidebar(query = '') {
   }
   const all = loadStore(), st = loadFolders(all);
   const box = $('campList'); box.innerHTML = '';
+  box.ondragover = box.ondrop = box.ondragleave = null;
   const empty = $('campEmpty');
   if (query) {
     // 검색은 폴더를 가로질러 — 결과마다 어느 폴더에 있는지 같이 보인다
@@ -931,7 +1011,8 @@ function renderSidebar(query = '') {
     if (!list.length) empty.textContent = '조건에 맞는 캠페인이 없습니다 — 조건을 바꿔 다시 검색해 보세요.';
   } else if (!st.folders.length) {
     // 폴더를 아직 안 만들었으면 예전처럼 한 줄 목록 — 쓰지 않는 사람에게 묶음 머리를 보이지 않는다
-    for (const c of [...all].sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))) box.appendChild(campRow(c, st, { draggable: false }));
+    for (const c of groupCampaigns(all, st).at(-1).items) box.appendChild(campRow(c, st));
+    wireDrop(box, { id: NONE, folder: false }, 0);
     empty.style.display = all.length ? 'none' : 'block';
     empty.innerHTML = '승인 완료한 캠페인이 여기에 쌓입니다.<br>과거 자산 재사용의 진입점입니다.';
   } else {
@@ -1015,12 +1096,10 @@ function openMoveModal(c, opener) {
 function openFolderModal(fid) {
   const st = loadFolders(), f = st.folders.find(x => x.id === fid); if (!f) return;
   const count = Object.values(st.assign).filter(v => v === fid).length;
-  const i = st.folders.indexOf(f);
   modal({
-    title: '폴더 관리',
+    title: '폴더 이름 바꾸기',
     desc: `캠페인 ${count}개가 들어 있어요.`,
-    body: `<label for="fRen">폴더 이름</label><input id="fRen" maxlength="40" value="${escH(f.name)}" aria-describedby="fRenErr"><div class="cf-err" id="fRenErr" role="alert"></div>
-      <label>순서</label><div class="cf-order"><button type="button" class="btn" id="fUp"${i === 0 ? ' disabled' : ''}>위로</button><button type="button" class="btn" id="fDown"${i === st.folders.length - 1 ? ' disabled' : ''}>아래로</button><span>목록에서 Alt+↑/↓ · 머리를 끌어 놓아도 돼요</span></div>`,
+    body: `<label for="fRen">폴더 이름</label><input id="fRen" maxlength="40" value="${escH(f.name)}" aria-describedby="fRenErr"><div class="cf-err" id="fRenErr" role="alert"></div>`,
     actions: [
       { label: '폴더 삭제', fn: () => { openDeleteModal(fid); return false; } },
       { label: '취소' },
@@ -1033,14 +1112,6 @@ function openFolderModal(fid) {
     ],
   });
   const box = $('modalBody');
-  const move = d => {
-    const s2 = applyFolders(x => moveFolderBy(x, fid, d)); if (!s2) return;
-    const j = s2.folders.findIndex(x => x.id === fid);
-    box.querySelector('#fUp').disabled = j === 0; box.querySelector('#fDown').disabled = j === s2.folders.length - 1;
-    toast(`순서 ${j + 1} / ${s2.folders.length}`);
-  };
-  box.querySelector('#fUp').onclick = () => move(-1);
-  box.querySelector('#fDown').onclick = () => move(1);
   enterSubmits(box.querySelector('#fRen'));
   modalFocus('#fRen');
   afterModalClose(() => { if (focusLost()) ($('campList').querySelector(`.cf-fold[data-fid="${CSS.escape(fid)}"] .cf-more`) ?? $('newFolderBtn'))?.focus(); });
@@ -1763,27 +1834,33 @@ function slotStyleBody() {
   const it = state.intake;
   const adStyle = { palette: { primary: it.colors[0] }, keyVisual: it.kv, kvMeta: applyKvTypeOverride(it.kvMeta, it.kvTypeOverride), kvTypeOverride: it.kvTypeOverride ?? null, kvUse: it.kvUse ?? 'auto', logo: it.logo ?? null, logoLight: it.logoLight ?? null, logoTone: it.logoTone ?? null, logoMeta: it.logoMeta ?? null, background: { mode: it.bgMode, color: it.bgColor, ...(it.bgLayers ? { layers: it.bgLayers } : it.bgImage ? { image: it.bgImage } : {}) } };
   const bgStyle = { ...adStyle, palette: { primary: it.colors[0], secondary: it.colors[1] }, colorsManual: !!it.colorsManual, background: { ...adStyle.background, gradient: it.bgGradient ?? null } };
-  slot(`<div class="card2 scard"><h4>그래픽 가이드</h4>
-    ${inputSpecHtml(it.kvCheck, it.logoCheck).replace('margin-top:8px', 'margin:-4px 0 10px')}
-    <div class="styleRow">
-      <div><div class="kvthumb" id="kvThumb" title="${escH(kvGuideText())} — 누끼·사진·일러스트 어느 것이든 한 칸에. 누끼(투명 PNG)면 오브젝트형 가이드, 배경 있는 그림이면 썸네일/풀이미지형으로 자동 판정합니다" style="${it.kv ? `background-image:url(${it.kv})` : ''}">${it.kv ? '' : '키비주얼<br>(필수 · 누끼도 여기)'}</div>
+  // 12-04 사용자 「키비주얼과 로고만 첨부 · 폰트 조정/첨부만」「브랜드 컬러·키비주얼 컬러 보여줄 필요 없음 — 생성되고 나서 수정」「입력하면 덜컥거리며 너비 바뀌는 것 고정」:
+  //   화면엔 키비주얼 · 로고 · 폰트 세 칸만(고정 격자 .styleGrid). 규격 설명 · 흰색 로고 · 브랜드 컬러 · 채우기는 입구만 닫는다(hidden) —
+  //   자동 추출(applyDerived · 로고 흰색 판정 · 배경)은 그대로 돌고, 고치는 곳은 생성 뒤 오른쪽 패널(브랜드 색 · 채우기 · 흰색 로고)
+  slot(`<div class="card2 scard"><h4>키비주얼 · 로고 · 폰트</h4>
+    <div hidden>${inputSpecHtml(it.kvCheck, it.logoCheck)}</div>
+    <div class="styleRow styleGrid">
+      <div><div class="kvthumb" id="kvThumb" title="${escH(kvGuideText())} — 누끼·사진·일러스트 어느 것이든 한 칸에. 누끼(투명 PNG)면 오브젝트형 가이드, 배경 있는 그림이면 썸네일/풀이미지형으로 자동 판정합니다" style="${it.kv ? `background-image:url(${it.kv})` : ''}">${it.kv ? '' : '<b>키비주얼 올리기</b><small>누끼 PNG · 사진 JPG · 긴 변 1,800px 이상</small>'}</div>
         <input type="file" id="kvFile" accept="image/*" style="display:none"></div>
       ${''/* 12-02 노션 「업로드 단계의 가로형·세로형 항목 제거」: 키비주얼을 올려도 칸이 늘지 않게(올리기 전 배치 그대로) — 가로형·세로형 그림은 쓰지 않는 입구라 걷음(데이터 it.kvVariants 는 그대로 읽는다) */}
-      <div><div class="kvthumb logo" id="logoThumb" title="${escH(logoGuideText())}" style="${it.logo ? `background-image:url(${it.logo})` : ''}">${it.logo ? '' : '로고<br>(필수)'}</div>
+      <div><div class="kvthumb logo" id="logoThumb" title="${escH(logoGuideText())}" style="${it.logo ? `background-image:url(${it.logo})` : ''}">${it.logo ? '' : '<b>로고 올리기</b><small>투명 PNG · SVG · 가로 900px 이상</small>'}</div>
         <input type="file" id="logoFile" accept="image/*" style="display:none"></div>
-      <div><div class="kvthumb logo dark" id="logoLightThumb" title="어두운 지면(브랜드색 배경)에 올라갈 흰색 로고. 없으면 원색 로고를 반전해서 씁니다 — 컬러 로고는 뭉개집니다" style="${it.logoLight ? `background-image:url(${it.logoLight})` : ''}">${it.logoLight ? '' : '흰색 로고<br>(다크용)'}</div>
+      <div hidden><div class="kvthumb logo dark" id="logoLightThumb" title="어두운 지면(브랜드색 배경)에 올라갈 흰색 로고. 없으면 원색 로고를 반전해서 씁니다 — 컬러 로고는 뭉개집니다" style="${it.logoLight ? `background-image:url(${it.logoLight})` : ''}">${it.logoLight ? '' : '흰색 로고<br>(다크용)'}</div>
         <input type="file" id="logoLightFile" accept="image/*" style="display:none">${it.logo ? `<button class="btn" id="logoMakeWhite" style="width:100%;margin-top:4px;font-size:11px">흰색으로 만들기</button>` : ''}</div>
       <!-- 오브젝트 누끼 칸은 숨김(11-02 사용자: 키비주얼은 한 통로, 누끼인지 풀이미지인지는 알아서 판단). 데이터(it.object)·렌더 경로는 그대로 두고 입구만 닫는다 -->
       <div hidden><div class="kvthumb logo" id="objThumb" style="${it.object ? `background-image:url(${it.object})` : ''}"></div>
         <input type="file" id="objFile" accept="image/png,image/webp" style="display:none"></div>
-      <div class="f" style="flex:1;min-width:210px">
+      <div class="f sfont">
+        <div hidden>
         <label>브랜드 컬러 <span id="kvHint" style="color:var(--gen1)"></span></label>
         <div class="fstack">${[['c1', '주색'], ['c2', '보조'], ['c3', '포인트']].map(([k, n], i) => colorRowHtml({ id: k, value: it.colors[i], label: n, tail: n })).join('')}</div>
         <div id="suggests" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
         <div style="margin-top:10px">${bgControlHtml(bgStyle, 'bg')}</div>
-        <label style="margin-top:10px">폰트</label>
-        <select id="fontSel" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:8px">${fontOptions(it.font)}</select>
-        <button class="lnk" id="fontUp" style="margin-top:4px">폰트 파일 첨부 (woff2 · ttf · otf)</button>
+        </div>
+        <label for="fontSel">폰트</label>
+        <select id="fontSel">${fontOptions(it.font)}</select>
+        <button class="btn full" id="fontUp" type="button">폰트 파일 첨부</button>
+        <span class="sfont-help">woff2 · ttf · otf — 올리면 목록에 들어가요</span>
         <input type="file" id="fontFile" accept=".woff2,.woff,.ttf,.otf" style="display:none">
       </div>
     </div>
@@ -1844,7 +1921,7 @@ function slotStyleBody() {
       bub('agent', (leadOf(it) === 'logo'
         ? `주색은 로고 색(${it.colors[0]}) 그대로 두고, 보조·포인트를 키비주얼에서 뽑았어요 — ${it.colors.slice(1).join(', ')}.`
         : `키비주얼에서 뽑은 색을 넓은 순서대로 주색·보조·포인트에 놓았어요${it.logoSuggests?.length ? '(모자란 자리는 로고 색)' : ''} — ${it.colors.join(', ')}.`)
-        );
+        + ' 색은 만든 뒤 오른쪽 패널 「브랜드 색」에서 바꿀 수 있어요.');   // 12-04 입력 카드에서 색 칸을 닫았다 — 고치는 곳을 알려 준다
     } catch { $('kvHint').textContent = ''; }
   });
   bindUpload($('logoThumb'), $('logoFile'), async d => {
@@ -2334,7 +2411,7 @@ function layoutArtboard(opts = {}) {
   for (const { name, arts: rowArts, pkgs } of rows) {
     if (!rowArts.length) continue;
     let x = 60, rowH = 0, pkgNow = null, pkgEl = null, pkgX = 60;
-    if (pkgs) y += 26;   // 패키지 이름표 한 줄 몫
+    if (pkgs) y += 52;   // 패키지 이름표 한 줄 몫(12-04: 확대 배율 따라 커지는 이름표가 섹션 판 안에 들도록 26 → 52)
     const head = document.createElement('div'); head.className = 'rowhead' + (pkgs ? ' withpkg' : ''); head.style.left = '60px'; head.style.top = (y - 92) + 'px'; head.textContent = `${name} · ${countText(rowArts)}`; head.onclick = () => SEL.toggleGroup(rowArts.map(a => a.key ?? a.specId)); board.appendChild(head);   // 선택 모드에서 매체 머리글 = 그 매체 전체 토글
     {
       for (const a of rowArts) {
@@ -2373,7 +2450,13 @@ function layoutArtboard(opts = {}) {
     }
     if (pkgEl) pkgEl.style.width = Math.max(80, x - pkgX - 70) + 'px';
     head.style.width = Math.max(320, x - 60 - 70) + 'px';
-    y += rowH + 170;
+    {   // 12-04 사용자 「피그마로 치면 프레임으로 묶어서 구분되게」: 매체 묶음마다 섹션 판 — 위끝은 머리글(확대 배율 따라 움직임)까지 CSS 가 잰다(#artboard .msection)
+      const sec = document.createElement('div'); sec.className = 'msection' + (pkgs ? ' withpkg' : ''); sec.setAttribute('aria-hidden', 'true');
+      sec.style.setProperty('--w', Math.max(320, x - 70 - 60) + 'px');   // 판의 안쪽 여백·라운드는 CSS 가 확대 배율 따라(화면에서 일정하게)
+      sec.style.setProperty('--y0', y + 'px'); sec.style.setProperty('--y1', (y + rowH) + 'px');
+      board.prepend(sec);
+    }
+    y += rowH + 240;   // 12-04 줄 사이: 섹션 판(위 이름표 몫 + 아래 여백) + 판 사이 틈 — 줌아웃해도 판이 겹치지 않게 170 → 240
     state.boardW = Math.max(state.boardW ?? 0, x);
   }
   state.boardH = y;
@@ -2799,7 +2882,23 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('keyup', e => { if (e.code === 'Space' && TOOL.space) { TOOL.space = false; setTool(); } });
 window.addEventListener('blur', () => { if (TOOL.space) { TOOL.space = false; setTool(); } });
-for (const [id, cls] of [['lToggle', 'noL'], ['rToggle', 'noR']]) $(id).onclick = () => { const w = $('work'); w.classList.toggle(cls); $(id).setAttribute('aria-pressed', String(w.classList.contains(cls))); RULER?.draw(); };
+// 12-04 사용자 「좌우 패널 끄는 건 패널 쪽에 — 꺼지면 아이콘으로 열 수 있게」「끄면 양옆 다 꺼지고 (피그마처럼) 똑같이」「아래 도구 막대는 옆으로 가지 말고 가운데 고정」:
+//   버튼 하나(#lToggle)가 왼쪽 패널 위 오른쪽 모서리에 있고, 누르면 양쪽 패널이 함께 닫힌다. 닫히면 같은 버튼이 캔버스 왼쪽 위에 「캠페인 이름 + 패널 아이콘」 칸으로 떠서 다시 연다(⌘\ 도 같음).
+//   오른쪽 버튼(#rToggle)은 쓰지 않는다(숨김). 캔버스 그림은 화면에서 제자리 — 캔버스 칸의 왼끝·위끝이 움직인 만큼만 보정
+{ const g = $('lToggle').parentElement; $('lToggle').classList.add('ptog'); $('lToggle').insertAdjacentHTML('afterbegin', '<span class="ptogName"></span>'); $('work').append($('lToggle')); $('rToggle').hidden = true; $('work').append($('rToggle')); if (g && !g.children.length) g.remove(); }
+const ptogLabel = () => { const shut = $('work').classList.contains('noL'), t = shut ? '패널 열기 (⌘\\)' : '패널 닫기 (⌘\\)'; $('lToggle').title = t; $('lToggle').setAttribute('aria-label', shut ? '양쪽 패널 열기' : '양쪽 패널 닫기'); $('lToggle').setAttribute('aria-pressed', String(shut)); const n = $('lToggle').querySelector('.ptogName'); if (n) n.textContent = $('campPill')?.textContent ?? ''; };
+function togglePanels() {
+  const w = $('work'), vp = $('viewport'), r0 = vp.getBoundingClientRect();
+  const shut = w.classList.contains('noL'); w.classList.toggle('noL', !shut); w.classList.toggle('noR', !shut); ptogLabel();
+  const r1 = vp.getBoundingClientRect();
+  if (r0.width && r1.width) { state.panX += r0.left - r1.left; state.panY += r0.top - r1.top; applyTransform(); }
+  RULER?.draw();
+}
+$('lToggle').onclick = togglePanels;
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === '\\' && getComputedStyle($('work')).display !== 'none') { e.preventDefault(); togglePanels(); } });
+new MutationObserver(ptogLabel).observe($('work'), { attributes: true, attributeFilter: ['class'] });
+new MutationObserver(ptogLabel).observe($('campPill'), { childList: true, characterData: true, subtree: true });
+ptogLabel();
 document.addEventListener('keydown', e => {   // 11-09 Delete·Backspace: 고른 글자 요소를 이 소재에서 빼기(피그마처럼)
   if (!(e.key === 'Delete' || e.key === 'Backspace') || !state.campaign || !state.selected || !state.elSel || CS.on || SEL.on) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName ?? '') || e.target.isContentEditable || $('overlay').style.display === 'flex') return;
@@ -4289,7 +4388,9 @@ function renderInspectorBody() {
       const vch = a.variants.map((v, i) => ({ label: `안 ${i + 1} · ${v.label}`, sub: v.kind === 'free' ? '' : (v.sub ?? variantSubOf(v.style, spec)), style: { ...v.style, tpl: `vi${i}` }, vi: i, html: (() => { try { return renderArtifact(a.specId, adEffCtx(a), refStyle({ ...c.style, ...v.style }), artRenderOpts(a)); } catch { return ''; } })() }));
       const seen = new Set(a.variants.map(v => v.style?.tpl ?? v.style?.free?.id).filter(Boolean));
       const more = [...FREE.choicesFor(a, c, artRenderOpts(a)), ...templateChoices(a.specId, adEffCtx(a), refStyle(c.style), artRenderOpts(a))].filter(ch => !seen.has(ch.style.tpl ?? ch.style.free?.id));   // 미리보기 html 은 그림 참조로(11-09) · 내 자유 시안이 앞
+      const aiStatus = () => { const h = FREE.jobBadge(a); if (!h) return null; const d = document.createElement('div'); d.innerHTML = h; const el = d.firstElementChild; const st = el?.classList.contains('running') ? 'running' : el?.classList.contains('failed') ? 'failed' : 'done'; return { state: st, text: st === 'done' ? '' : el.textContent }; };
       openTplPicker({ title: `다른 시안 · ${artLabel(a)}`, nw, nh, returnTo: moreBtn, current: `vi${cur}`, choices: [...vch, ...more],
+        ai: { ready: FREE.hasServerJobs(), status: aiStatus, start: () => FREE.suggest(a, c), reopen: () => { renderInspector(); $('iTplMore')?.click(); } },
         docOf: ch => previewDoc(ch.html, (ch.vi != null ? a.variants[ch.vi]?.style?.fonts?.heading : ch.style.fonts?.heading) ?? artifactFontId(a)),
         onPick: ch => ch.vi != null ? pickVariant(ch.vi) : pickTemplate(ch) });
     };

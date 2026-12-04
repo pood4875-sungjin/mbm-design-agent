@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   emptyFolders, migrateFolders, createFolder, renameFolder, deleteFolder, reorderFolder, moveFolderBy,
-  moveCampaign, toggleFolder, folderOf, filterCampaigns, groupCampaigns, nameError, displayName,
+  moveCampaign, placeCampaign, toggleFolder, folderOf, filterCampaigns, groupCampaigns, nameError, displayName,
   logoSig, tileToneFor, containBox, NONE, FOLDER_SCHEMA,
 } from '../core/folders.js';
 
@@ -111,4 +111,22 @@ test('로고 썸네일 도우미 — 서명·타일 톤·contain 상자', () => 
   assert.ok(Math.abs(b.x * 2 + b.w - 96) <= 1);   // 가운데
   const t = containBox(50, 200, 96);           // 세로 로고 → 높이에 맞춤
   assert.ok(Math.abs(t.h - 96 * 0.8) <= 1);
+});
+
+test('끌어 놓기 순서 — 같은 묶음 안 자리 바꾸기 · 다른 폴더로 넣으며 자리 잡기 · 새 캠페인은 맨 위 · 저장값 되살리기', () => {
+  const list = [camp('a', 'A', { savedAt: 3 }), camp('b', 'B', { savedAt: 2 }), camp('c', 'C', { savedAt: 1 })];
+  let st = createFolder(emptyFolders(), '채용', 'f1').st;
+  assert.deepEqual(groupCampaigns(list, st)[1].items.map(c => c.id), ['a', 'b', 'c']);
+  st = placeCampaign(st, list, 'c', NONE, 'a');                  // c 를 a 앞으로
+  assert.deepEqual(groupCampaigns(list, st)[1].items.map(c => c.id), ['c', 'a', 'b']);
+  st = placeCampaign(st, list, 'a', 'f1');                       // a 를 폴더 끝으로
+  let g = groupCampaigns(list, st);
+  assert.deepEqual(g[0].items.map(c => c.id), ['a']);
+  assert.deepEqual(g[1].items.map(c => c.id), ['c', 'b']);
+  st = placeCampaign(st, list, 'b', 'f1', 'a');                  // b 를 폴더 안 a 앞으로
+  assert.deepEqual(groupCampaigns(list, st)[0].items.map(c => c.id), ['b', 'a']);
+  const more = [...list, camp('d', 'D', { savedAt: 9 })];        // 새로 만든 캠페인은 묶음 맨 위
+  assert.deepEqual(groupCampaigns(more, st)[1].items.map(c => c.id), ['d', 'c']);
+  const back = migrateFolders(JSON.parse(JSON.stringify(st)), ['a', 'b']);
+  assert.deepEqual(back.order, ['b', 'a']);                      // 없어진 캠페인은 순서에서 빠진다
 });
