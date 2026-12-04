@@ -1976,6 +1976,8 @@
   .cf-loose:is(#b,*) > .cf-body{padding-left:0}
   .cf-loose:is(#b,*){min-height:4px}
   #campList.dragging .cf-loose:is(#b,*),body:has(.cf-fold.dragging) .cf-loose:is(#b,*){min-height:40px}   /* 진행 알림과 겹치지 않게 그 위로 */
+  /* 12-04 사용자 「가이드 위반 이런 거 여기(왼쪽 패널 머리) 나오지 않게」 — 검수 단계 칩 숨김(소재별 상태·내보내기/승인 차단은 그대로) */
+  #lStat:is(#b,*){display:none}
 </style>
 <script>
   // 12-04 화면 테마 전환(사용자 「다크 라이트 모드 있었으면」): 시스템 → 라이트 → 다크. 고른 값은 localStorage 'mbm-theme'.
