@@ -903,6 +903,15 @@ function bindMoldType(insp, a) {
   });
 }
 function folderSection(g, st, idx) {
+  // 12-04 사용자 「폴더 없음은 왜 이동·삭제 안 돼?」: 「폴더 없음」은 진짜 폴더가 아니라 폴더에 안 넣은 캠페인 자리 — 피그마처럼 머리 없이 폴더들 아래에 바로 나열(끌어 놓으면 폴더에서 빼기)
+  if (!g.folder) {
+    const s = document.createElement('section');
+    s.className = 'cf-fold none cf-loose'; s.dataset.fid = g.id; s.setAttribute('aria-label', '폴더에 넣지 않은 캠페인');
+    const body = document.createElement('div'); body.className = 'cf-body'; s.appendChild(body);
+    for (const c of g.items) body.appendChild(campRow(c, st));
+    wireDrop(s, g, idx);
+    return s;
+  }
   const s = document.createElement('section');
   s.className = 'cf-fold' + (g.folder ? '' : ' none'); s.dataset.fid = g.id;
   const bodyId = `fb-${g.id}`;
