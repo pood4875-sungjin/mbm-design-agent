@@ -274,6 +274,7 @@ function renderPrep(e, outDir, { kvFocus = null, kvKind = null, kvMeta = null } 
   writeFileSync(base + '.html', doc);
   const shotArgs = [`--window-size=${spec.w},${spec.h}`, `--force-device-scale-factor=${scale}`, '--virtual-time-budget=6000', `--screenshot=${base}.png`, pathToFileURL(base + '.html').href];
   // 글자(와 로고)만 지운 렌더(겹침·로고 보임 실측용) — 글자 뒤 판·스크림·라벨 바탕은 남는다
+  rmSync(base + '.notext.png', { force: true });   // 12-02: 지난 렌더의 글자 뺀 PNG 가 남아 있으면 이번 실패를 못 알아챈다
   writeFileSync(base + '.notext.html', doc.replace('</head>', '<style>[data-field],[data-field] *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;-webkit-text-stroke:0!important;text-decoration-color:transparent!important}[data-logo]{visibility:hidden!important}</style></head>'));
   const noTextArgs = [`--window-size=${spec.w},${spec.h}`, `--force-device-scale-factor=${scale}`, '--virtual-time-budget=6000', `--screenshot=${base}.notext.png`, pathToFileURL(base + '.notext.html').href];
   const measureArgs = () => { writeFileSync(base + '.measure.html', doc.replace('</body>', MEASURE(dataUrlOf(base + '.png'), scale, existsSync(base + '.notext.png') ? dataUrlOf(base + '.notext.png') : null)   /* data: — 위와 같은 이유(file:// 이면 png load 실패로 측정 절반이 빈다) */ + '</body>')); return [`--window-size=${spec.w + 40},${spec.h + 40}`, '--virtual-time-budget=10000', '--dump-dom', pathToFileURL(base + '.measure.html').href]; };
@@ -305,6 +306,13 @@ function renderFinish(P, dom) {
   const kvPalette = km?.colors ?? null;
   const hints = measure ? [...pointColorNotes({ html: e.html, kvPalette, aiGround: q.aiGround ?? null }), ...layoutQualityNotes({ texts: measure.texts, objects: measure.objects, W: spec.w, H: spec.h, specId: e.specId, regulated: !!rules?.regulated }), ...emphasisNotes(e.html, brief?.client), ...badgeHighlightNotes(hl)] : [];
   const audit = { measureError: q.error ? String(q.error).slice(0, 300) : null, hl, hlIssues: highlightIssues(hl), logoNat: q.logoNat ?? null, logoMin, aiGround: q.aiGround ?? null, hints, logoVis, logoIssues, subject, overlap, specId: e.specId, caseId: e.caseId ?? null, png: base + '.png', ms: Date.now() - P.t0, bytes, kvLoaded: q.kvLoaded ?? null, validate: v, lint, typo, info, typoRules, free, contrast: q.contrast ?? null, lowContrast, imgArea: q.imgArea ?? null, measure, notes: e.notes ?? '' };
+  // 12-02: 측정 일부가 빠지면 그 검사(글자–사진 겹침·로고 보임·주인공)가 조용히 통과로 보였다(동시 렌더 중 Chrome 이 종료 단계에서 실패) → 빠진 것을 적어 두고 게이트가 막는다
+  audit.partial = measure ? [
+    ...(!existsSync(base + '.notext.png') ? ['글자 뺀 렌더'] : []),
+    ...(q.overlap?.error ? ['글자–사진 겹침 실측'] : []),
+    ...(q.subj?.error ? ['주인공 실측'] : []),
+    ...(measure.logo && q.logoVis?.error ? ['로고 보임 실측'] : []),
+  ] : [];
   try { audit.mediaAudit = measure ? auditOne({ ...audit, html }) : null; } catch { audit.mediaAudit = null; }
   audit.mediaIssues = mediaGateIssues(audit.mediaAudit, { lintCodes: (lint.issues ?? []).filter(i => i.level === 'block').map(i => i.code) });
   writeFileSync(base + '.audit.json', JSON.stringify(audit, null, 1));
