@@ -4011,12 +4011,14 @@ function renderInspectorBody() {
       </div>
       <div id="paneReview" role="tabpanel" aria-label="검수"${state.rightTab === 'review' ? '' : ' hidden'}>
       <section class="isec"><h3>검수 <span class="mode">승인 ${adsN.filter(x => x.status === 'approved').length}/${adsN.length}</span></h3>
-        <div class="fnote">가이드 ✗ ${sumA.fail}${sumA.pending ? ` · 재는 중 ${sumA.pending}` : ''}</div>
-        ${sumA.top.length ? `<ul class="gok-list">${sumA.top.map(([n, k]) => `<li>${escH(n)} <span>${k}</span></li>`).join('')}</ul>` : ''}
+        ${''/* 12-07 사용자 「(규칙 이름 집계) 이렇게 써 준다고 뭘 알까」 → 규칙 이름·횟수 대신 확인할 소재 목록. 누르면 그 소재의 검수 탭으로 */}
+        ${sumA.need.length ? `<div class="fnote">가이드와 다른 곳이 있는 소재 — 눌러서 확인하세요</div><div class="rvneed">${sumA.need.map(x => { const a = c.artifacts.find(y => (y.key ?? y.specId) === x.key); return a ? `<button type="button" class="rvn" data-rvn="${escH(x.key)}"><span>${escH(artLabel(a))}</span><em>${x.n}</em></button>` : ''; }).join('')}</div>`
+          : `<div class="fnote">${sumA.pending ? `재는 중 ${sumA.pending}` : '모든 소재가 가이드와 맞아요'}</div>`}
         <button class="btn" id="iApproveAll" style="width:100%;margin-top:8px">전체 승인</button>
       </section></div>
       <div id="inspNote"></div>`;
     bindScope(insp, null, c);
+    insp.querySelectorAll('[data-rvn]').forEach(b => b.onclick = () => { state.rightTab = 'review'; select(b.dataset.rvn); });
     bindHubSecs(insp, c);   // 11-10 hub 이식 3단계 — 페이지 · 바꾸기 · 내보내기 · 도구
     insp.querySelector('#iApproveAll').onclick = () => $('approveAll').click();
     insp.querySelector('#iFont').value = c.style.fonts.heading;

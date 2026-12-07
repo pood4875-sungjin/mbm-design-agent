@@ -565,9 +565,9 @@ export function createEditor(E) {
   }
   // 전체 승인 전 요약 — 가이드 ✗ 는 막지 않는다
   function approveSummary() {
-    const list = ads(); let fail = 0, skipped = 0, pending = 0; const top = new Map();
-    for (const a of list) { const s = sumOf(a); if (!s) { pending++; continue; } fail += s.fail + s.skipped; skipped += s.skipped; for (const r of a.guide.rows) if (r.ok === false && !a.guideSkips?.[r.id]) top.set(r.name, (top.get(r.name) ?? 0) + 1); }
-    return { fail, skipped, pending, n: list.length, top: [...top.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5) };
+    const list = ads(); let fail = 0, skipped = 0, pending = 0; const top = new Map(), need = [];   // need: 넘기지 않은 ✗ 가 있는 소재(12-07 — 규칙 이름 집계 대신 「어느 소재를 볼지」)
+    for (const a of list) { const s = sumOf(a); if (!s) { pending++; continue; } fail += s.fail + s.skipped; skipped += s.skipped; let m = 0; for (const r of a.guide.rows) if (r.ok === false && !a.guideSkips?.[r.id]) { m++; top.set(r.name, (top.get(r.name) ?? 0) + 1); } if (m) need.push({ key: keyOf(a), n: m }); }
+    return { fail, skipped, pending, n: list.length, need, top: [...top.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5) };
   }
   // 그려질 때마다(iframe load) — 경계 맞춤 → 손잡이 → 가이드 검수
   function afterRender(a) {
