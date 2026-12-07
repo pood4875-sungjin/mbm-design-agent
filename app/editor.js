@@ -498,22 +498,20 @@ export function createEditor(E) {
     const eff = effStyleOf(a);
     const fails = rows.filter(r => r.ok === false && !skips[r.id]);
     const skipped = rows.filter(r => r.ok === false && skips[r.id]);
-    const passes = rows.filter(r => r.ok === true);
     const humans = rows.filter(r => r.id.startsWith('human.'));
     const failLi = r => {
       const t = editsTouching(r.id, eff, a.overrides?.layout);
       const keys = t.map(k => k.startsWith('layout.') ? `직접 수정(${PART_LABEL[k.slice(7)]})` : PRESETS[k]?.label ?? k);
       return `<li class="gf" data-rid="${escH(r.id)}"><div class="gname">${escH(r.name)}${r.level === 'warn' ? ' <span class="gtag">권장</span>' : ''}</div>
         <div class="gline">가이드 ${escH(r.expect)} → 지금 <b>${escH(r.actual)}</b></div>${r.note ? `<div class="gnote">${escH(r.note)}</div>` : ''}
-        <div class="grow"><button class="btn sm" data-gfix="${escH(r.id)}"${t.length ? '' : ' disabled aria-disabled="true"'} title="${t.length ? `이 산출물의 ${escH(keys.join('·'))} 편집을 지우고 다시 그립니다` : '이 산출물에 걸린 편집이 없어요 — 자동 렌더도 ✗(규칙 쪽 과제)'}">규칙대로 고치기</button><button class="btn sm" data-gskip="${escH(r.id)}" aria-expanded="false" aria-controls="gs-${escH(r.id)}">의도한 것, 넘기기</button></div>
-        ${t.length ? `<div class="gnote">지울 편집: ${escH(keys.join(' · '))}</div>` : '<div class="gnote">걸린 편집 없음 — 자동 렌더의 ✗(규칙장부 과제)</div>'}
+        <div class="grow">${t.length ? `<button class="btn sm" data-gfix="${escH(r.id)}" title="이 산출물의 ${escH(keys.join('·'))} 편집을 지우고 다시 그립니다">규칙대로 고치기</button>` : ''}<button class="btn sm" data-gskip="${escH(r.id)}" aria-expanded="false" aria-controls="gs-${escH(r.id)}">의도한 것, 넘기기</button></div>
+        ${t.length ? `<div class="gnote">지울 편집: ${escH(keys.join(' · '))}</div>` : ''}
         <form class="gskipf" id="gs-${escH(r.id)}" hidden><input type="text" maxlength="80" aria-label="넘기는 이유" placeholder="이유 — 예: 브랜드 요청으로 키비주얼 크게"><button class="btn sm pri" type="submit">넘기기</button><div class="gerr" role="alert"></div></form></li>`;
     };
-    return `<section class="isec" id="inspGuide"><h3>가이드 검수 <span class="mode ${s.fail ? 'warn' : ''}">✓${s.pass} · ✗${s.fail}${s.skipped ? ` · 넘김 ${s.skipped}` : ''}</span></h3>
+    return `<section class="isec" id="inspGuide"><h3>가이드 검수 <span class="mode ${s.fail ? 'warn' : ''}">${s.fail ? `확인 ${s.fail}` : '모두 맞음'}${s.skipped ? ` · 넘김 ${s.skipped}` : ''}</span></h3>
       <div class="hint">디자인 가이드 규칙 ${GUIDE_RULE_COUNT}개 중 이 규격에 해당하는 ${s.checked + rows.filter(r => r.ok === null && !r.id.startsWith('human.')).length}개를 미리보기 실측과 견줍니다(문장은 규칙장부). ✗ 는 경고일 뿐 승인을 막지 않습니다 — 막는 건 매체 규정(규격 검사) 위반뿐.</div>
-      ${fails.length ? `<ul class="glist">${fails.map(failLi).join('')}</ul>` : `<div class="gok">${skipped.length ? '넘기지 않은 ✗ 없음' : '✗ 없음 — 측정되는 가이드 규칙이 모두 맞아요'}</div>`}
+      ${fails.length ? `<ul class="glist">${fails.map(failLi).join('')}</ul>` : `<div class="gok">${skipped.length ? '넘기지 않은 문제 없음' : '가이드 규칙이 모두 맞아요'}</div>`}
       ${skipped.length ? `<ul class="glist">${skipped.map(r => `<li class="gf skipped"><div class="gname">${escH(r.name)} <span class="gtag">넘김</span></div><div class="gline">가이드 ${escH(r.expect)} → 지금 ${escH(r.actual)}</div><div class="gnote">이유: ${escH(skips[r.id].reason)}</div><button class="lnk" data-gunskip="${escH(r.id)}">다시 보기</button></li>`).join('')}</ul>` : ''}
-      <details class="gdet"><summary>✓ 맞음 ${passes.length}</summary><ul class="gok-list">${passes.map(r => `<li>${escH(r.name)} <span>— ${escH(r.actual)}</span></li>`).join('')}</ul></details>
       <details class="gdet"${humans.some(h => !human[h.id]) ? '' : ''}><summary>눈으로 확인 ${humans.filter(h => human[h.id]).length}/${humans.length}</summary><div class="ghuman">${humans.map(h => `<label><input type="checkbox" data-ghum="${escH(h.id)}"${human[h.id] ? ' checked' : ''}> <span><b>${escH(h.name)}</b> — ${escH(h.text)}</span></label>`).join('')}</div></details>
     </section>`;
   }

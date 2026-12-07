@@ -1978,6 +1978,32 @@
   #campList.dragging .cf-loose:is(#b,*),body:has(.cf-fold.dragging) .cf-loose:is(#b,*){min-height:40px}   /* 진행 알림과 겹치지 않게 그 위로 */
   /* 12-04 사용자 「가이드 위반 이런 거 여기(왼쪽 패널 머리) 나오지 않게」 — 검수 단계 칩 숨김(소재별 상태·내보내기/승인 차단은 그대로) */
   #lStat:is(#b,*){display:none}
+  /* 12-07 사용자 「패널들 정렬 안 맞거나 넘어가는 것 많아」 — 헤드리스 실측(_out/ui-skin/panel.mjs)으로 찾은 것만 */
+  /* 머리 높이 하나로: h3 없이 .flab 이 머리인 섹션(채우기·테두리·선택 색)도 h3 와 같은 40 */
+  :is(#inspector,#leftPanel) .isec:not(:has(> h3)) .fill > .flab:first-child:is(#b,*){min-height:40px;font-size:12px;font-weight:600;line-height:16px}
+  /* 머리 없이 라벨로 시작하는 섹션(레이아웃 가이드 · 검수 「승인」)이 위 선에 붙지 않게 */
+  #inspector .isec > label:first-child:is(#b,*){margin-top:14px}
+  /* 채우기 층 줄: 숨은 아이콘 칸의 gap 때문에 위 「페이지」 줄보다 4px 짧던 것 */
+  .flrow:is(#b,*){column-gap:0}
+  .flrow > .fib:is(#b,*){margin-left:2px}
+  /* 헥스 칸이 옆 설명(.ft)에 밀려 「FF…」로 잘리지 않게 — 줄어드는 건 설명 쪽 */
+  .fcin input.fhex:is(#b,*){min-width:7.5ch}
+  /* 소재 내보내기: 「배수」「형식」 라벨이 12px 칸에서 세로로 꺾이던 것 · 긴 소재 이름 버튼은 말줄임 */
+  .fin .k:is(#b,*){width:auto;min-width:12px;white-space:nowrap}
+  #iArtExport .fin.pre input.fnum:is(#b,*){padding-left:38px}
+  #iExp:is(#b,*){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:30px}
+  /* 레이아웃 가이드 투명도 슬라이더가 오른쪽으로 넘치던 것 */
+  #iGuideAlpha:is(#b,*){min-width:0;width:0}
+  #inspector .gswitch:is(#b,*){white-space:nowrap;margin:0}
+  /* 접는 머리(요소·고급): 올림/포커스 칸이 위 구분선에 붙던 것 — 위아래 4px 띄움 */
+  #inspector details.iacc > summary:is(#b,*){margin:4px -8px 0}
+  #inspector details.iacc:is(#b,*){padding-top:0}
+  /* 12-07 글상자 크기 끌기: 선택 상자 바깥 AI 아이콘이 오른쪽 모서리 핸들을 덮어 잡히지 않던 것 — 핸들이 위 */
+  .eov > .esel:is(#b,*){z-index:2}
+  .eov > .eai-btn:is(#b,*){z-index:1}
+  /* 요소 정렬 줄 「정렬」 라벨이 「정/렬」 두 줄로 꺾이던 것 · 선택 색 줄의 헥스(FFF…)가 옆 설명에 밀려 잘리던 것 */
+  .elalign .ela-l:is(#b,*){white-space:nowrap;flex:none}
+  .fcin .fllab:is(#b,*){flex:0 0 auto;max-width:60%}
 </style>
 <script>
   // 12-04 화면 테마 전환(사용자 「다크 라이트 모드 있었으면」): 시스템 → 라이트 → 다크. 고른 값은 localStorage 'mbm-theme'.

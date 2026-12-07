@@ -97,7 +97,12 @@ export function createElementSelect(E) {
     const b = st.box, fx = corner[1] === 'r' ? b.x : b.x + b.w, fy = corner[0] === 'b' ? b.y : b.y + b.h;
     const px = (corner[1] === 'r' ? b.x + b.w : b.x) + dX, py = (corner[0] === 'b' ? b.y + b.h : b.y) + dY;
     const k0 = Math.max(Math.abs(px - fx) / Math.max(1, b.w), Math.abs(py - fy) / Math.max(1, b.h));
-    if (st.mode === 'text') return { k: Math.max(0.2, k0) };
+    if (st.mode === 'text') {   // 12-07 사용자 「줄이고 늘리는 게 그 박스 영역을 조절하는 거여야 — 피그마랑 같게」: 글자 크기는 그대로, 글상자 폭·높이만(높이는 글이 넘치면 글 높이까지 hug)
+      const L = corner[1] === 'l', T = corner[0] === 't', lock = st.posLock;
+      const w = Math.max(8, Math.round(b.w + (L && !lock ? -dX : L ? 0 : dX))), h = Math.max(st.minH ?? 1, Math.round(b.h + (T && !lock ? -dY : T ? 0 : dY)));
+      const ddx = L && !lock ? b.w - w : 0, ddy = T && !lock ? b.h - h : 0;
+      return { p: { dx: st.cur.dx + ddx, dy: st.cur.dy + ddy, bw: w, bh: h }, nb: { x: b.x + ddx, y: b.y + ddy, w, h } };
+    }
     const cs = st.cur?.scale ?? 1, s = clampScale(cs * Math.max(0.05, k0)), k = s / cs, w = b.w * k, h = b.h * k;
     const nb = { x: corner[1] === 'r' ? fx : fx - w, y: corner[0] === 'b' ? fy : fy - h, w, h };
     const ox = st.anchor.ox, oy = st.anchor.oy, O = { x: ox * st.W, y: oy * st.H };
@@ -126,7 +131,9 @@ export function createElementSelect(E) {
     const rx = cs.position === 'relative' ? (parseFloat(cs.left) || 0) : 0, ry = cs.position === 'relative' ? (parseFloat(cs.top) || 0) : 0;   // 옛 저장값(relative 로 민 것)은 그만큼 되짚는다
     return { fx: el.offsetLeft - rx, fy: el.offsetTop - ry, fw: el.offsetWidth, fh: el.offsetHeight };   // fh: 남길 빈칸 높이(11-10 밤)
   };
-  const textPatch = (a, it, p, st) => ({ elements: withElementEdit(a.overrides?.elements, it.id, { dx: p.dx, dy: p.dy, sdy: sdyOf(a, it), ...(st?.flow ?? flowOf(a, it)) }) });
+  const textPatch = (a, it, p, st) => ({ elements: withElementEdit(a.overrides?.elements, it.id, { dx: p.dx, dy: p.dy, sdy: sdyOf(a, it), ...(st?.flow ?? flowOf(a, it)), ...(p.bw ? { bw: p.bw, bh: p.bh } : {}) }) });
+  // 글상자를 줄일 때의 바닥 — 지금 폭에서 글이 실제로 차지하는 높이(min-height 를 잠깐 풀고 잰다)
+  const naturalH = el => { if (!el?.style) return null; const m = el.style.minHeight, h = el.style.height; el.style.minHeight = '0px'; el.style.height = 'auto'; const v = el.getBoundingClientRect().height; el.style.minHeight = m; el.style.height = h; return v > 0 ? Math.ceil(v) : null; };
   const previewOf = (a, it, st, q) => st.mode === 'text' ? textPatch(a, it, q.p, st) : withKind(a, it.kind, q.p, st.mode);
 
   // 여러 요소 값을 한 묶음으로(앞 요소가 바꾼 편집 묶음 위에 다음 요소를 얹는다) — 저장·미리보기 한 번
@@ -190,7 +197,7 @@ export function createElementSelect(E) {
     btn.type = 'button'; btn.className = `esel esel-${it.kind}${posLock ? ' poslock' : ''}`; btn.dataset.el = id;
     if (posLock) btn.title = POS_LOCK_NOTE;
     btn.setAttribute('aria-label', `${elementName(id)} 선택됨 — ${[posLock ? POS_LOCK_NOTE : '화살표 1px 이동 · Shift+화살표 10px', locks.size ? '' : '+/− 크기', 'Esc 위로'].filter(Boolean).join(' · ')}`);   // 11-17: 위치 고정 + 크기 잠금이면 「·  ·」 빈 칸이 생기던 것
-    btn.innerHTML = `<span class="esel-tag" aria-hidden="true">${elementName(id)}${posLock ? ' · 위치 고정' : ''}<span class="esel-olap" hidden></span></span><span class="esel-size" aria-hidden="true"></span><span class="egd egd-l" aria-hidden="true"><b></b></span><span class="egd egd-t" aria-hidden="true"><b></b></span>${locks.size ? '' : ['tl', 'tr', 'bl', 'br'].map(c => `<span class="egrip egrip-${c}" data-c="${c}" aria-hidden="true"></span>`).join('')}`;
+    btn.innerHTML = `<span class="esel-tag" aria-hidden="true">${elementName(id)}${posLock ? ' · 위치 고정' : ''}<span class="esel-olap" hidden></span></span><span class="esel-size" aria-hidden="true"></span><span class="egd egd-l" aria-hidden="true"><b></b></span><span class="egd egd-t" aria-hidden="true"><b></b></span>${locks.size && it.kind !== 'text' ? '' : ['tl', 'tr', 'bl', 'br'].map(c => `<span class="egrip egrip-${c}" data-c="${c}" aria-hidden="true"></span>`).join('')}`;
     el.appendChild(btn);
     const xbox = (a2, xid, layer, ds2) => { const xi = find(a2, xid); if (!xi) return;
       const xb = document.createElement('button'); xb.type = 'button'; xb.className = `esel esel-${xi.kind} esel-x`; xb.dataset.el = xid; xb.dataset.key = E.keyOf(a2); xb.tabIndex = -1;
@@ -210,7 +217,7 @@ export function createElementSelect(E) {
       const ai = document.createElement('button'); ai.type = 'button'; ai.className = 'eai-btn'; ai.dataset.el = id;
       ai.setAttribute('aria-label', `${elementName(id)} AI로 고치기`); ai.title = 'AI로 고치기';
       ai.innerHTML = E.aiIcon ?? 'AI';
-      ai.style.left = `${(it.box.x + it.box.w) * ds + 4}px`; ai.style.top = `${it.box.y * ds}px`;
+      ai.style.left = `${(it.box.x + it.box.w) * ds + 10}px`; ai.style.top = `${it.box.y * ds}px`;
       ai.addEventListener('pointerdown', e => e.stopPropagation());
       ai.addEventListener('click', e => { e.stopPropagation(); E.aiOpen(a, id, ai); });
       el.appendChild(ai);
@@ -232,6 +239,7 @@ export function createElementSelect(E) {
       if (!e.target.dataset?.c && extra.size) { groupDrag(a, id, e, ds, btn); return; }   // 11-23 여러 개 골랐으면 함께 옮긴다
       const st = { ...xform(a, it), spec: E.specOf(a) };
       const corner = e.target.dataset?.c ?? null, z = E.zoom() * ds, x0 = e.clientX, y0 = e.clientY;
+      if (corner && st.mode === 'text') { st.posLock = textPosLocked(st.spec); st.minH = naturalH(it.el) ?? 1; }
       const locked = !corner && it.kind === 'text' && textPosLocked(E.specOf(a));   // 위치 고정 규격 글자 — 끌어도 안 움직이고 안내만(모서리 = 크기는 크기 잠금이 따로)
       let last = null, movedAny = false, dragged = false, told = false;
       try { btn.setPointerCapture(e.pointerId); } catch {}
@@ -244,7 +252,7 @@ export function createElementSelect(E) {
         movedAny = true;
         if (corner) {
           const q = resized(a, it, st, corner, dX, dY); last = q;
-          if (st.mode === 'text') { place(btn, { ...st.box, w: st.box.w * q.k, h: st.box.h * q.k }, ds); E.liveText?.(a, id, q.k); return; }
+          if (st.mode === 'text') { place(btn, q.nb, ds); E.live(a, previewOf(a, it, st, q)); return; }
           place(btn, q.nb, ds); btn.classList.toggle('oob', !!checkBad(it, st, q.nb, q.p)); E.live(a, previewOf(a, it, st, q));
         } else {
           const q = moved(a, it, st, dX, dY); last = q;
@@ -257,7 +265,7 @@ export function createElementSelect(E) {
         const act = releaseAction({ movedAny, dragged });
         if (act === 'stay') return;   // 위치 고정 글자를 끌었다 놓음 — 선택은 처음 잡은 요소에 남는다(11-17 노션 재검수)
         if (act === 'pick') { const next = at(a, ev); if (next && next !== id) E.pick(a, next); return; }   // 끌지 않고 눌렀으면 그 자리의 요소로(큰 그림 위 글자)
-        if (corner && st.mode === 'text') { E.commitTextScale?.(a, id, last.k); return; }
+        if (corner && st.mode === 'text') { E.commit(a, textPatch(a, it, last.p, st), `${elementName(id)} 글상자 크기`, false); return; }
         settle(a, it, st, last, `${elementName(id)} ${corner ? '크기' : '옮김'}`, false);
       };
       btn.addEventListener('pointermove', move); btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
