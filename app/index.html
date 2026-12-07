@@ -2016,6 +2016,10 @@
   .rvn:is(#b,*):hover{background:var(--hover)}
   .rvn > span:is(#b,*){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .rvn > em:is(#b,*){font-style:normal;color:var(--sub);font-variant-numeric:tabular-nums}
+  /* 12-07 사용자 「정렬 맞춰」(키비주얼 요소: 「이 소재 색도 새 그림에 맞춤」 체크 · 「모든 소재 키비주얼 바꾸기 →」) — #inspector label 전역 규칙이 체크 줄을 블록으로 만들어 네모와 글이 어긋나고, 링크는 안쪽 여백만큼 들어가 있었다 */
+  #inspector label.fchk:is(#b,*){display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:11px;line-height:16px}
+  #inspector label.fchk > input:is(#b,*){flex:none;margin:0}
+  #inspector .lnk[data-goall]:is(#b,*){display:inline-flex;align-items:center;padding:4px 0;margin-left:0;min-height:0;height:auto}
 </style>
 <script>
   // 12-04 화면 테마 전환(사용자 「다크 라이트 모드 있었으면」): 시스템 → 라이트 → 다크. 고른 값은 localStorage 'mbm-theme'.

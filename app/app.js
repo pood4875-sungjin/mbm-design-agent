@@ -3907,7 +3907,7 @@ function swatchList() {
   let dl = $('mbmSwatches'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'mbmSwatches'; document.body.appendChild(dl); }
   const p = c.style?.palette ?? {}, list = [...new Set([p.primary, p.secondary, p.accent, ...(c.swatches ?? [])].filter(v => /^#[0-9A-Fa-f]{6}$/.test(v ?? '')).map(v => v.toLowerCase()))];
   dl.innerHTML = list.map(v => `<option value="${v}"></option>`).join('');
-  for (const el of document.querySelectorAll('#inspector input[type=color], #leftPanel input[type=color]')) el.setAttribute('list', 'mbmSwatches');
+  for (const el of document.querySelectorAll('#inspector input[type=color], #leftPanel input[type=color]')) { if (el.id === 'iPageColor') { el.removeAttribute('list'); continue; } el.setAttribute('list', 'mbmSwatches'); }   // 12-07 사용자 「배경(캔버스) 색 옵션은 이거(브랜드 견본) 줄 필요 없음」 — 작업 화면 바탕이라 브랜드 색 견본 대신 바로 색 고르기
 }
 /* ═══ 11-10 hub 이식 3단계 — 오른쪽 「선택 없음」 hub 섹션(pagePanel): 페이지 · 키비주얼·지면 · 로고 · 스타일 · 전체 글자 · 내보내기 · 도구 ═══ */
 function exportSecHtml(c) {

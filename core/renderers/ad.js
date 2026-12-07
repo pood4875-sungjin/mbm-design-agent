@@ -1748,7 +1748,9 @@ function renderAdBase(ctx, style, spec) {
   else if (ED?.bgFill === 'light' && !photoFull && !roomFull && !textureFull) { LF = lightFieldOf(style, facing); if (LF.ok) style = { ...style, background: { ...(style.background ?? {}), color: LF.hex, mode: 'solid' } }; }
   else if (ED?.bgFill === 'kv' && style.keyVisual) { const hx = style.kvMeta?.field?.edges?.[facing]?.hex ?? style.kvMeta?.colors?.[0] ?? null; if (hx) style = { ...style, background: { ...(style.background ?? {}), color: String(hx).toUpperCase() } }; }
   if (ED?.bgGrad && !aiField) style = { ...style, background: { ...(style.background ?? {}), mode: ED.bgGrad === 'none' ? 'solid' : 'gradient' } };
-  const scrimBase = (() => { const b = style.background?.color ?? p.primary ?? '#2456D6'; return contrast(b, WHITE) >= 3 ? b : mix(b, BLACK, 0.55); })();
+  // 12-07 사용자 「스크림을 칠 층 색으로」: 채우기 층에 보이는 단색이 있으면 그중 맨 위 층 색이 그림 위 스크림 색 — 없으면 예전처럼 지면 색 → 브랜드 주색
+  const layerInk = (() => { const L = style.background?.layers ?? []; for (let i = L.length - 1; i >= 0; i--) { const q = L[i]; if (q && !q.hidden && q.type === 'solid' && /^#[0-9a-f]{6}$/i.test(q.color ?? '') && (q.opacity ?? 100) > 0) return q.color.toUpperCase(); } return null; })();
+  const scrimBase = (() => { const b = layerInk ?? style.background?.color ?? p.primary ?? '#2456D6'; return contrast(b, WHITE) >= 3 ? b : mix(b, BLACK, 0.55); })();
   // 로고 전용 규격(프로필·브랜드 로고 96~300px): 흰 바탕 + 원색 로고 — 「매체별 규격정리」 샘플 5/5(대원제약·코엑스·제일약품·LX인터내셔널·PTKOREA)와 10-14 t1014 제일약품 네이버 프로필 3/3(시안 1·2·최종).
   //   브랜드 지면 + 흰 단색 로고는 엠블럼 속 글자(JEIL)를 지워 흰 덩어리로 만들었다. 흰 로고만 있거나(톤 light) 배경색을 직접 골랐으면 예전대로
   const logoWhite = logoOnly && !transparent && !!style.logo && style.logoTone !== 'light' && !style.background?.color && (style.logoMeta?.solid ?? 0) < 0.85;
