@@ -47,6 +47,7 @@ test('/api 를 부르는 app 모듈은 판정을 거친다 — 공개 링크에�
   const viaHealth = {
     'aidesign.js': 'FREE.health()(= freeHealth, 판정 거침)가 server·jobs 일 때만 부른다',
     'elai.js': 'deps.health()(= freeHealth) 가 server 일 때만, 아이콘도 규칙판에서 숨김',
+    'agentchat.js': '에이전트 대화 — deps.health()(= freeHealth) 가 server·agentPlan 일 때만 /api/agent-plan, 아니면 규칙만',
     'ab.js': '비교 화면(ab.html) — 앱에서 링크하지 않는 로컬 도구',
     'aidesign-stub.js': '?aistub= 가짜 서버',
     'runtime.js': '판정 자체 — 자리표시 없는 로컬 주소(옛 서버)에서만 /api/health 한 번',

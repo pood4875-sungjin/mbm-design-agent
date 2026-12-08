@@ -25,7 +25,8 @@ import * as LLM from './llm.js';
 import { mountClaudeChip, claudeReady, judgeKvType } from './claudelink.js';   // 11-10 개인 Claude 계정 연결(로컬 앱 · CLI)
 import { rasterize, rasterizeCanvas, download, downloadText, openPrintPdf } from './raster.js';
 import { createFreeDesign, freeFontIds, freeHealth } from './freedesign.js';
-import { createElAi, AI_ICON } from './elai.js';   // 11-10 요소 AI 편집(선택 상자 옆 AI 아이콘 → 말로 고치기)
+import { createElAi, createElementRunner, AI_ICON } from './elai.js';
+import { createAgentChat } from './agentchat.js';   // 12-07 왼쪽 에이전트 대화창(말로 고치기 — 요소 AI 엔진과 같은 길)   // 11-10 요소 AI 편집(선택 상자 옆 AI 아이콘 → 말로 고치기)
 import { createAiDesign } from './aidesign.js';   // 11-09 인스펙터 「AI 디자인」 칸 — 제안·말로 고치기·펼치기(docs/ai-design-flow.md)   // 11-05 「대화로 시안 뽑기」 — Claude 가 만든 자유 시안(배경·타이포 HTML)을 안(kind 'free')으로 쓰고 저장해 재사용
 import { agentTurn, scriptedTurn, PHASES, PHASE_LABEL, TRACKS, detectKind, detectTrack, detectMedia, fieldsFor,
   ESSENTIAL, ASK, normDate, extractRecruit } from './agent.js';
@@ -38,6 +39,7 @@ import { gradientFrom, normGradient } from '../core/gradient.js';
 import { paintFromGradient, gradientOfPaint, newPaint, normFills, isPlainSolid, representativeColor, normStroke } from '../core/paint.js';
 import { fillSectionHtml, bindFillSection, closePaintPopover, strokeSectionHtml, bindStrokeSection, selColorsHtml, bindSelColors, openCustomPopover } from './fillpanel.js';
 import { renderFit } from './adfit.js';
+import { mountCalendar } from './calendar.js';   // 12-07 홈 「캘린더」 + 비서 넛지(core/schedule.js)
 import { buildZip } from './zip.js';
 import { htmlToSvg, svgImgNote, SVG_IMG_NOTE_ALL } from '../core/svgexport.js';
 import { readSvgAd } from '../core/svgimport.js';   // 12-02 노션 R4 홈화면 SVG 불러오기
@@ -54,7 +56,7 @@ import { slotReach, applyNoteText, missingSlotNote } from './leftnote.js';   // 
 import { createArtKv } from './artkv.js';   // 11-10 hub 이식 1·2단계 — 이미지 요소 패널(이 소재만 그림·로고 바꾸기 · 외관 · 정렬)
 import { ART_ASSET_KEYS } from '../core/artasset.js';   // 11-10 hub 이식 — 이 소재 그림·로고 개별값
 import { createRuler } from './ruler.js';
-import { applyElementEdits, applyRuns, elementFontIds, elementName, parseElementId, withElementEdit, addRun, stripRuns, scaleRuns, STYLE_ROLES, WEIGHTS, WEIGHT_NAME } from '../core/elementedit.js';
+import { applyElementEdits, applyRuns, elementFontIds, elementName, parseElementId, lineBase, withElementEdit, addRun, stripRuns, scaleRuns, STYLE_ROLES, WEIGHTS, WEIGHT_NAME } from '../core/elementedit.js';
 import { createCharSel, rangeStyle } from './charsel.js';   // 11-09 글자 범위 색(드래그로 고른 글자만)
 import { PRESET_KEYS } from '../core/editlayout.js';
 import { requestAnalysis, buildGroupStyles, apiCopy, shapeOfSpec } from './hybrid.js';
@@ -181,6 +183,15 @@ function liveCancel(a, id) { const el = liveFieldEl(a, id); if (!el || !liveOrig
 // 11-09 캔버스 글자 고치기 = 그 소재만(일괄은 왼쪽 패널). 요소 → 브리프 칸: 메인 → 공고 타이틀 · 서브 → 서브 문구 · 날짜 → 날짜 문구 · 상세 줄 → 라벨로 모집 직무·근무지·고용 형태·날짜
 function charText(a, id, text, was) {
   const c = state.campaign; if (!c) return;
+  // 12-07 상세 한 줄(detail~1)의 글자 — 상세 전체 글에서 그 줄만 바꿔 상세로 넘긴다(줄마다 라벨로 칸을 찾는 아래 길 그대로)
+  if (parseElementId(id).line != null) {
+    const base = lineBase(id), host = EL.find(a, base), i = parseElementId(id).line;
+    const nLines = EL.list(a).filter(o => o.parent === base).length;
+    const full = (host?.el?.innerText ?? '').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim(), rows = full.split('\n');
+    if (!host || rows.length !== nLines || i >= rows.length) { toast('이 줄은 따로 고칠 수 없어요 — 상세 전체를 골라 고쳐 주세요'); return; }
+    rows[i] = String(text).replace(/\s*\n\s*/g, ' ').trim();
+    return charText(a, base, rows.join('\n'), full);
+  }
   const role = parseElementId(id).role;
   const clean = t => t.replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').trim();   // 줄바꿈은 지킨다
   let pairs = [];
@@ -228,6 +239,7 @@ function setArtOmit(a, roles) {
   regen(c); autosave(); refreshFrames(a.key ?? a.specId); renderInspector();
 }
 function omitElement(a, id) {
+  if (parseElementId(id).line != null) { elCommit(a, { elements: withElementEdit(a.overrides.elements, id, { hid: 1 }) }, `${elementName(id)} 숨기기`); toast(`${elementName(id)}을 숨겼어요 — 되돌리기 ⌘Z`); return; }   // 12-07 한 줄만 빼기 = 그 줄 숨김
   const role = OMIT_ROLE[parseElementId(id).role];
   if (!role) { toast(`${elementName(id)}는 뺄 수 없어요 — 메인 문구는 글자를 고쳐 주세요`); return; }
   setArtOmit(a, [...omitOf(state.campaign, a), role]);
@@ -247,7 +259,8 @@ const EL = createElementSelect({
   liveText: (a, id, k) => textScaleLive(a, id, k), commitTextScale: (a, id, k) => textScaleCommit(a, id, k),
   pick: (a, id) => select(a.key ?? a.specId, id), up: a => select(a.key ?? a.specId), locks: (a, id) => elLocks(a, id), multi: () => renderInspector(), commitMany: (list, label) => elCommitMany(list, label), artOf: k => state.campaign?.artifacts.find(x => (x.key ?? x.specId) === k) ?? null,
   aiOpen: (a, id, anchor) => ELAI.open(a, id, anchor), aiIcon: AI_ICON,
-  posLockNote: () => toast(`${POS_LOCK_NOTE} — 글자 내용·서식은 고칠 수 있어요`),   // 11-15 노션 [06]
+  posLockNote: () => toast(`${POS_LOCK_NOTE} — 글자 내용·서식은 고칠 수 있어요`),
+  lineNote: () => toast('한 줄은 색·굵기·크기 같은 모양만 고쳐요 — 옮기려면 Esc 로 상세 전체를 고르세요'),   // 12-07 상세 한 줄 고르기   // 11-15 노션 [06]
 });
 // 요소 AI 편집(11-10, app/elai.js · core/elementai.js · server/elementedit.js) — 재료(ctxOf)와 적용(applyElOps, 되돌리기 한 걸음)
 // 11-10 hub 이식 1·2단계(app/artkv.js): 이미지 요소 패널 — 이 소재만 그림·로고(채움) · 외관 · 정렬 · 캔버스에 파일 끌어 놓기
@@ -260,7 +273,9 @@ const AK = createArtKv({
   campaignKvFile: f => { select(null); const inp = $('iKvFile'); if (!inp) { toast('오른쪽 패널에서 키비주얼을 바꿔 주세요'); return; } const dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; inp.dispatchEvent(new Event('change')); },   // hub 이식: 빈 곳에 놓기 = 선택 없음 「키비주얼 바꾸기」와 같은 길
 });
 AK.bindDrop($('viewport'));   // 11-10 hub 이식 1단계 — 캔버스에 그림 파일 끌어 놓기(프레임 위 = 그 소재만, 빈 곳 = 확인 후 모든 소재)
-const ELAI = createElAi({ ctxOf: (a, id) => elAiCtx(a, id), apply: (a, id, ops, label) => applyElOps(a, id, ops, label), undo: () => undo(), health: () => freeHealth(), toast: t => toast(t),
+const ELAI_DEPS = ({ ctxOf: (a, id) => elAiCtx(a, id), apply: (a, id, ops, label) => applyElOps(a, id, ops, label), undo: () => undo(), health: () => freeHealth(), toast: t => toast(t),
+  // 12-07 팝오버 — 무엇을 고치는지(소재 이름) · 끝난 자리 하이라이트+되돌리기 · 도는 동안 그 자리 「작업 중」 모션(팝오버를 닫아도)
+  label: a => artLabel(a), highlight: (list, o) => agentHighlight(list, o), working: (a, id, on, instr) => aiWorking(a, id, on, instr),
   // 11-10 저녁 그림 말로 고치기(/api/kv-edit) — 보낼 그림은 이 소재가 지금 쓰는 원본(손질 전), 결과는 이 소재만 새 그림
   imageOf: (a, id) => { const st = { ...state.campaign.style, ...(a.overrides?.style ?? {}) }; return id === 'logo' ? (st.logoOrig ?? st.logo ?? null) : (st.kvOrig ?? st.keyVisual ?? null); },
   applyImage: (a, id, dataUrl) => id === 'logo' ? AK.replaceLogo(a, 'logo', dataUrl) : AK.replaceKv(a, dataUrl),
@@ -273,12 +288,110 @@ const ELAI = createElAi({ ctxOf: (a, id) => elAiCtx(a, id), apply: (a, id, ops, 
     if (kv && look.r != null && Number.isFinite(+look.r)) p.r = Math.round(Math.max(0, +look.r)) || null;
     if (!Object.keys(p).length) return false;
     elCommit(a, { elements: withElementEdit(a.overrides.elements, id, p) }, label); return true; } });
+const ELAI = createElAi(ELAI_DEPS);
+// 12-07 에이전트 대화창 — 고른 소재·요소(또는 말한 요소 · 「모든 소재」)를 말로 고친다. 엔진은 요소 AI 팝오버와 같다
+const AGENT = createAgentChat({
+  work: $('work'),
+  isOpen: () => state.rightTab === 'agent',
+  campaign: () => state.campaign,
+  current: () => { const a = state.selected ? state.campaign?.artifacts.find(x => (x.key ?? x.specId) === state.selected) : null; return a?.channel === 'ad' ? { a, elId: state.elSel } : null; },
+  arts: () => (state.campaign?.artifacts ?? []).filter(a => a.channel === 'ad' && frames.has(a.key ?? a.specId)),
+  ids: a => { try { return EL.list(a).map(i => i.id); } catch { return []; } },
+  runner: createElementRunner(ELAI_DEPS),
+  replaceText: (a, id, text) => { if (!['main', 'sub', 'date', 'advertiser'].includes(parseElementId(id).role)) return false; const was = EL.find(a, id)?.el?.innerText ?? ''; charText(a, id, text, was); return true; },
+  omit: (a, id) => { if (!OMIT_ROLE[parseElementId(id).role]) return false; omitElement(a, id); return true; },
+  undo: () => undo(), select: (k, el) => select(k, el), label: a => artLabel(a), keyOf: a => a.key ?? a.specId,
+  settle: (a, id) => agentSettle(a, id),
+  health: () => freeHealth(true), size: a => ({ w: SPECS[a.specId]?.w ?? 0, h: SPECS[a.specId]?.h ?? 0 }),
+  elements: a => { try { return EL.list(a).map(i => ({ id: i.id, text: i.kind === 'text' ? i.el.textContent : '' })); } catch { return []; } },
+  highlight: list => agentHighlight(list), busy: on => { agentOp = on; },
+});
+// 12-07 사용자 「에이전트로 수정했으면 수정된 곳 하이라이팅하고 되돌리기도 제공하면 좋겠다」
+//   고친 요소마다 캔버스 위 파란 점선 상자(줌과 상관없이 화면에서 2px — --iz), 그 소재 이름표 끝에 「되돌리기」 칩.
+//   지우는 때: 다음 에이전트 요청 · 되돌리기 · 사람이 다른 편집(그때 대화창 되돌리기도 끈다 — 걸음 수가 어긋나므로) · 캔버스가 다시 깔릴 때(프레임째 새로)
+let agentOp = false, agentHl = [], agentHlUndo = null;
+function agentHighlight(list, o = null) {   // o: { steps } — 요소 AI 팝오버 결과(되돌리기 = 그 걸음 수만큼 ⌘Z). 없으면 에이전트 대화의 마지막 수정
+  document.querySelectorAll('#artboard .agHl, #artboard .agHlChip').forEach(n => n.remove());
+  agentHl = list ?? []; agentHlUndo = o?.steps ? () => { agentOp = true; try { for (let i = 0; i < o.steps; i++) undo(); } finally { agentOp = false; } agentHighlight([]); toast('되돌렸어요'); } : null;
+  const by = new Map(); for (const t of agentHl) { if (!by.has(t.key)) by.set(t.key, []); by.get(t.key).push(t.id); }
+  for (const [key, ids] of by) {
+    const f = frames.get(key), a = state.campaign?.artifacts.find(x => (x.key ?? x.specId) === key), spec = a && SPECS[a.specId];
+    const body = f?.frame?.querySelector('.fbody'); if (!body || !spec) continue;
+    const k = body.offsetWidth / spec.w;
+    for (const id of new Set(ids)) {
+      const b = id ? EL.find(a, id)?.box : { x: 0, y: 0, w: spec.w, h: spec.h }; if (!b) continue;
+      const d = document.createElement('div'); d.className = 'agHl' + (id ? '' : ' whole'); d.setAttribute('aria-hidden', 'true');
+      d.style.cssText = `left:${b.x * k}px;top:${b.y * k}px;width:${b.w * k}px;height:${b.h * k}px`;
+      body.append(d);
+    }
+    const lab = f.frame.querySelector('.flabel');
+    if (lab) { const c = document.createElement('button'); c.type = 'button'; c.className = 'agHlChip'; c.title = '에이전트가 고친 것을 되돌려요'; c.textContent = '되돌리기'; c.onclick = e => { e.stopPropagation(); if (agentHlUndo) agentHlUndo(); else AGENT.undoLast(); }; lab.append(c); }
+  }
+}
+// 요소 AI 가 도는 동안 그 요소 자리에 흐르는 테두리 + 옅은 반짝임(app/agentchat.css .aiWork). 프레임이 다시 깔려도 1초마다 다시 붙인다
+const aiWork = new Map();   // `${key}|${id}` → { key, id }
+let aiWorkT = 0;
+function aiWorking(a, id, on) {
+  const k = `${a.key ?? a.specId}|${id}`;
+  if (on) aiWork.set(k, { key: a.key ?? a.specId, id }); else aiWork.delete(k);
+  paintAiWork();
+  if (aiWork.size && !aiWorkT) aiWorkT = setInterval(paintAiWork, 1000);
+  if (!aiWork.size) { clearInterval(aiWorkT); aiWorkT = 0; }
+}
+function paintAiWork() {
+  const want = new Set(aiWork.keys());
+  document.querySelectorAll('#artboard .aiWork').forEach(n => { if (!want.has(n.dataset.k)) n.remove(); });
+  for (const [k, { key, id }] of aiWork) {
+    const f = frames.get(key), a = state.campaign?.artifacts.find(x => (x.key ?? x.specId) === key), spec = a && SPECS[a.specId];
+    const body = f?.frame?.querySelector('.fbody'); if (!body || !spec) continue;
+    const b = EL.find(a, id)?.box; if (!b) continue;
+    const kk = body.offsetWidth / spec.w;
+    let d = body.querySelector(`.aiWork[data-k="${CSS.escape(k)}"]`);
+    if (!d) { d = document.createElement('div'); d.className = 'aiWork'; d.dataset.k = k; d.setAttribute('aria-hidden', 'true'); d.innerHTML = '<span class="aiWorkTag"><i class="dots3"></i>AI 작업 중</span>'; body.append(d); }
+    d.style.cssText = `left:${b.x * kk}px;top:${b.y * kk}px;width:${b.w * kk}px;height:${b.h * kk}px`;
+  }
+}
+function agentEditedByHand() { if (agentOp || !agentHl.length) return; agentHighlight([]); AGENT.expire(); }
+// 12-07 사용자 「(타이틀 크게 → 아래 글자와 겹침) 이런 경우에도 AI 가 판단해서 디자인해야 하는 거 아닌가」 —
+//   대화로 고친 뒤 다시 그려지면 잰다: 고친 글자가 다른 글자와 겹치면 그 아래 글자들을 겹친 만큼(+틈) 내린다(한 걸음 = 되돌리기 한 번).
+//   안전영역 아래로 넘치거나 · 위쪽 글자와 겹치거나 · 매체 규정으로 글자 자리가 고정이면 못 맞춘다 → { ok:false } (대화창이 방금 고친 것을 되돌린다)
+//   → null(겹침 없음) | { ok:true, moved:[이름], steps:1 } | { ok:false, why }
+async function agentSettle(a, id) {
+  await new Promise(r => setTimeout(r, 700));   // 다시 그리기(iframe) 기다림 — rAF 는 창이 뒤에 있으면 안 돈다
+  const it = EL.find(a, id); if (!it || it.kind !== 'text') return null;
+  const items = EL.list(a), hits = textOverlaps(items, id, it.box);
+  if (!hits.length) return null;
+  const names = hits.map(o => elementName(o.id)).join('·');
+  const spec = SPECS[a.specId];
+  if (textPosLocked(spec)) return { ok: false, why: `${names}와(과) 겹치는데 이 매체는 글자 자리가 규정으로 고정이라 옮길 수 없어요` };
+  if (hits.some(o => o.box.y < it.box.y)) return { ok: false, why: `위쪽 ${names}와(과) 겹쳐요` };
+  const H = spec.h, sa = spec.rules?.safeArea ?? {}, bottom = H - (typeof sa.bottom === 'number' ? sa.bottom : 0);
+  const gap = Math.max(6, Math.round(H * 0.012));
+  const delta = Math.ceil(it.box.y + it.box.h + gap - Math.min(...hits.map(o => o.box.y)));
+  // 고친 글자 아래에 있는 글자는 모두 같이 내린다(줄 사이 간격 유지)
+  const below = items.filter(o => o.kind === 'text' && o.id !== id && o.box.y >= it.box.y + it.box.h * 0.5);
+  if (!below.length || delta <= 0) return null;
+  const lowest = Math.max(...below.map(o => o.box.y + o.box.h));
+  if (lowest + delta > bottom + 0.5) return { ok: false, why: `${names}와(과) 겹치는데 아래로 내릴 자리가 없어요` };
+  let els = a.overrides.elements;
+  for (const o of below) { const e0 = els?.[o.id] ?? {}; els = withElementEdit(els, o.id, { dx: e0.dx ?? 0, dy: Math.round(((e0.dy ?? 0) + delta) * 10) / 10 }); }
+  elCommit(a, { elements: els }, `에이전트 — 겹치지 않게 ${below.map(o => elementName(o.id)).join('·')} 내림`);
+  return { ok: true, moved: below.map(o => elementName(o.id)), steps: 1 };
+}
+// 아래 도구 막대 에이전트 단추 · ⌘J — 오른쪽 패널 「에이전트」 탭을 열고 닫는다(패널이 닫혀 있으면 연다)
+function toggleAgent() {
+  const on = state.rightTab !== 'agent';
+  state.rightTab = on ? 'agent' : 'design';
+  if (on) $('work').classList.remove('noR');
+  renderInspector(); if (on) AGENT.focus();
+}
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && (e.key === 'j' || e.key === 'J') && getComputedStyle($('work')).display !== 'none') { e.preventDefault(); toggleAgent(); } });
 const cssHex = v => { const m = String(v ?? '').match(/[\d.]+/g); return m && m.length >= 3 ? '#' + m.slice(0, 3).map(x => Math.round(+x).toString(16).padStart(2, '0')).join('').toUpperCase() : null; };
 function elAiCtx(a, id) {
   const it = EL.find(a, id); if (!it) return null;
   const spec = SPECS[a.specId], c = state.campaign, W = spec.w, H = spec.h;
   const sa = spec.rules?.safeArea ?? {}, n = v => (typeof v === 'number' ? v : 0);
-  const others = EL.list(a).filter(o => o.id !== id).map(o => ({ id: o.id, box: o.box }));
+  const others = EL.list(a).filter(o => o.id !== id && o.parent !== id && o.id !== it.parent && !(o.parent && o.parent === it.parent)).map(o => ({ id: o.id, box: o.box }));   // 줄과 그 줄이 든 요소는 「다른 요소」가 아니다
   const base = { W, H, role: parseElementId(id).role, roleName: elementName(id), box: it.box, others, safe: { x: n(sa.left), y: n(sa.top), w: W - n(sa.left) - n(sa.right), h: H - n(sa.top) - n(sa.bottom) }, client: c.context.core.client ?? '', brand: c.style.palette ?? {} };
   if (it.kind !== 'text') return { ...base, locks: { size: false } };
   const win = it.el.ownerDocument.defaultView, cs = win.getComputedStyle(it.el), root = it.el.ownerDocument.querySelector('[data-ad]');
@@ -573,7 +686,7 @@ function modal({ title, desc, body, actions, wide = false }) {
 function openTplPicker({ title, choices, nw, nh, current, docOf, onPick, returnTo, ai }) {
   const wide = nw / nh > 1.5, cardW = Math.min(window.innerWidth - 80, wide ? 640 : 400), k = Math.min(cardW / nw, Math.min(520, window.innerHeight * 0.6) / nh);   // 11-09 「크게」: 카드 폭 가로형 640 · 그 밖 400(화면 안), 높이 상한 520
   const root = document.createElement('div'); root.id = 'tplPicker';
-  root.innerHTML = `<div class="tp-panel" role="dialog" aria-modal="true" aria-labelledby="tpTitle"><div class="tp-head"><h3 id="tpTitle">${escH(title)}</h3><span class="tp-n">${choices.length}개</span><div class="tp-ai" hidden><span class="tp-ai-st" role="status" aria-live="polite"></span><button type="button" class="btn pri" id="tpAiGo"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span>AI로 새 시안 만들기</span></button></div><button type="button" class="tp-x" id="tpClose" aria-label="닫기" title="닫기 (Esc)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tp-grid" style="--tp-w:${Math.round(nw * k)}px"></div></div>`;
+  root.innerHTML = `<div class="tp-panel" role="dialog" aria-modal="true" aria-labelledby="tpTitle"><div class="tp-head"><h3 id="tpTitle">${escH(title)}</h3><span class="tp-n">${choices.length}개</span><div class="tp-ai" hidden><span class="tp-ai-st" role="status" aria-live="polite"></span><button type="button" class="btn pri" id="tpAiGo"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><i class="dots3" aria-hidden="true"></i><span>AI로 새 시안 만들기</span></button></div><button type="button" class="tp-x" id="tpClose" aria-label="닫기" title="닫기 (Esc)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tp-grid" style="--tp-w:${Math.round(nw * k)}px"></div></div>`;
   const grid = root.querySelector('.tp-grid');
   const close = () => { io.disconnect(); clearInterval(aiTick); root.remove(); document.removeEventListener('keydown', onKey, true); returnTo?.focus?.(); };
   const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const f = e.target; f.srcdoc = docOf(choices[+f.dataset.i]); io.unobserve(f); } }, { root: grid, rootMargin: '300px' });
@@ -592,7 +705,7 @@ function openTplPicker({ title, choices, nw, nh, current, docOf, onPick, returnT
     const paint = () => {
       const s = ai.status() ?? {}; const run = s.state === 'running';
       st.textContent = s.text ?? ''; st.dataset.state = s.state ?? '';
-      go.disabled = run; go.querySelector('span').textContent = run ? 'AI가 만드는 중' : 'AI로 새 시안 만들기';
+      go.disabled = run; go.classList.toggle('run', run); go.querySelector('span').textContent = run ? 'AI가 만드는 중' : 'AI로 새 시안 만들기';   // 12-07 생성 중엔 반짝 아이콘 대신 대화창 「생각 중」 점 셋
       while (run && sk.length < 3) { const b = document.createElement('div'); b.className = 'tp-card tp-wait'; b.setAttribute('aria-hidden', 'true'); b.innerHTML = `<span class="tp-box" style="width:${Math.round(nw * k)}px;height:${Math.round(nh * k)}px"><i></i></span><span class="tp-lab">AI 제안 ${sk.length + 1} · 그리는 중</span>`; grid.insertBefore(b, grid.children[sk.length] ?? null); sk.push(b); }
       while (!run && sk.length) sk.pop().remove();
     };
@@ -1150,6 +1263,10 @@ function bub(role, text) {
   if (role === 'think') {
     // 생각 중 버블만 구조를 갖는다 — 문구(시머)와 경과 초를 따로 갱신해야 하기 때문
     d.append(el('span', 'tlabel', text), el('span', 'tsec', ''));
+  } else if (role === 'agent' && /^[^.?!\n]{1,40}\?(\s|$)/.test(text)) {
+    // 12-07 사용자 「텍스트 레귤러. 중요한 거만 세미볼드」 — 말은 400, 맨 앞 질문(「무엇을 만들까요?」「어느 매체에 홍보하나요?」)만 600
+    const q = text.match(/^[^.?!\n]{1,40}\?/)[0];
+    d.append(el('strong', 'bq', q), document.createTextNode(text.slice(q.length)));
   } else {
     d.textContent = text;
   }
@@ -1494,7 +1611,7 @@ function slotWhere() {
   if (ad && !recruit) secs.push(`<section class="wsec"><h5>사내</h5>${channelCardsHtml(ONLINE, it)}</section>`);
   if (print) secs.push(`<section class="wsec"><h5>인쇄물</h5>${channelCardsHtml(printList, it)}</section>`);
   const box = slot(`<div class="card2 wcard"><h4>${ad ? '어디에 홍보하나요' : '무엇을 만들까요'}</h4>${secs.join('')}
-    <div class="sfoot2"><span class="smsg" id="wMsg" role="status"></span><button type="button" class="btn" id="wBack">이전</button><button type="button" class="btn pri" id="wOk">다음</button></div></div>`);
+    <div class="sfoot2"><span class="smsg info" id="wMsg" role="status"></span><button type="button" class="btn" id="wBack">이전</button><button type="button" class="btn pri" id="wOk">다음</button></div></div>`);
   box.querySelector('.wcard').scrollTop = keepScroll;
   const count = () => {
     const nAd = ad ? chosenAdGroups(it).length + (recruit ? 0 : it.channels.filter(c => ONLINE.includes(c)).length) : 0;
@@ -1930,7 +2047,7 @@ function slotStyleBody() {
       bub('agent', (leadOf(it) === 'logo'
         ? `주색은 로고 색(${it.colors[0]}) 그대로 두고, 보조·포인트를 키비주얼에서 뽑았어요 — ${it.colors.slice(1).join(', ')}.`
         : `키비주얼에서 뽑은 색을 넓은 순서대로 주색·보조·포인트에 놓았어요${it.logoSuggests?.length ? '(모자란 자리는 로고 색)' : ''} — ${it.colors.join(', ')}.`)
-        + ' 색은 만든 뒤 오른쪽 패널 「브랜드 색」에서 바꿀 수 있어요.');   // 12-04 입력 카드에서 색 칸을 닫았다 — 고치는 곳을 알려 준다
+        + ' 색은 만든 뒤 소재에서 요소를 골라 바꿀 수 있어요.');   // 12-04 입력 카드에서 색 칸을 닫았다 — 고치는 곳을 알려 준다
     } catch { $('kvHint').textContent = ''; }
   });
   bindUpload($('logoThumb'), $('logoFile'), async d => {
@@ -2867,6 +2984,7 @@ function toolImage() {   // 고른 소재가 있으면 그 소재 그림(이 소
   select(null); $('iKvFile')?.click();
 }
 $('tMove').onclick = () => setTool('move'); $('tHand').onclick = () => setTool('hand');
+$('tAgent').onclick = () => toggleAgent();   // 12-07 에이전트 탭
 document.addEventListener('keydown', e => {
   if (!state.campaign || $('work').style.display === 'none' || $('overlay').style.display === 'flex' || typingIn(e.target) || CS.on || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
@@ -3067,6 +3185,7 @@ function pushHistory(label, coalesce = false) {
   const now = Date.now();
   if (coalesce && hist.undo.length && lastPush.label === label && now - lastPush.at < 1200) { lastPush.at = now; return; }
   lastPush = { label, at: now };
+  agentEditedByHand();   // 12-07 에이전트 하이라이트 뒤 사람이 고치면 표시·대화창 되돌리기를 끈다
   hist.undo.push(takeSnapshot(label));
   if (hist.undo.length > HIST_MAX) hist.undo.shift();
   hist.redo.length = 0;   // 새 편집이 들어오면 다시하기 갈래는 버린다 — 갈라진 미래는 되살릴 수 없다
@@ -3090,6 +3209,7 @@ function applySnapshot(entry) {
 
 function undo() {
   if (!hist.undo.length) return;
+  agentEditedByHand();
   const entry = hist.undo.pop();
   hist.redo.push(takeSnapshot(entry.label));   // 되돌리기 직전 상태 = 다시하기의 목적지
   applySnapshot(entry);
@@ -3099,6 +3219,7 @@ function undo() {
 }
 function redo() {
   if (!hist.redo.length) return;
+  agentEditedByHand();
   const entry = hist.redo.pop();
   hist.undo.push(takeSnapshot(entry.label));
   applySnapshot(entry);
@@ -3186,6 +3307,7 @@ function select(specId, elId = null) {
   EL.hover(sa ?? null, null);
   if (sa?.channel === 'ad' && state.elSel) { EL.show(sa, state.elSel); EL.focus(); } else EL.hide();
   RULER?.draw();
+  if (AGENT.open) AGENT.sync();   // 12-07 에이전트 대화창의 「고칠 대상」 칩
 }
 
 // 지금 산출물이 어느 레이아웃 안에 서 있나 — variantSel 인덱스가 아니라 overrides.style 과 안 style 의 일치로 판정(10-20).
@@ -3399,7 +3521,7 @@ function scopeHtml(a) {
   const sc = !a && state.campaign ? scopedArts(state.campaign) : null;
   const crumb = !a ? (sc ? `고른 소재 ${sc.length}개 · 바꾼 값은 이 소재들에만` : `모든 소재 · ${(state.campaign?.artifacts ?? []).length}종`) : elOn ? `${escH(artLabel(a))} › ${escH(elementName(state.elSel))}` : escH(artLabel(a));
   return `<div class="scope">
-    <div class="rtabs" role="tablist" aria-label="패널">${[['design', '디자인'], ['review', '검수']].map(([k, n]) => `<button type="button" role="tab" data-rtab="${k}" aria-selected="${(state.rightTab ?? 'design') === k}" class="${(state.rightTab ?? 'design') === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="rtabs" role="tablist" aria-label="패널">${[['design', '디자인'], ['agent', '에이전트'], ['review', '내보내기']]   /* 12-07 사용자 「Design / Agent / Export 정도」 — 검수 탭은 내보내기 탭으로(승인·가이드 확인은 내보내기 전 단계) */.map(([k, n]) => `<button type="button" role="tab" data-rtab="${k}" aria-selected="${(state.rightTab ?? 'design') === k}" class="${(state.rightTab ?? 'design') === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     ${''/* 11-25 노션 「선택/편집 방식 — 『전체 일괄』 탭 제거」: 범위 탭을 걷고 선택 상태가 범위 — 선택 없음 = 모든 소재, 소재 = 이 소재, 요소 = 이 요소. 지금 범위는 아래 경로(crumb)로 */}
     <div class="scope-crumb"><span>${crumb}</span>${a && own ? `<button type="button" class="ovr" data-ovrall="1" title="이 소재의 개별값을 모두 지우고 일괄값으로" aria-label="개별값 ${own}개 모두 일괄값으로 되돌리기">개별 ${own} ${ic('swap')}</button>` : ''}</div>
   </div>`;
@@ -3429,7 +3551,7 @@ function layerListHtml(a) {
   const st = a.overrides.style ?? {}, ed = a.overrides.elements ?? {}, lay = a.overrides.layout ?? {};
   const own = it => !!(ed[it.id] || (it.kind === 'text' && (st.roleColors?.[it.id] || st.roleScale?.[it.id])) || (it.kind !== 'text' && lay[it.kind]));
   // 11-15 노션 [13] 「캔버스에서 바로 고르는데 같은 요소가 패널 위에 또 — 아코디언, 기본 접힘」: 접어 두고, 연 상태는 이 세션 동안 기억(state.layersOpen)
-  return `<details class="isec iacc" id="iLayers" ${state.layersOpen ? 'open' : ''}><summary><h3>요소 <span class="iacc-n">${items.length}</span>${ic('chev')}</h3></summary><div class="layers">${items.map(it => `<button type="button" class="layer" data-elpick="${escH(it.id)}"><i class="layer-k layer-${it.kind}" aria-hidden="true"></i><span>${escH(elementName(it.id))}</span>${own(it) ? '<em title="개별값 있음" aria-label="개별값 있음">●</em>' : ''}</button>`).join('')}</div></details>`;
+  return `<details class="isec iacc" id="iLayers" ${state.layersOpen ? 'open' : ''}><summary><h3>요소 <span class="iacc-n">${items.length}</span>${ic('chev')}</h3></summary><div class="layers">${items.map(it => `<button type="button" class="layer${it.parent ? ' sub' : ''}" data-elpick="${escH(it.id)}"><i class="layer-k layer-${it.kind}" aria-hidden="true"></i><span>${escH(it.parent ? `${it.line + 1}번째 줄` : elementName(it.id))}</span>${own(it) ? '<em title="개별값 있음" aria-label="개별값 있음">●</em>' : ''}</button>`).join('')}</div></details>`;
 }
 const hexOfCss = v => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(v ?? ''); return m ? '#' + [m[1], m[2], m[3]].map(x => (+x).toString(16).padStart(2, '0')).join('').toUpperCase() : '#333333'; };
 function elLocks(a, id) {
@@ -3437,7 +3559,7 @@ function elLocks(a, id) {
   if (role === 'kv' || role === 'logo') return {};
   return { color: textColorRegulated(spec), size: sizeLockedOf(spec), font: fontRuleOf(spec?.mediumRules, spec?.rules).fixed };
 }
-const isStyleRole = id => { const { role, n } = parseElementId(id); return !n && STYLE_ROLES.includes(role); };
+const isStyleRole = id => { const { role, n, line } = parseElementId(id); return !n && line == null && STYLE_ROLES.includes(role); };   // 줄(detail~1)은 요소 편집으로 — 역할 색·크기는 상세 전체
 // 요소 하나의 값 패널 — 위치 · 크기 · 글꼴 · 굵기 · 정렬 · 색
 // 12-02 노션 「[추가희망] 요소 간 정렬 기능」(피그마 Alignment): 소재 안에서 고른 요소들을 왼쪽·가운데·오른쪽 / 위·가운데·아래로 맞춘다.
 //   두 개 이상 고르면 고른 요소들의 바깥 상자 기준, 하나만 고르면 소재(프레임) 기준. 위치가 잠긴 글자(매체 가이드 고정)는 움직이지 않는다
@@ -3562,9 +3684,9 @@ function typoSecHtml(a, spec, id, it, cs, ed, locks, pk) {
     <section class="isec" id="iFillSec">${pk ? `<h3>칠 <span class="mode">고른 글자</span></h3>
     <div class="fstack">${fillRow}</div>` : fillSectionHtml('iElT', { title: '칠', fills: textFillsOf(a, id, it, cs), disabled: !!colorLock })}
     ${notes.length ? `<div class="fnote">${notes.join(' · ')}</div>` : ''}
-    <button type="button" class="btn" id="iElRuns" style="width:100%;margin-top:8px">${on ? '글자 편집 끝내기 (Esc)' : '이 소재 글자 고치기 · 일부 서식'}</button>
+    ${parseElementId(id).line != null ? '' : `<button type="button" class="btn" id="iElRuns" style="width:100%;margin-top:8px">${on ? '글자 편집 끝내기 (Esc)' : '이 소재 글자 고치기 · 일부 서식'}</button>`}
     ${nr ? `<div class="fnote">따로 서식 준 글자 ${nr}곳 · <button type="button" class="lnk" id="iElRunsClear">모두 지우기</button></div>` : on ? '' : '<div class="fnote">미리보기 글자를 더블클릭하고 끌어 고르면 그 글자만 바꿔요. 이 소재만 바뀌어요 — 모든 소재는 왼쪽 패널에서</div>'}
-    ${OMIT_ROLE[role] ? `<button type="button" class="btn" id="iElOmit" style="width:100%;margin-top:6px">이 소재에서 ${OMIT_NAME[OMIT_ROLE[role]]} 빼기 <span style="opacity:.6">Delete</span></button>` : ''}
+    ${parseElementId(id).line != null ? `<button type="button" class="btn" id="iElOmit" style="width:100%;margin-top:6px">이 줄 숨기기 <span style="opacity:.6">Delete</span></button>` : ''}${parseElementId(id).line == null && OMIT_ROLE[role] ? `<button type="button" class="btn" id="iElOmit" style="width:100%;margin-top:6px">이 소재에서 ${OMIT_NAME[OMIT_ROLE[role]]} 빼기 <span style="opacity:.6">Delete</span></button>` : ''}
     </section>
     ${boxFillHtml(a, id, it, cs)}`;
 }
@@ -3900,7 +4022,14 @@ function bindTextRoles(insp, a, c) {
 }
 // 캔버스 클릭 → 누른 자리의 글자 줄(iframe 문서 좌표로 환산)
 function textRoleAt(a, e) { const f = frames.get(a.key ?? a.specId), ifr = f?.iframe, doc = ifr?.contentDocument; if (!doc) return null; const r = ifr.getBoundingClientRect(), k = r.width / (ifr.offsetWidth || r.width), x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k; let hit = null; for (const el of doc.querySelectorAll('[data-field]')) { const b = el.getBoundingClientRect(); if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom && TEXT_ROLES.some(([n]) => n === el.dataset.field)) hit = el.dataset.field; } return hit; }
-function renderInspector() { renderLeft(); renderInspectorBody(); wireFui($('inspector')); swatchList(); }
+function renderInspector() {
+  renderLeft(); renderInspectorBody(); wireFui($('inspector')); swatchList();
+  // 12-07 소재 하나의 「내보내기」 칸은 내보내기 탭 맨 위로(디자인 탭에서 뺌) — 노드째 옮겨 이벤트는 그대로
+  const insp = $('inspector'), ex = insp.querySelector('#paneDesign #iArtExport'), rv = insp.querySelector('#paneReview');
+  if (ex && rv) rv.prepend(ex);
+  AGENT.mount(insp);   // 에이전트 탭이면 대화창을 붙인다
+  $('tAgent')?.setAttribute('aria-pressed', String(state.rightTab === 'agent'));
+}
 // 색 고르기 칸 견본(11-10) — 캠페인 3색 + 사용자 색을 datalist 로. 크롬·엣지는 색 고르기 창에 견본으로 띄운다
 function swatchList() {
   const c = state.campaign; if (!c) return;
@@ -3961,7 +4090,7 @@ function renderInspectorBody() {
     const sumA = ED.approveSummary();
     const adsN = c.artifacts.filter(x => x.channel === 'ad' || x.channel === 'asset');
     insp.innerHTML = `${scopeTop}
-      <div id="paneDesign" role="tabpanel" aria-label="디자인"${state.rightTab === 'review' ? ' hidden' : ''}>
+      <div id="paneDesign" role="tabpanel" aria-label="디자인"${(state.rightTab ?? 'design') !== 'design' ? ' hidden' : ''}>
       <section class="isec" id="secPage"><h3>페이지 ${iconBtn('swap', '캔버스 색 기본으로', 'id="iPageReset"')}</h3>
       <div class="fstack">${colorRowHtml({ id: 'iPageColor', value: $('canvasBg')?.value ?? '#F6F7F9', label: '캔버스 색', tail: '캔버스' })}</div>
       <div class="fnote">작업 화면 바탕색 — 내보내기에는 안 들어가요</div>
@@ -3994,12 +4123,12 @@ function renderInspectorBody() {
       <select id="iFont" style="width:100%">${fontOptions(c.style.fonts.heading)}</select>
       <button type="button" class="btn" id="iFontUp" style="width:100%;margin-top:6px">폰트 파일 첨부</button>
       <input type="file" id="iFontFile" accept=".woff2,.woff,.ttf,.otf" style="display:none">
-      <label>색상</label>
+      ${''/* 12-07 사용자 「(글자 색상·정렬·전체 자동) 이거도 삭제해도 되지 않나」 — 캠페인 패널에서 숨김. 바인딩이 그대로 돌게 DOM 은 둔다 */}<div hidden style="display:none"><label>색상</label>
       ${(() => { const tc = String(c.style.textColor ?? '').toUpperCase(), k = !tc ? 'auto' : tc === '#FFFFFF' ? 'white' : tc === '#000000' ? 'black' : 'custom'; return `<div class="fseg" id="iTextTone" role="group" aria-label="글자 색">${[['auto', '자동'], ['white', '흰색'], ['black', '검정색']].map(([v, n]) => `<button type="button" data-tt="${v}" class="${k === v ? 'on' : ''}" aria-pressed="${k === v}">${n}</button>`).join('')}</div>`; })()}
       <div class="fstack" id="iTextColorRow" style="margin-top:6px">${colorRowHtml({ id: 'iTextColor', value: c.style.textColor ?? '#333333', label: '글자 색(모든 소재)', tail: c.style.textColor ? '' : '자동', idle: !c.style.textColor, after: '' })}</div>
-      ${ED.alignCampaignHtml()}
+      ${ED.alignCampaignHtml()}</div>
       </section>
-      <section class="isec" id="secStyle"><h3>브랜드 색 ${(c.swatches?.length ?? 0) < 8 ? iconBtn('plus', '사용자 색 추가 — 색 고르기 칸에 견본으로 떠요', 'id="iSwAdd"') : ''}</h3>
+      ${''/* 12-07 사용자 「브랜드 색 이거도 없어도 될 거 같은데」 — 캠페인 패널에서 숨김(hidden). 바인딩이 그대로 돌게 DOM 은 둔다 */}<section class="isec" id="secStyle" hidden style="display:none"><h3>브랜드 색 ${(c.swatches?.length ?? 0) < 8 ? iconBtn('plus', '사용자 색 추가 — 색 고르기 칸에 견본으로 떠요', 'id="iSwAdd"') : ''}</h3>
       <div class="selcol">${[['iColor1', '주색', c.style.palette.primary], ['iColor2', '보조', c.style.palette.secondary], ['iColor3', '포인트', c.style.palette.accent]].map(([k, n, v]) => { const x = String(v ?? '#888888').toUpperCase(); return `<label class="selsw" title="${n} ${x} — 모든 소재"><span class="fsw"><i style="background:${x}"></i><input type="color" id="${k}" value="${x.toLowerCase()}" aria-label="${n}"></span><em>${n}</em></label>`; }).join('')}</div>
       ${c.swatches?.length ? `<div class="flab sub"><span>사용자 색</span></div><div class="fstack">${c.swatches.map((v, i) => colorRowHtml({ id: `iSw${i}`, value: v, label: `사용자 색 ${i + 1}`, tail: '견본', after: iconBtn('minus', `사용자 색 ${i + 1} 빼기`, `data-swdel="${i}"`) })).join('')}</div>` : ''}
       </section>
@@ -4009,7 +4138,8 @@ function renderInspectorBody() {
       <button class="btn" id="iFreeOpenAll" style="width:100%">대화로 시안 뽑기</button></section>` : ''}
       ${''/* 11-25 매체 추가 생성은 왼쪽 패널 「매체」 아래로(패키지 단위) */}
       </div>
-      <div id="paneReview" role="tabpanel" aria-label="검수"${state.rightTab === 'review' ? '' : ' hidden'}>
+      <div id="paneReview" role="tabpanel" aria-label="내보내기"${state.rightTab === 'review' ? '' : ' hidden'}>
+      <section class="isec"><h3>내보내기</h3><button class="btn pri" id="iExpAll" style="width:100%">모든 소재 내보내기</button><div class="fnote">승인한 소재는 매체별 폴더로 묶여요</div></section>
       <section class="isec"><h3>검수 <span class="mode">승인 ${adsN.filter(x => x.status === 'approved').length}/${adsN.length}</span></h3>
         ${''/* 12-07 사용자 「(규칙 이름 집계) 이렇게 써 준다고 뭘 알까」 → 규칙 이름·횟수 대신 확인할 소재 목록. 누르면 그 소재의 검수 탭으로 */}
         ${sumA.need.length ? `<div class="fnote">가이드와 다른 곳이 있는 소재 — 눌러서 확인하세요</div><div class="rvneed">${sumA.need.map(x => { const a = c.artifacts.find(y => (y.key ?? y.specId) === x.key); return a ? `<button type="button" class="rvn" data-rvn="${escH(x.key)}"><span>${escH(artLabel(a))}</span><em>${x.n}</em></button>` : ''; }).join('')}</div>`
@@ -4021,6 +4151,7 @@ function renderInspectorBody() {
     insp.querySelectorAll('[data-rvn]').forEach(b => b.onclick = () => { state.rightTab = 'review'; select(b.dataset.rvn); });
     bindHubSecs(insp, c);   // 11-10 hub 이식 3단계 — 페이지 · 바꾸기 · 내보내기 · 도구
     insp.querySelector('#iApproveAll').onclick = () => $('approveAll').click();
+    insp.querySelector('#iExpAll').onclick = () => $('exportAll').click();
     insp.querySelector('#iFont').value = c.style.fonts.heading;
     const restyle = (patch = {}, label = '스타일 변경', coalesce = false) => restyleWith(c, patch, label, coalesce, {
       colors: [insp.querySelector('#iColor1').value.toUpperCase(), insp.querySelector('#iColor2').value.toUpperCase(), insp.querySelector('#iColor3').value.toUpperCase()],
@@ -4068,7 +4199,7 @@ function renderInspectorBody() {
     });
     insp.querySelectorAll('#iBgUse button').forEach(b => b.onclick = () => { restyle({ kvUse: b.dataset.u }, b.dataset.u === 'full' ? '사진 전체 + 스크림' : '사진 한쪽 + 녹임'); renderInspector(); });
     // 라벨 알약 톤 — 일괄. 산출물에 개별 값이 있으면 그 산출물은 그대로(overrides.style)
-    insp.querySelectorAll('#iChipSeg button').forEach(b => b.onclick = () => { if ((c.style.chipTone ?? 'tint') === b.dataset.ct) return; restyle({ chipTone: b.dataset.ct }, `라벨 알약 ${CHIP_LABEL[b.dataset.ct]}`); renderInspector(); });
+    insp.querySelectorAll('#iChipSeg button').forEach(b => b.onclick = () => { if ((c.style.chipTone ?? 'tint') === b.dataset.ct) return; restyle({ chipTone: b.dataset.ct }, `라벨 태그 ${CHIP_LABEL[b.dataset.ct]}`); renderInspector(); });
     // 글자색 톤 — 일괄(10-19). 'auto' 지면 밝기 / 'dark' #333 / 'light' 흰. 규정 매체·산출물 개별값은 그대로
     insp.querySelectorAll('#iToneSeg button').forEach(b => b.onclick = () => { if (!c.style.textColor && (c.style.textTone ?? 'auto') === b.dataset.tt) return; restyle({ textTone: b.dataset.tt, textColor: null }, `글자색 ${TONE_LABEL[b.dataset.tt]}`); renderInspector(); });
     // 글자색 직접 지정(style.textColor, 11-02 컨시어지 「브랜드컬러 외 폰트 색상」) — 일괄. 규정 매체는 렌더러가 무시(textColor.ignored). 되돌리기 = null(톤대로)
@@ -4234,7 +4365,7 @@ function renderInspectorBody() {
       <div class="row vbtns"><button class="btn pri" id="iTplMore" aria-haspopup="dialog">다른 시안 보기</button><button class="btn" id="iVariantAll" ${Object.keys(a.variants[currentVariantIndex(a)]?.style ?? {}).length ? '' : 'disabled title="기본안은 전파할 값이 없음"'}>이 안으로 전부</button>${SPECS[a.specId]?.rules ? `<button class="btn" id="iAiMore" hidden title="서버가 백그라운드로 방향 3종(타이포·밝은·어두운)을 만들어요. 끝나면 알림 → 「다른 시안 보기」 맨 앞">AI 추가 제안</button>` : ''}</div>
       ${SPECS[a.specId]?.rules ? `<span id="iAiJob" data-key="${escH(a.key ?? a.specId)}">${FREE.jobBadge(a)}</span>` : ''}
     </section>` : ''}
-    ${a.channel === 'ad' && SPECS[a.specId]?.rules ? AID.sectionHtml(a) : ''}
+    ${''/* 12-07 사용자 「이건 그냥 다른 시안 보기에서 하면 될듯?」 — 인스펙터 「AI 디자인」 칸은 뺐다. AI 새 시안은 「다른 시안 보기」 모달 머리 버튼(아래 openTplPicker) */}
     ${a.channel === 'ad' ? `    ${artFillHtml(a, c)}
     <section class="isec">${strokeSectionHtml('iArtSt', adEffStyle(a).stroke ?? null)}</section>
     <section class="isec"><h3>글자 ${ovBtn(a, 'text')}</h3>
@@ -4243,8 +4374,8 @@ function renderInspectorBody() {
       ${(() => { const reg = textColorRegulated(spec); const ov = a.overrides.style?.textColor ?? null; const cur = ov ?? c.style.textColor ?? null; return `<div class="fstack" id="iTextColorOvRow" style="margin-top:4px">${colorRowHtml({ id: 'iTextColorOv', value: cur ?? '#333333', label: '글자 칠(이 소재만)', tail: cur ? '' : '자동', idle: !cur, disabled: reg, after: ov ? iconBtn('swap', '이 소재 글자색 되돌리기(공통 따름)', 'id="iTextColorOvReset"') : '' })}</div>${reg ? '<div class="fnote">매체 규정 색 고정 — 직접 지정 불가</div>' : ''}`; })()}
       ${ED.alignArtifactHtml(a)}
     </section>
-    <section class="isec">${selColorsHtml('iArtSel', artSelItems(a, c))}</section>
-    ${hasGuide(a) ? `<section class="isec">${guideOvHtml(a)}</section>` : ''}
+    ${''/* 12-07 사용자 「선택 색 이제 빠져도 되지 않나? 배경색·텍스트를 선택하면 바꾸는 식」 — 소재 전체 「선택 색」 칸은 뺐다. 색은 요소를 골라 그 요소 패널에서 */}
+    ${''/* 12-07 사용자 「(레이아웃 가이드 칸) 이거도 없어도 될 거 같아」 — 패널 칸은 뺐다. 켜고 끄기는 Shift+G 그대로(단축키 도움말에도 있음) */}
     <section class="isec" id="iArtExport"><h3>내보내기</h3><div class="fgrid2"><div class="fin pre"><span class="k" aria-hidden="true">배수</span><input type="text" class="fnum" value="${escH(subScaleText(a))}" disabled aria-label="제출 배수(규격)"></div><div class="fin pre"><span class="k" aria-hidden="true">형식</span><input type="text" class="fnum" value="${escH((SPECS[a.specId].format ?? ['png']).map(f => f.toUpperCase()).join(' · '))} · SVG" disabled aria-label="형식(규격)"></div></div>
       <button class="btn" id="iExp" style="width:100%;margin-top:8px">${escH(artLabel(a))} 내보내기</button></section>
     ${layerListHtml(a)}
@@ -4252,7 +4383,7 @@ function renderInspectorBody() {
       ${ED.presetArtifactHtml(a, ['textAnchor', 'infoTag', 'tagShape'], 'inspPresetT', { compact: true })}
       <label>브랜드 색 ${ovBtn(a, 'color')}</label>
       <div class="selcol">${[['primary', '주색'], ['secondary', '보조'], ['accent', '포인트']].map(([k, n]) => { const v = (a.overrides.style?.palette?.[k] ?? c.style.palette[k] ?? '#888888').toUpperCase(); return `<label class="selsw" title="${n} ${v} — 이 소재만"><span class="fsw"><i style="background:${v}"></i><input type="color" id="iPalOv-${k}" value="${v.toLowerCase()}" aria-label="이 소재 ${n}"></span><em>${n}</em></label>`; }).join('')}</div>
-      <div class="fnote">지면 자동 색 · 알약 · 강조색이 이 색에서 나와요</div>
+      <div class="fnote">지면 자동 색 · 태그 · 강조색이 이 색에서 나와요</div>
     </details>` : ''}
     ${(nVar > 1 && a.channel !== 'ad') || a.channel === 'badge' || isPrint ? `<section class="isec">
     ${(nVar > 1 && a.channel !== 'ad') ? `<label>레이아웃 시안</label><div class="vseg">${Array.from({ length: nVar }, (_, i) =>
@@ -4276,8 +4407,8 @@ function renderInspectorBody() {
         메인 ${c.style.palette.primary} ≈ ${cmykText(c.style.palette.primary)}
       </div>` : ''}</section>` : ''}`;
   insp.innerHTML = `${scopeTop}
-    <div id="paneDesign" role="tabpanel" aria-label="디자인"${state.rightTab === 'review' ? ' hidden' : ''}>${designSections}</div>
-    <div id="paneReview" role="tabpanel" aria-label="검수"${state.rightTab === 'review' ? '' : ' hidden'}>
+    <div id="paneDesign" role="tabpanel" aria-label="디자인"${(state.rightTab ?? 'design') !== 'design' ? ' hidden' : ''}>${designSections}</div>
+    <div id="paneReview" role="tabpanel" aria-label="내보내기"${state.rightTab === 'review' ? '' : ' hidden'}>
       <section class="isec">
       ${a.channel === 'asset' ? `<label>전달물 검사 <span style="opacity:.55">원본 가로·포맷·배경(10-28)</span></label><div id="inspLint" style="margin-bottom:8px">${lintHtml(a)}</div>` : ''}
       ${(a.channel === 'ad' || a.channel === 'asset') ? `<label>승인</label><div id="iGate" style="margin-bottom:8px">${gateHtml(a)}</div>
@@ -4350,7 +4481,7 @@ function renderInspectorBody() {
   insp.querySelectorAll('#iChipOv button').forEach(b => b.onclick = () => {
     const v = b.dataset.cto || null;
     if ((a.overrides.style?.chipTone ?? null) === v) return;
-    pushHistory(`${artLabel(a)} 라벨 알약 개별 편집`);
+    pushHistory(`${artLabel(a)} 라벨 태그 개별 편집`);
     const st = { ...(a.overrides.style ?? {}) };
     if (v) st.chipTone = v; else delete st.chipTone;
     a.overrides.style = st;
@@ -4361,7 +4492,7 @@ function renderInspectorBody() {
     refreshFrames(a.specId);
     renderInspector();
     $('inspNote').textContent = '이 산출물만 반영됨';
-    log(`${a.specId} 라벨 알약 ${v ? CHIP_LABEL[v] : '공통 따름'}`);
+    log(`${a.specId} 라벨 태그 ${v ? CHIP_LABEL[v] : '공통 따름'}`);
   });
   if (a.channel === 'ad') { ED.bindGuideSection(insp, a); ED.bindEditSection(insp, a); ED.bindPresetArtifact(insp, a); ED.bindAlignArtifact(insp, a); bindGuideOv(insp); }
   // 레이아웃 안(10-20): 썸네일은 그 안의 프리셋으로 다시 그린 html 을 작은 iframe 에 — 안은 캠페인 공통 스타일 + 안 프리셋(산출물 개별 편집값은 안 섞는다)
@@ -4396,9 +4527,14 @@ function renderInspectorBody() {
     const moreBtn = $('iTplMore');
     if (moreBtn) moreBtn.onclick = () => {
       const cur = currentVariantIndex(a);
-      const vch = a.variants.map((v, i) => ({ label: `안 ${i + 1} · ${v.label}`, sub: v.kind === 'free' ? '' : (v.sub ?? variantSubOf(v.style, spec)), style: { ...v.style, tpl: `vi${i}` }, vi: i, html: (() => { try { return renderArtifact(a.specId, adEffCtx(a), refStyle({ ...c.style, ...v.style }), artRenderOpts(a)); } catch { return ''; } })() }));
+      // 12-07 사용자 「왜 클릭한 대로 안 나오지? 배경 컬러가 달라」 — 미리보기를 캠페인 스타일만으로 그려 이 소재의 개별값(지면·채우기·AI 배경 등)이 빠졌다.
+      //   고르면 실제로 되는 스타일(pickVariant/pickTemplate 와 같은 계산: 지금 안의 키만 빼고 새 안을 얹음 + 요소 편집)로 그린다
+      const prevSt = a.variants[cur]?.style ?? {};
+      const asPicked = chStyle => { const st = { ...(a.overrides.style ?? {}) }; for (const key of Object.keys(prevSt)) delete st[key]; Object.assign(st, chStyle); return st; };
+      const pickedHtml = chStyle => { try { const tmp = { ...a, overrides: { ...a.overrides, style: asPicked(chStyle) } }; return applyElementEdits(renderArtifact(a.specId, adEffCtx(a), refStyle(adEffStyle(tmp)), artRenderOpts(a)), a.overrides?.elements, spec); } catch { return ''; } };
+      const vch = a.variants.map((v, i) => ({ label: `안 ${i + 1} · ${v.label}`, sub: v.kind === 'free' ? '' : (v.sub ?? variantSubOf(v.style, spec)), style: { ...v.style, tpl: `vi${i}` }, vi: i, html: pickedHtml(v.style) }));
       const seen = new Set(a.variants.map(v => v.style?.tpl ?? v.style?.free?.id).filter(Boolean));
-      const more = [...FREE.choicesFor(a, c, artRenderOpts(a)), ...templateChoices(a.specId, adEffCtx(a), refStyle(c.style), artRenderOpts(a))].filter(ch => !seen.has(ch.style.tpl ?? ch.style.free?.id));   // 미리보기 html 은 그림 참조로(11-09) · 내 자유 시안이 앞
+      const more = [...FREE.choicesFor(a, c, artRenderOpts(a)), ...templateChoices(a.specId, adEffCtx(a), refStyle(c.style), artRenderOpts(a)).map(ch => ch.style?.free ? ch : { ...ch, html: pickedHtml(ch.style) || ch.html })].filter(ch => !seen.has(ch.style.tpl ?? ch.style.free?.id));   // 미리보기 html 은 그림 참조로(11-09) · 내 자유 시안이 앞
       const aiStatus = () => { const h = FREE.jobBadge(a); if (!h) return null; const d = document.createElement('div'); d.innerHTML = h; const el = d.firstElementChild; const st = el?.classList.contains('running') ? 'running' : el?.classList.contains('failed') ? 'failed' : 'done'; return { state: st, text: st === 'done' ? '' : el.textContent }; };
       openTplPicker({ title: `다른 시안 · ${artLabel(a)}`, nw, nh, returnTo: moreBtn, current: `vi${cur}`, choices: [...vch, ...more],
         ai: { ready: FREE.hasServerJobs(), status: aiStatus, start: () => FREE.suggest(a, c), reopen: () => { renderInspector(); $('iTplMore')?.click(); } },
@@ -5544,4 +5680,5 @@ onServerChange(() => { if (state.campaign) renderInspector(); });   // 11-17 옛
 initHome();
 show('home');
 // 저장소를 다 읽으면(옛 localStorage 값 옮기기 포함) 목록을 그린다. 앱 시작은 붙들지 않는다
+mountCalendar({ campStore, openCampaign: id => openSavedCampaign(id), toast });   // 12-07 캠페인 기록은 읽기만 — 일정은 앱 로컬(localStorage)
 campStore.ready.then(() => { renderSidebar(side.query); reportStoreNotices(); }, e => { console.warn(e); toast('저장된 캠페인을 읽지 못했어요'); });

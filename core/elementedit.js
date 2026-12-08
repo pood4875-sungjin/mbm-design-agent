@@ -17,8 +17,12 @@ export const WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];   // 11-10
 export const WEIGHT_NAME = { 100: 'Thin', 200: 'ExtraLight', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold', 800: 'ExtraBold', 900: 'Black' };
 
 export const elementId = (role, n = 0) => (n ? `${role}#${n}` : role);
-export function parseElementId(id) { const [role, n] = String(id).split('#'); return { role, n: +n || 0 }; }
-export function elementName(id) { const { role, n } = parseElementId(id); return `${ROLE_NAME[role] ?? role}${n ? ` ${n + 1}` : ''}`; }
+// 12-07 사용자 「(상세) 이런 건 각각 한 줄 한 줄 해야 하지 않을까」 — 여러 줄 글자 요소 안의 한 줄: `detail~1`(둘째 줄) · `detail#1~0`.
+//   line = 줄 번호(0부터), 없으면 null. role·n 은 그 줄이 든 요소 그대로 — 역할로 판단하는 곳은 그대로 돈다
+export const lineId = (id, i) => `${String(id).split('~')[0]}~${i}`;
+export const lineBase = id => String(id).split('~')[0];
+export function parseElementId(id) { const [base, ln] = String(id).split('~'); const [role, n] = base.split('#'); return ln != null && ln !== '' ? { role, n: +n || 0, line: +ln } : { role, n: +n || 0 }; }   // 줄이 아니면 line 키 없음(옛 모양 그대로)
+export function elementName(id) { const { role, n, line } = parseElementId(id); return `${ROLE_NAME[role] ?? role}${n ? ` ${n + 1}` : ''}${line != null ? ` · ${line + 1}번째 줄` : ''}`; }
 
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const round1 = v => Math.round(v * 10) / 10;
@@ -383,12 +387,47 @@ function stackBelow(html, tag) {
   if (ph && /data-text-col/.test(pOpen)) pOpen = setStyle(pOpen, shift(styleOf(pOpen), 'height', g));
   return html.slice(0, par.t) + pOpen + body + html.slice(pEnd);
 }
+// 글자 요소 안의 줄 — 하나뿐인 감싸개는 내려가고, 그 안 맨 위 요소 자식이 2개 이상(사이에 맨 글자 없음)이면 그 자식들이 줄.
+//   app/elselect.js listElements 의 DOM 판정(domLines)과 같은 규칙 — 줄 번호가 서로 맞아야 한다
+export function lineTags(html, tag) {
+  let from = tag.oe + 1, to = closeEnd(html, tag.t, tag.name, tag.oe) - (`</${tag.name}>`.length);
+  for (let guard = 0; guard < 6; guard++) {
+    const kids = childTags(html, from, to); if (!kids) return [];
+    if (kids.length >= 2) return kids;
+    if (kids.length !== 1) return [];
+    const k = kids[0]; from = k.oe + 1; to = k.end - (`</${k.name}>`.length);
+  }
+  return [];
+}
+function childTags(html, from, to) {
+  const out = []; let i = from;
+  while (i < to) {
+    const lt = html.indexOf('<', i); if (lt < 0 || lt >= to) { if (html.slice(i, to).trim()) return null; break; }
+    if (html.slice(i, lt).trim()) return null;   // 줄 사이 맨 글자 = 줄 목록이 아님
+    if (html[lt + 1] === '/' || html[lt + 1] === '!') return null;
+    const oe = openEnd(html, lt), name = /^<([a-zA-Z0-9]+)/.exec(html.slice(lt, lt + 16))?.[1]?.toLowerCase(); if (oe < 0 || !name) return null;
+    const end = closeEnd(html, lt, name, oe);
+    if (name !== 'br') out.push({ t: lt, oe, name, end });
+    i = end;
+  }
+  return out;
+}
 // 그려진 html 에 요소 편집을 입힌다. size: { w, h } 캔버스(틀 칸 그림·로고 변형에만 필요). 없는 요소는 조용히 넘긴다(문구가 바뀌어 줄이 없어진 경우)
 export function applyElementEdits(html, edits, size = null) {
   const E = normElementEdits(edits);
   if (!html || !E) return html;
   let out = html;
-  for (const [id, e] of Object.entries(E)) {
+  // 줄 편집은 그 줄이 든 요소 편집 뒤에(요소 색·굵기가 안쪽 선언을 지우므로)
+  const ents = Object.entries(E).sort((p, q) => (p[0].includes('~') ? 1 : 0) - (q[0].includes('~') ? 1 : 0));
+  for (const [id, e] of ents) {
+    if (id.includes('~')) {
+      const { role, n, line } = parseElementId(id);
+      const host = findTag(out, `data-field="${role}"`, n); if (!host) continue;
+      const lt = lineTags(out, host)[line]; if (!lt) continue;
+      const { dx, dy, fx, fy, fw, sdy, bw, bh, ...look } = e;   // 줄은 모양만(자리는 요소째로 옮긴다)
+      if (Object.keys(look).length) out = patchText(out, { t: lt.t, oe: lt.oe, name: lt.name }, look);
+      continue;
+    }
     if (id === 'kv' || id === 'logo') {
       const tags = boxTags(out, id);
       for (const t of tags.reverse()) out = patchBox(out, t, id, e, size);   // 뒤에서부터 — 앞 위치가 안 밀린다

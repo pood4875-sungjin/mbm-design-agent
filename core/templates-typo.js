@@ -11,7 +11,7 @@ const T = (role, y, x, w, fs, wt, o = {}) => ({ role, x, y, w, fs, wt, al: 'left
 
 export const TYPO_FAMILIES = [
   {
-    id: 'typo-1109-glasspill', source: 'TYPO', name: '반투명 일정 알약 · 막대 라벨', visual: 'right', typo: 'datebadge', align: 'left', font: 'NanumSquareNeo', curated: true,
+    id: 'typo-1109-glasspill', source: 'TYPO', name: '반투명 일정 태그 · 막대 라벨', visual: 'right', typo: 'datebadge', align: 'left', font: 'NanumSquareNeo', curated: true,
     frames: [
       { w: 970, h: 250, id: '250:24036', tone: 'dark', bgDark: true, full: false, visual: 'right', slot: { x: 637, y: 43, w: 333, h: 207, r: 0 }, logo: { x: 875, y: 17, w: 43, h: 15 }, rows: [
         T('season', 46.7, 35.8, 125, 27, 700),
@@ -75,7 +75,7 @@ export const TYPO_FAMILIES = [
     ],
   },
   {
-    id: 'typo-1109-brandpill', source: 'TYPO', name: '회사명 머리 · 브랜드 알약', visual: 'right', typo: 'datebadge', align: 'left', font: 'GmarketSans', curated: true,
+    id: 'typo-1109-brandpill', source: 'TYPO', name: '회사명 머리 · 브랜드 태그', visual: 'right', typo: 'datebadge', align: 'left', font: 'GmarketSans', curated: true,
     frames: [
       { w: 580, h: 400, id: '250:25516', tone: 'light', bgDark: false, full: false, visual: 'right', slot: { x: 198, y: 0, w: 382, h: 400, r: 0 }, logo: { x: 402, y: 31, w: 145, h: 20 }, rows: [
         T('client', 86.9, 27.6, 179, 34, 700, { lh: 1.38, ls: -0.02 }),
@@ -104,7 +104,7 @@ export const TYPO_FAMILIES = [
     ],
   },
   {
-    id: 'typo-1109-darkpill', source: 'TYPO', name: '시즌 머리 · 반전 알약', visual: 'right', typo: 'datebadge', align: 'left', font: 'Pretendard', curated: true,
+    id: 'typo-1109-darkpill', source: 'TYPO', name: '시즌 머리 · 반전 태그', visual: 'right', typo: 'datebadge', align: 'left', font: 'Pretendard', curated: true,
     frames: [
       { w: 580, h: 400, id: '250:25560', tone: 'light', bgDark: false, full: false, visual: 'right', slot: { x: 327, y: 0, w: 253, h: 400, r: 0 }, logo: { x: 394, y: 30, w: 158, h: 15 }, rows: [
         T('season', 116, 31, 150, 25, 500, { ls: -0.02 }),
@@ -129,7 +129,7 @@ export const TYPO_FAMILIES = [
     ],
   },
   {
-    id: 'typo-1109-hashpill', source: 'TYPO', name: '큰 제목 · 해시태그 알약', visual: 'right', typo: 'big', align: 'left', font: 'Pretendard', curated: true,
+    id: 'typo-1109-hashpill', source: 'TYPO', name: '큰 제목 · 해시태그 칩', visual: 'right', typo: 'big', align: 'left', font: 'Pretendard', curated: true,
     frames: [
       { w: 970, h: 250, id: '250:25103', tone: 'dark', bgDark: true, full: false, visual: 'right', slot: { x: 531, y: 20, w: 363, h: 219, r: 0 }, logo: { x: 885, y: 19, w: 67, h: 13 }, rows: [
         T('main', 79.8, 36.1, 444, 46.1, 700, { lines: 2, lh: 1.19, withSeason: true, join: ' ', span: 110 }),

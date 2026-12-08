@@ -164,3 +164,22 @@ test('one roster prints at one size — the longest name sets it for everybody',
   const html = renderBadge(ctx, style, { ...hspec, roster: [{ name: '홍길동' }, { name: '알렉산더 콘스탄티노폴리스' }] });
   assert.equal((html.match(/\.pname\{font-size:/g) ?? []).length, 1, '한 벌은 같은 크기로 인쇄된다');
 });
+
+/* ── 키비주얼형 (12-07) ── */
+test('badge with a key visual uses the key-visual layout in both orientations', () => {
+  const kvStyle = { ...style, keyVisual: 'data:image/png;base64,AAAA' };
+  for (const sp of [spec, hspec]) {
+    const html = renderBadge(ctx, kvStyle, sp);
+    assert.match(html, /class="kvbg"/, '키비주얼을 배경으로 깐다');
+    assert.match(html, /opacity:0\.32/, '옅게');
+    assert.match(html, /class="evt">MBM 서울</, '위에 행사명');
+    assert.doesNotMatch(html, /class="band"|class="art"/, '시안 모티프는 쓰지 않는다');
+    assert.match(html, /키비주얼형/);
+  }
+});
+
+test('key-visual badge prefers the orientation-matched kv variant', () => {
+  const kvStyle = { ...style, keyVisual: 'base.png', kvVariants: { wide: { keyVisual: 'wide.png' }, tall: { keyVisual: 'tall.png' } } };
+  assert.match(renderBadge(ctx, kvStyle, spec), /url\('tall\.png'\)/);
+  assert.match(renderBadge(ctx, kvStyle, hspec), /url\('wide\.png'\)/);
+});

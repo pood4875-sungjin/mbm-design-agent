@@ -112,8 +112,8 @@ export function createAiDesign(D) {
     return `<section class="isec isec-ai" id="iAi" data-key="${esc(keyOf(a))}" aria-labelledby="iAiTitle"><h3 id="iAiTitle">AI 디자인 <span class="mode">Claude · 로컬</span></h3><div class="ai-in"></div></section>`;
   }
   function bind(insp, a) {
-    const el = insp.querySelector('#iAi'); if (!el) return;
-    insp.querySelector('#iAiMore')?.remove();   // 11-06 「AI 추가 제안」 버튼은 이 칸으로 옮겼다(같은 이름 버튼 두 개 금지)
+    insp.querySelector('#iAiMore')?.remove();   // 12-07 「AI 디자인」 칸을 뺐어도 옛 버튼은 지운다 — AI 새 시안은 「다른 시안 보기」 모달 머리에서
+    const el = insp.querySelector('#iAi'); if (!el) return;   // 11-06 「AI 추가 제안」 버튼은 이 칸으로 옮겼다(같은 이름 버튼 두 개 금지)
     const c = curC(); if (c) { const t = trackOf(c.id, keyOf(a)); if (t.unseen) { t.unseen = 0; paintBoard(); } if ([...jobs.values()].some(j => j.cid === c.id && j.status === 'done' && !j.ingested) && health?.jobs) startPolling(); }
     ensureHealth(); paintSection(el, a);
   }
@@ -166,7 +166,7 @@ export function createAiDesign(D) {
     if (last?.rejected) parts.push(`<div class="ai-rej" role="note" title="${esc((last.rejWhy ?? []).join('\n'))}">${!run && last.status === 'done' && !(last.arrived > 0) ? `${last.rejected}안 모두 가이드에 안 맞아 숨겼어요 — 다시 누르면 새로 만들어요${last.rejWhy?.[0] ? `<small>예: ${esc(last.rejWhy[0].replace(/^겹침 [\w-]+: /, ''))}</small>` : ''}` : `가이드에 안 맞아 ${last.rejected}안 제외`}</div>`);
     if (last?.status === 'failed' && !run) parts.push(`<div class="ai-err" role="alert">실패: ${esc(String(last.error ?? '사유 없음').slice(0, 120))}</div>`);
     if (last?.status === 'cancelled' && !run) parts.push('<div class="ai-hint">취소했어요 — 이미 도착한 안은 남겨 둬요</div>');
-    if (!run && !t.cards.length && !spread && !(last?.rejected && last.status === 'done')) parts.push(`<p class="ai-empty">키비주얼에 어울리는 새 디자인 3안(배경 그래픽·컬러·강조)을 만들어요 — 예비 안을 같이 만들어 가이드 검수를 통과한 3안만 보여 줘요. 첫 안 ${roughMin(speed?.first ?? FIRST_MS)}, 3안 ${roughMin(speed?.total ?? ETA_MS.suggest)}${speed ? '(최근 평균)' : ''} — 기다리는 동안 다른 작업을 해도 돼요.</p>`);
+    // 12-07 사용자 「이거 삭제」 — 빈 상태 안내 문구(새 디자인 3안 · 예상 시간)는 뺐다
     let live = body.querySelector('.ai-live');
     const head = parts.join('');
     // 상태 영역은 통째로, 카드 목록은 키별로 재사용

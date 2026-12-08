@@ -16,10 +16,14 @@
 //
 // 두 시안 모두 색은 캠페인 팔레트를 따른다(템플릿의 마젠타, 시안의 남색·연두는 고정색이 아니다).
 // 명단이 없으면 견본 1장(플레이스홀더)을 낸다. 있으면 사람 수만큼 페이지를 이어 붙인다.
+//
+// 12-07 사용자 「명찰도 키비주얼 베이스로 — 타이틀 위, 하단 로고, 가운데 이름·소속, 배경은 키비주얼을 오퍼시티로」
+//   → 캠페인에 키비주얼이 있으면 세로·가로 모두 「키비주얼형」(kvLayout): 흰 지면 위 키비주얼을 옅게 깔고(가운데는 더 밝게 비워 이름이 읽히게)
+//     위 행사명 · 가운데 이름/소속/직급 · 아래 로고(원래 색). 키비주얼이 없으면 위 두 시안 그대로.
 
 import { esc, fitFontSize, WRAP } from './banner.js';
 import { fontStack, fontLink } from '../fonts.js';
-import { shiftHue } from '../palette.js';
+import { shiftHue, contrast } from '../palette.js';
 
 const SAMPLE = [{ name: '홍길동', org: 'MIDAS IT', role: '책임연구원' }];
 const LAYERS = 17;   // 세로형 템플릿과 같은 겹 수 (762:4079~4095)
@@ -37,7 +41,10 @@ export function renderBadge(ctx, style, spec) {
   // 명찰 한 벌은 같은 크기로 인쇄돼야 한다 — 이름 크기는 사람마다가 아니라
   // 명단에서 가장 긴 이름 하나로 정해 전 장에 같게 적용한다.
   const longest = people.reduce((a, b) => (String(b.name ?? '').length > String(a).length ? String(b.name) : a), '');
-  const L = landscape
+  const kv = kvFor(style, landscape);
+  const L = kv
+    ? kvLayout(ctx, style, spec, { mm, longest, kv, landscape })
+    : landscape
     ? horizontalLayout(ctx, style, spec, { mm, longest })
     : verticalLayout(ctx, style, spec, { mm, longest });
 
@@ -85,6 +92,53 @@ ${people.map(page).join('\n')}
 <\/script>
 </body>
 </html>`;
+}
+
+/* ── 키비주얼형 (12-07) ─────────────────────────────────────────────────── */
+
+// 규격 모양에 맞는 키비주얼 — 가로 명찰은 wide, 세로 명찰은 tall 변형이 있으면 그것(style.kvVariants), 없으면 기본 그림
+function kvFor(style, landscape) {
+  const v = style.kvVariants?.[landscape ? 'wide' : 'tall'];
+  return v?.keyVisual || style.keyVisual || null;
+}
+export const KV_BADGE_OPACITY = 0.32;
+
+function kvLayout(ctx, style, spec, { mm, longest, kv, landscape }) {
+  const p = style.palette;
+  const core = ctx.core ?? {};
+  const evt = core.name || [core.client, core.role].filter(Boolean).join(' ') || '';
+  const { date, venue } = core;
+  // 행사명은 주색 — 흰 지면에서 읽히지 않을 만큼 옅으면 검정
+  const evtInk = contrast(p.primary, '#FFFFFF') >= 3 ? p.primary : '#111111';
+  const padX = Number(mm(0.075));
+  const evtFs = fitFontSize(evt, spec.wmm - padX * 2, Number(mm(landscape ? 0.12 : 0.14)), Number(mm(landscape ? 0.058 : 0.062)), Number(mm(0.03)), 1.15);   // 타이틀은 위에 또렷하게 — 두 줄까지
+  const nameFs = fitFontSize(longest, spec.wmm - padX * 2, Number(mm(landscape ? 0.15 : 0.13)), Number(mm(landscape ? 0.14 : 0.12)), Number(mm(0.055)), 1.11);
+  return {
+    label: `키비주얼형 · ${landscape ? '가로' : '세로'}`,
+    css: `.badge{background:#FFFFFF;color:#111111;display:flex;flex-direction:column;align-items:center;
+  padding:${(spec.bleed + Number(mm(0.07))).toFixed(2)}mm ${(spec.bleed + padX).toFixed(2)}mm ${(spec.bleed + Number(mm(0.06))).toFixed(2)}mm}
+/* 키비주얼을 옅게 — 가운데(이름 자리)는 흰 빛을 한 겹 더 얹어 글자가 그림에 묻히지 않게 */
+.kvbg{position:absolute;inset:0;background:url('${esc(kv)}') center/cover no-repeat;opacity:${KV_BADGE_OPACITY}}
+.kvglow{position:absolute;inset:0;background:radial-gradient(ellipse 78% 34% at 50% ${landscape ? 50 : 52}%,rgba(255,255,255,.88),rgba(255,255,255,0) 100%)}
+.evt{position:relative;flex:none;font-size:${evtFs.toFixed(2)}mm;font-weight:700;letter-spacing:-0.02em;text-align:center;line-height:1.15;color:${evtInk};${WRAP}}
+.mid{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${mm(0.014)}mm;text-align:center;width:100%;min-height:0}
+.pname{font-size:${nameFs.toFixed(2)}mm;font-weight:700;letter-spacing:-0.02em;line-height:1.11;${WRAP}}
+.porg{font-size:${mm(0.04)}mm;font-weight:600;letter-spacing:-0.01em;line-height:1.2;color:#222222}
+.prole{font-size:${mm(0.033)}mm;color:#555555}
+.foot{position:relative;flex:none;height:${mm(0.07)}mm;display:flex;align-items:center;justify-content:center}
+.brand{height:${mm(0.055)}mm;width:auto;max-width:${(spec.wmm * 0.5).toFixed(2)}mm;object-fit:contain}
+.meta{font-size:${mm(0.028)}mm;color:#555555}`,
+    body: person => `  <div class="kvbg"></div><div class="kvglow"></div>
+  <div class="evt">${esc(evt)}</div>
+  <div class="mid">
+    <div class="pname">${esc(person.name)}</div>
+    ${person.org ? `<div class="porg">${esc(person.org)}</div>` : ''}
+    ${person.role ? `<div class="prole">${esc(person.role)}</div>` : ''}
+  </div>
+  <div class="foot">${style.logo
+      ? `<img class="brand" src="${esc(style.logo)}" alt="">`
+      : `<span class="meta">${[date, venue].filter(Boolean).map(esc).join(' · ')}</span>`}</div>`,
+  };
 }
 
 /* ── variant 0 · 세로형 (엔솔 템플릿 762:4075) ────────────────────────────── */

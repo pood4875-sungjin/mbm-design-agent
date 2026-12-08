@@ -5,7 +5,7 @@
 //   끄는 동안은 campaign 을 안 고친다(E.live) — 놓을 때 E.commit 한 번이 되돌리기 한 걸음.
 
 import { normLayout, invertBox, applyBox, anchorOf, outOfBounds, snapDelta, clampScale } from '../core/editlayout.js';
-import { elementId, elementName, withElementEdit } from '../core/elementedit.js';
+import { elementId, elementName, withElementEdit, lineId } from '../core/elementedit.js';
 import { CANON } from '../core/canon.js';
 
 // 11-15 노션 [06]: 매체 가이드상 문구 위치가 고정된 규격 — 글자 요소는 끌기·화살표·X/Y 로 못 옮긴다(내용·서식은 그대로). 목록은 core/canon.js textPosLock 한 곳
@@ -22,13 +22,27 @@ export function releaseAction({ movedAny, dragged }) { return movedAny ? 'commit
 // 11-17 노션 재검수 [겹침]: 글자 상자끼리 겹침 — 패널 「자유 위치 … 와 겹침」(11-10 오토레이아웃)과 캔버스 선택 상자가 같은 판정을 쓴다. 맞닿기만 한 것(1px 미만)은 안 센다
 export function textOverlaps(items, id, box) {
   const ov = (p, q) => Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x) >= 1 && Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y) >= 1;
-  return (items ?? []).filter(o => o.kind === 'text' && o.id !== id && ov(o.box, box));
+  const fam = x => String(x).split('~')[0];   // 줄과 그 줄이 든 요소는 서로 겹침이 아니다
+  return (items ?? []).filter(o => o.kind === 'text' && o.id !== id && fam(o.id) !== fam(id) && ov(o.box, box));
 }
 export const overlapNote = (hits, nameOf = elementName) => hits.length ? `${hits.map(o => nameOf(o.id)).join('·')}와 겹침` : '';
 
 const rel = (el, base) => { const r = el.getBoundingClientRect(); return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }; };
 const union = rs => { const v = rs.filter(r => r && r.w > 0 && r.h > 0); if (!v.length) return null; const x0 = Math.min(...v.map(r => r.x)), y0 = Math.min(...v.map(r => r.y)), x1 = Math.max(...v.map(r => r.x + r.w)), y1 = Math.max(...v.map(r => r.y + r.h)); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
 
+const LINE_ROLES = new Set(['detail']);
+// 하나뿐인 감싸개는 내려가고, 맨 글자 없이 요소 자식이 2개 이상이면 그 자식들이 줄(br 제외)
+function domLines(el) {
+  let cur = el;
+  for (let g = 0; g < 6; g++) {
+    if ([...cur.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return [];
+    const kids = [...cur.children].filter(k => k.tagName !== 'BR');
+    if (kids.length >= 2) return kids;
+    if (kids.length !== 1) return [];
+    cur = kids[0];
+  }
+  return [];
+}
 // 렌더된 문서에서 고를 수 있는 요소 — 문서 순서. core/elementedit.js 의 id 와 같은 번호(역할 안 몇 번째)
 export function listElements(doc) {
   const root = doc?.querySelector('[data-ad]'); if (!root) return [];
@@ -36,7 +50,10 @@ export function listElements(doc) {
   for (const el of root.querySelectorAll('[data-field]')) {
     const role = el.dataset.field, n = seen.get(role) ?? 0; seen.set(role, n + 1);
     const box = rel(el, base); if (box.w < 1 || box.h < 1) continue;
-    out.push({ id: elementId(role, n), kind: 'text', role, el, box });
+    const id = elementId(role, n);
+    out.push({ id, kind: 'text', role, el, box });
+    // 12-07 사용자 「(상세) 각각 한 줄 한 줄 해야 하지 않을까」 — 여러 줄 상세는 줄마다 고를 수 있게(id detail~0 …, core/elementedit.js lineTags 와 같은 규칙)
+    if (LINE_ROLES.has(role)) domLines(el).forEach((ln, i) => { const b = rel(ln, base); if (b.w >= 1 && b.h >= 1) out.push({ id: lineId(id, i), kind: 'text', role, el: ln, box: b, line: i, parent: id }); });
   }
   const logoImg = root.querySelector('[data-logo]');
   if (logoImg) { const box = rel(logoImg, base); if (box.w >= 1) out.push({ id: 'logo', kind: 'logo', role: 'logo', el: logoImg, box }); }
@@ -240,7 +257,8 @@ export function createElementSelect(E) {
       const st = { ...xform(a, it), spec: E.specOf(a) };
       const corner = e.target.dataset?.c ?? null, z = E.zoom() * ds, x0 = e.clientX, y0 = e.clientY;
       if (corner && st.mode === 'text') { st.posLock = textPosLocked(st.spec); st.minH = naturalH(it.el) ?? 1; }
-      const locked = !corner && it.kind === 'text' && textPosLocked(E.specOf(a));   // 위치 고정 규격 글자 — 끌어도 안 움직이고 안내만(모서리 = 크기는 크기 잠금이 따로)
+      const isLine = it.line != null;   // 12-07 줄(상세 한 줄)은 모양만 — 옮기기·크기는 그 줄이 든 요소째로
+      const locked = isLine || (!corner && it.kind === 'text' && textPosLocked(E.specOf(a)));   // 위치 고정 규격 글자 — 끌어도 안 움직이고 안내만(모서리 = 크기는 크기 잠금이 따로)
       let last = null, movedAny = false, dragged = false, told = false;
       try { btn.setPointerCapture(e.pointerId); } catch {}
       const move = ev => {
@@ -248,7 +266,7 @@ export function createElementSelect(E) {
         if (!corner && ev.shiftKey) { if (Math.abs(dX) >= Math.abs(dY)) dY = 0; else dX = 0; }   // 11-25 노션 「Shift 로 일직선 이동」: 더 많이 움직인 축으로만 — 끄는 중 Shift 를 누르거나 떼면 바로
         if (!movedAny && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return;
         dragged = true;
-        if (locked) { if (!told) { told = true; E.posLockNote?.(); } return; }
+        if (locked) { if (!told) { told = true; if (isLine) E.lineNote?.(); else E.posLockNote?.(); } return; }
         movedAny = true;
         if (corner) {
           const q = resized(a, it, st, corner, dX, dY); last = q;
@@ -271,7 +289,7 @@ export function createElementSelect(E) {
       btn.addEventListener('pointermove', move); btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
     });
     btn.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); E.up(a); return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const ln = find(a, id); if (ln?.parent) { E.pick(a, ln.parent); return; } E.up(a); return; }   // 12-07 줄 → Esc → 그 줄이 든 상세 전체 → Esc → 소재
       const step = e.shiftKey ? 10 : 1;
       const mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
       const sc = { '+': 1.02, '=': 1.02, '-': 1 / 1.02, _: 1 / 1.02 }[e.key] ?? null;
@@ -280,7 +298,7 @@ export function createElementSelect(E) {
       const it = find(a, id); if (!it) return;
       const st = { ...xform(a, it), spec: E.specOf(a) };
       if (mv && extra.size) { moveGroup(a, null, mv[0], mv[1], '미세 이동', true); return; }
-      if (mv) { if (it.kind === 'text' && textPosLocked(E.specOf(a))) { if (!e.repeat) E.posLockNote?.(); return; } settle(a, it, st, moved(a, it, st, mv[0], mv[1]), `${elementName(id)} 미세 이동`, true); return; }
+      if (mv) { if (it.line != null) { if (!e.repeat) E.lineNote?.(); return; } if (it.kind === 'text' && textPosLocked(E.specOf(a))) { if (!e.repeat) E.posLockNote?.(); return; } settle(a, it, st, moved(a, it, st, mv[0], mv[1]), `${elementName(id)} 미세 이동`, true); return; }
       if (E.locks(a, id).size) return;
       if (st.mode === 'text') { E.commitTextScale?.(a, id, sc); return; }
       const c0 = st.cur?.scale ?? 1, s = clampScale(c0 * sc), p = { dx: st.cur?.dx ?? 0, dy: st.cur?.dy ?? 0, scale: s, ox: st.anchor.ox, oy: st.anchor.oy };

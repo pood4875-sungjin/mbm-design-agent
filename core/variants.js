@@ -90,7 +90,7 @@ const FULL_MODES = new Set(['full', 'bg-room', 'bg-texture', 'bg-frame']);
 // 실제 그려진 태그(trace.tags)로 부제 — 「라벨 각진 태그 + 날짜 알약」처럼. 태그 말고 같이 바뀐 것(정렬·지면)은 variantSubOf 그대로 덧붙인다
 export function tagSubOf(tags, st = {}) {
   if (!Array.isArray(tags) || !tags.length) return null;
-  const name = t => t.kind === 'label' ? `라벨 ${t.shape === 'pill' ? '둥근' : '각진'} 태그` : `날짜 ${t.shape === 'square' ? '각진 태그' : '알약'}`;
+  const name = t => t.kind === 'label' ? `라벨 ${t.shape === 'pill' ? '둥근' : '각진'} 태그` : `날짜 ${t.shape === 'square' ? '각진 태그' : '둥근 태그'}`;
   const parts = [...new Set([...tags].sort((a, b) => (a.kind === 'label' ? 0 : 1) - (b.kind === 'label' ? 0 : 1)).map(name))];
   const rest = variantSubOf(Object.fromEntries(Object.entries(st).filter(([k]) => k !== 'infoTag' && k !== 'tagShape')));
   return [parts.join(' + '), rest].filter(Boolean).join(' · ');
@@ -110,8 +110,8 @@ export function variantSubOf(st, spec = null) {
   if (st.textAlign) out.push(`${ALIGN_KO[st.textAlign] ?? st.textAlign} 정렬`);
   if (st.kvPlace) out.push({ bottom: st.textAlign ? '비주얼 아래 칸' : '비주얼 아래', bg: '전면 비주얼(녹임)', right: '비주얼 칸형(오른쪽)', left: '좌우 거울(비주얼 왼쪽)' }[st.kvPlace] ?? st.kvPlace);
   else if (st.textAlign === 'right') out.push('비주얼 왼쪽으로');
-  if (st.infoTag) out.push({ date: '날짜 알약', label: '라벨 각진 태그', both: '라벨 태그 + 날짜 알약' }[st.infoTag] ?? st.infoTag);
-  if (st.tagShape) out.push(st.tagShape === 'square' ? '각진 모양' : '알약 모양');
+  if (st.infoTag) out.push({ date: '날짜 둥근 태그', label: '라벨 각진 태그', both: '라벨 태그 + 날짜 태그' }[st.infoTag] ?? st.infoTag);
+  if (st.tagShape) out.push(st.tagShape === 'square' ? '각진 모양' : '둥근 모양');
   if (st.bgFill) out.push({ light: '흰·옅은 지면 + 브랜드 딥 글자', brand: '브랜드색 지면', kv: '키비주얼 배경색' }[st.bgFill] ?? st.bgFill);
   if (st.textTone) out.push(st.textTone === 'light' ? '흰 글자' : '어두운 글자');
   if (st.titleEmph === 'mix') out.push('타이틀 강약(회사명 얇게 · 채용 구분 굵게)');

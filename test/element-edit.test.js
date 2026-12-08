@@ -91,3 +91,20 @@ test('생성 파이프라인: overrides.elements 가 html 에 남고, 없으면 
   generateArtifacts(camp);
   assert.equal(a.html, before);
 });
+
+// 12-07 사용자 「(상세) 각각 한 줄 한 줄 해야 하지 않을까」 — 상세 안 한 줄만 고친다(detail~1)
+test('상세 한 줄 편집: detail~1 은 둘째 줄에만 색·굵기, 첫 줄·상세 전체 편집은 그대로 · 자리 값은 무시', async () => {
+  const m = await import('../core/elementedit.js');
+  assert.deepEqual(m.parseElementId('detail#1~2'), { role: 'detail', n: 1, line: 2 });
+  assert.deepEqual(m.parseElementId('main'), { role: 'main', n: 0 });
+  assert.equal(m.elementName('detail~1'), '상세 · 2번째 줄');
+  const h = '<div data-ad><div data-field="detail" style="color:#fff;font-size:40px"><div style="text-wrap:pretty"><div><b style="font-weight:500">모집기간</b> 1.5</div><div><b>모집직무</b> SW</div></div></div></div>';
+  const out = m.applyElementEdits(h, { 'detail~1': { color: '#FF0000', weight: 800, dx: 30 }, detail: { color: '#00FF00' } });
+  assert.match(out, /<div style="[^"]*color:#FF0000;font-weight:800"><b>모집직무<\/b> SW<\/div>/);
+  assert.match(out, /<div><b style="font-weight:500">모집기간<\/b> 1\.5<\/div>/, '첫 줄 그대로');
+  assert.match(out, /data-field="detail" style="[^"]*color:#00FF00"/, '상세 전체 색은 그대로 먹음');
+  assert.doesNotMatch(out, /left:|top:|translate/, '줄은 옮기지 않는다');
+  // 줄이 하나뿐이거나 맨 글자면 줄 편집은 조용히 넘어간다
+  const one = '<div data-ad><div data-field="detail" style="color:#fff">모집기간 1.5</div></div>';
+  assert.equal(m.applyElementEdits(one, { 'detail~0': { color: '#FF0000' } }), one);
+});

@@ -264,7 +264,7 @@
   .bub.think{background:var(--gen-soft);color:var(--gen1);align-self:flex-start;font-size:13px;
     position:relative;display:inline-flex;align-items:center;gap:9px;padding:11px 15px;border-bottom-left-radius:6px}
   .bub.think::before{content:"";flex:none;width:5px;height:5px;border-radius:50%;background:transparent;
-    margin-right:16px;animation:tdot 1.25s ease-in-out infinite}
+    margin:0 24px 0 -8px;animation:tdot 1.25s ease-in-out infinite}   /* 12-07 사용자 「원형 셋 중 맨 앞이 잘 안 보임」: box-shadow 는 자기 상자 밑엔 안 그려진다 — 0 자리 점이 가려졌다. 점 셋을 8·16·24 로 밀고 상자는 -8 당겨 자리 그대로 */
   .bub.think::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;
     background:var(--gen);background-size:220% 100%;animation:flow 2.2s linear infinite;
     -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
@@ -272,9 +272,9 @@
   .bub.think .tsec{font-size:11.5px;font-weight:700;opacity:.5;font-variant-numeric:tabular-nums}
   .bub.think .tsec:empty{display:none}
   @keyframes tdot{
-    0%,100%{box-shadow:0 -2.5px 0 0 var(--gen1), 8px 0 0 0 var(--gen3), 16px 0 0 0 var(--gen3)}
-    33%{box-shadow:0 0 0 0 var(--gen3), 8px -2.5px 0 0 var(--gen1), 16px 0 0 0 var(--gen3)}
-    66%{box-shadow:0 0 0 0 var(--gen3), 8px 0 0 0 var(--gen3), 16px -2.5px 0 0 var(--gen1)}
+    0%,100%{box-shadow:8px -2.5px 0 0 var(--gen1), 16px 0 0 0 var(--gen3), 24px 0 0 0 var(--gen3)}
+    33%{box-shadow:8px 0 0 0 var(--gen3), 16px -2.5px 0 0 var(--gen1), 24px 0 0 0 var(--gen3)}
+    66%{box-shadow:8px 0 0 0 var(--gen3), 16px 0 0 0 var(--gen3), 24px -2.5px 0 0 var(--gen1)}
   }
   @supports ((-webkit-background-clip:text) or (background-clip:text)){
     .bub.think .tlabel{background:linear-gradient(100deg,var(--gen1) 34%,var(--gen3) 46%,var(--gen2) 54%,var(--gen1) 66%);
@@ -291,6 +291,7 @@
   .kseg button.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
   .smsg{margin-right:auto;font-size:12.5px;color:var(--amber);font-weight:600}
   .smsg.good{color:var(--good)} .smsg.bad{color:var(--danger)}
+  .smsg.info{color:var(--brand-ink,var(--pri))}   /* 12-07 사용자 「(소재 17종) 이거도 블루톤」 — 개수 안내는 파랑, 경고(주황·빨강)는 그대로 */
   .picker{border-top:1px solid var(--line);margin-top:12px;padding-top:14px}
   .picker h5{font-size:11px;color:var(--sub);font-weight:700;margin:0 0 6px}
   .picker .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
@@ -654,7 +655,7 @@
   .bigbtn:disabled{opacity:.35;cursor:default}
 
   /* ═══ work (아트보드) ═══ */
-  #work{position:absolute;inset:0;display:none;--dock:0px;--lw:var(--lw0,284px);--rw:248px;--ruler-bg:var(--panel)}   /* 11-10 오후: 왼쪽 = 입력 패널 284(hub 패널 폭), 레일 없음 */
+  #work{position:absolute;inset:0;display:none;--dock:0px;--lw:var(--lw0,240px);--rw:280px;--ruler-bg:var(--panel)}   /* 12-07 사용자 「좌측 패널은 좀 더 좁아져도, 우측이 좀 더 넓어지고」 284→240 · 248→300 → 「우측도 약간 폭 줄여」 280 */   /* 11-10 오후: 왼쪽 = 입력 패널 284(hub 패널 폭), 레일 없음 */
   #work.noL{--lw:0px} #work.noR{--rw:0px}
   #work.noL #leftPanel,#work.noR #inspector{display:none}
   #viewport{position:absolute;inset:var(--gnb,52px) var(--rw) var(--dock) var(--lw);overflow:hidden;cursor:default;background:var(--canvas-bg,transparent)}   /* 10-20 사용자 「배경 색 조정 가능하게 피그마처럼」 — #canvasBg 가 --canvas-bg 를 바꾼다(localStorage mbm-canvas-bg) */   /* GNB(52) 바로 아래부터 — 뒤로·캠페인명은 GNB 안으로 들어갔다 */
@@ -735,7 +736,7 @@
   @media (prefers-reduced-motion: reduce){
     .bub.think::before,.bub.think::after,.bub.think .tlabel,
     .frame.gen .fbody,.frame.gen .fbody::after,.frame.done .fbody{animation:none}
-    .bub.think::before{box-shadow:0 0 0 0 var(--gen1), 8px 0 0 0 var(--gen3), 16px 0 0 0 var(--gen3)}
+    .bub.think::before{box-shadow:8px 0 0 0 var(--gen1), 16px 0 0 0 var(--gen3), 24px 0 0 0 var(--gen3)}
     .bub.think::after{background:var(--gen1);opacity:.3}
     .bub.think .tlabel{background:none;color:var(--gen1);-webkit-text-fill-color:var(--gen1)}
     .sendb:hover{transform:none}
@@ -907,7 +908,17 @@
   #inspector .row{display:flex;gap:6px;margin-top:6px}
   #iAiJob{display:block;margin-top:4px;min-height:0}   /* AI 추가 제안 배지(11-06): 생성 중 amber · 도착 good(클릭) · 실패 danger */
   #iAiJob .aijob{display:inline-flex;align-items:center;font-size:11px;font-weight:700;padding:3px 9px;border-radius:var(--r-pill);border:0;line-height:1.4;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-  #iAiJob .aijob.running{background:var(--amber-soft);color:var(--amber)}
+  /* 12-07 사용자 「생성 중일 때 대화창 디자인 AI처럼 원 3개로」 — 노란 알약 대신 파란 점 셋(대화창 .bub.think 와 같은 tdot2) + 회색 글자 */
+  #iAiJob .aijob.running{background:none;color:var(--sub);font-weight:500;padding:3px 0;gap:6px}
+  /* 12-07 사용자 「원형 좀 작게 그리고 좁게」 — 점 4px · 간격 6px(대화창 점 셋보다 작게) */
+  .dots3{display:inline-block;position:relative;flex:none;width:16px;height:4px;--dot-on:var(--pri);--dot-off:color-mix(in srgb,var(--pri) 35%,transparent)}
+  .dots3::before{content:"";position:absolute;left:-6px;top:0;width:4px;height:4px;border-radius:50%;animation:tdot3 1.2s ease-in-out infinite}
+  @keyframes tdot3{
+    0%,100%{box-shadow:6px -1.5px 0 0 var(--dot-on), 12px 0 0 0 var(--dot-off), 18px 0 0 0 var(--dot-off)}
+    33%{box-shadow:6px 0 0 0 var(--dot-off), 12px -1.5px 0 0 var(--dot-on), 18px 0 0 0 var(--dot-off)}
+    66%{box-shadow:6px 0 0 0 var(--dot-off), 12px 0 0 0 var(--dot-off), 18px -1.5px 0 0 var(--dot-on)}
+  }
+  @media (prefers-reduced-motion: reduce){ .dots3::before{animation:none;box-shadow:6px 0 0 0 var(--dot-on), 12px 0 0 0 var(--dot-off), 18px 0 0 0 var(--dot-off)} }
   #iAiJob .aijob.done{background:var(--good-soft);color:var(--good);cursor:pointer}
   #iAiJob .aijob.done:hover{text-decoration:underline;text-underline-offset:3px}
   #iAiJob .aijob.failed{background:var(--soft);color:var(--danger);cursor:help}
@@ -1487,22 +1498,23 @@
   }
   @media (prefers-color-scheme: dark){
     :root{
-      --ink:#ffffff; --sub:#b3b3b3; --line:rgba(255,255,255,.1); --panel:#2c2c2c; --card:#2c2c2c; --on-ink:#1e1e1e;
-      --bg:#1e1e1e; --panel-bg:#1e1e1e; --hover:#383838; --soft:#383838;
-      --border:#444444; --border2:#4d4d4d; --accent:#ffffff; --accent-soft:#383838; --accent-line:#444444; --grad:#0c8ce9;
+      /* 12-07 사용자 「다크모드 배경색들 패널 같은 거 좀 더 어둡게」 — 면 한 단계씩 내림(바탕 1e→14 · 패널·카드 2c→1c · 호버·칸 38→2a · 선 44/4d→33/3d) */
+      --ink:#ffffff; --sub:#b3b3b3; --line:rgba(255,255,255,.1); --panel:#1c1c1c; --card:#1c1c1c; --on-ink:#141414;
+      --bg:#141414; --panel-bg:#141414; --hover:#2a2a2a; --soft:#2a2a2a;
+      --border:#333333; --border2:#3d3d3d; --accent:#ffffff; --accent-soft:#2a2a2a; --accent-line:#333333; --grad:#0c8ce9;
       --pri:#0c8ce9; --on-pri:#ffffff; --brand-ink:#7cc4f8;
       --focus:#0c8ce9; --sel:#2b4a6b; --sel2:#345a82;
       --good:#79d297; --good-soft:#1f3a2a; --amber:#f7d15f; --amber-soft:#3d3416; --danger:#fc9a87; --danger-soft:#47231b;
-      --bubble:#383838;
+      --bubble:#2a2a2a;
       --sh-1:0 1px 3px rgba(0,0,0,.4);
       --sh-2:0 2px 14px rgba(0,0,0,.4),0 0 0 .5px rgba(255,255,255,.1);
       --sh-3:0 5px 30px rgba(0,0,0,.5),0 0 0 .5px rgba(255,255,255,.12);
       --btn-pri-hover:#0a7fd4; --btn-pri-down:#0870bd;
       --btn-weak:rgba(12,140,233,.22); --btn-weak-hover:rgba(12,140,233,.3); --btn-weak-ink:#7cc4f8;
-      --field-bg:#383838; --field-bg-focus:#2c2c2c; --field-line-hover:#4d4d4d; --field-line-focus:#0c8ce9; --field-ph:#7a7a7a;
-      --seg-track:#383838; --seg-on:#2c2c2c; --seg-on-sh:0 0 0 1px #4d4d4d;
-      --ring:#0c8ce9; --gnb-bg:#1e1e1e; --sec-bg:#2c2c2c;
-      --tile-light:#f4f5f7; --tile-dark:#111214;
+      --field-bg:#2a2a2a; --field-bg-focus:#1c1c1c; --field-line-hover:#3d3d3d; --field-line-focus:#0c8ce9; --field-ph:#7a7a7a;
+      --seg-track:#2a2a2a; --seg-on:#1c1c1c; --seg-on-sh:0 0 0 1px #3d3d3d;
+      --ring:#0c8ce9; --gnb-bg:#141414; --sec-bg:#1c1c1c;
+      --tile-light:#ffffff; --tile-dark:#111214;   /* 로고 칸 — 「로고는 잘 보이게, 화이트 배경」 */
     }
   }
   /* 아이콘 — 피그마 UI3 처럼 가는 선 */
@@ -1540,6 +1552,8 @@
   .citem span{font-size:11px}
   .citem .m span{display:none}
   #campEmpty{padding:8px 10px;font-size:12px}
+  /* 12-07 사용자 「Powered by ExD TF 라고 작게 좌측 하단에」 — 사이드바 맨 아래 고정(목록이 길면 목록만 스크롤) */
+  #sidebar .sbFoot{flex:none;margin:auto 0 0;padding:12px 10px 14px;font-size:11px;line-height:1;color:var(--sub);opacity:.7;letter-spacing:.01em}
 
   /* ── 홈: 제목 · 입력칸(사용자 「높이 줄이고 라운드 더」) · 예시 ── */
   #hero h1{font-weight:600;letter-spacing:-.03em}   /* 사용자 「semibold」 */
@@ -1562,8 +1576,9 @@
   #thread:is(#b,*){flex:0 1 auto;min-height:0;gap:22px;padding:18px 2px 20px;scrollbar-gutter:stable}   /* 말과 카드 사이가 비지 않게 — 카드는 말 바로 아래 */
   @keyframes mbmUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion: no-preference){ #thread .bub{animation:mbmUp .3s ease both} #slot > .card2{animation:mbmUp .3s ease both} }
-  .bub.agent:is(#b,*){max-width:100%;padding:0 2px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border:0;box-shadow:none;font-size:15px;line-height:1.6;font-weight:500;color:var(--ink)}
-  .bub.user:is(#b,*){max-width:80%;padding:10px 18px;background:var(--bubble);color:var(--ink);border-radius:20px;font-size:15px;line-height:1.55;font-weight:500}
+  .bub.agent:is(#b,*){max-width:100%;padding:0 2px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border:0;box-shadow:none;font-size:15px;line-height:1.6;font-weight:400;color:var(--ink)}
+  .bub.user:is(#b,*){max-width:80%;padding:10px 18px;background:var(--bubble);color:var(--ink);border-radius:20px;font-size:15px;line-height:1.55;font-weight:400}
+  .bub.agent .bq{font-weight:600}   /* 12-07 사용자 「텍스트 레귤러. 중요한 거만 세미볼드」 — 대화 글은 400, 맨 앞 질문만 600 */
   /* 생각 중 — 회색 점 셋(결과표 .typing). 흐르는 보라 테두리 · 판은 걷는다 */
   .bub.think:is(#b,*){--gen1:var(--sub);--gen2:var(--border2);--gen3:var(--border2);background:none;padding:6px 2px;font-size:13px;color:var(--sub)}
   .bub.think:is(#b,*)::after{display:none}
@@ -1583,6 +1598,10 @@
   .mcard .mc-ck{border-radius:4px;border-color:var(--border2)}
   .mcard.on .mc-ck{background:var(--pri);border-color:var(--pri)}
   .mcard.on .mc-ck::after{border-color:#fff}
+  /* 12-07 사용자 「체크 아이콘 틀어짐. 네모 중앙에 잘 놓여야 함」 — 돌린 테두리(::after)는 반 픽셀씩 어긋났다 → 가운데 맞춘 SVG 체크 한 장 */
+  .mcard .mc-ck:is(#b,*){box-sizing:border-box;display:grid;place-items:center}
+  .mcard.on .mc-ck:is(#b,*){background:var(--pri) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.2l2.6 2.6L12 5.4'/%3E%3C/svg%3E") center/12px 12px no-repeat}
+  .mcard.on .mc-ck:is(#b,*)::after{display:none}
   #inspector .mcard.on{box-shadow:none;border:0}
   .mchip{border-color:var(--border);border-radius:var(--k-r-l)}
   .mchip.on{background:var(--sel);border-color:var(--pri);color:var(--brand-ink)}
@@ -1699,7 +1718,15 @@
   #tplPicker .tp-ai-st[data-state="failed"]{color:var(--danger)}
   #tplPicker #tpAiGo{display:inline-flex;align-items:center;gap:6px;height:32px;white-space:nowrap}
   #tplPicker #tpAiGo svg.ic{width:15px;height:15px;stroke-width:1.6}
+  /* 12-07 사용자 「AI 아이콘 면 아이콘으로 · 좌측 패딩이 우측보다 넓어 보이는 거 보정」 — 반짝이 채움(선 둥글게 같은 색) ·
+     그림이 viewBox 왼쪽에서 5.5/24 안쪽에서 시작해(15px 에선 약 3px) 왼쪽 여백을 12 → 9 로 줄여 눈으로 보는 좌우 여백을 맞춘다 */
+  #tplPicker #tpAiGo{padding-left:9px}
+  #tplPicker #tpAiGo svg.ic{fill:currentColor;stroke-linejoin:round}
+  #tplPicker #tpAiGo.run{padding-left:12px}   /* 생성 중(점 셋)은 점이 상자 끝까지 차므로 원래 여백 */
   #tplPicker #tpAiGo:disabled{opacity:1;background:var(--sel);color:var(--brand-ink);cursor:default}
+  #tplPicker #tpAiGo .dots3{display:none;margin-right:0}
+  #tplPicker #tpAiGo.run .dots3{display:inline-block}
+  #tplPicker #tpAiGo.run svg.ic{display:none}
   #tplPicker .tp-x{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:var(--k-r);background:transparent;color:var(--sub);cursor:default}
   #tplPicker .tp-x:hover{background:var(--hover);color:var(--ink)}
   #tplPicker .tp-x svg.ic{width:16px;height:16px;stroke-width:1.5}
@@ -1823,6 +1850,18 @@
   /* 새 캠페인 탭 = 홈 칸은 쉬고 왼쪽 바 없이 가운데 입력만 */
   body[data-newtab] header .logo:is(#b,*){background:transparent;color:var(--sub);box-shadow:none}
   body[data-newtab] header .logo:is(#b,*):hover{background:var(--hover);color:var(--ink)}
+  /* 12-07 사용자 「아이콘 버튼들 호버 효과 — 배경에 라운드 있는 박스 · 좌우 여백 잘 고려」
+     머리 줄 바탕(#f4f4f5)과 --hover(#f5f5f5)가 같아 호버 박스가 안 보였다 → 머리 줄 안에서는 글자색 8% 를 깐 둥근 박스(28×28, 둥글기 --k-r).
+     사이: 탭 줄 ↔ 첫 아이콘 6 · 아이콘끼리 4 · Claude 칩 ↔ 설정 4 · 오른쪽 끝 8 */
+  header{--hdr-hover:color-mix(in srgb,var(--ink) 8%,transparent)}
+  header :is(#tabAdd,#wsBtn,#prefBtn,#claudeChip):is(#b,*):hover,
+  header .wsmenu[open] #wsBtn:is(#b,*),header .prefmenu[open] #prefBtn:is(#b,*){background:var(--hdr-hover);color:var(--ink)}
+  header .logo:is(#b,*):hover,body[data-newtab] header .logo:is(#b,*):hover{background:var(--hdr-hover)}
+  body[data-view="home"]:not([data-newtab]) header .logo:is(#b,*):hover{background:var(--panel)}   /* 홈에 있을 땐 탭처럼 흰 칸 그대로 */
+  header #tabAdd:is(#b,*){margin-left:6px}
+  header #wsBtn:is(#b,*){margin-left:4px}
+  body[data-hasnew] header #wsBtn:is(#b,*){margin-left:6px}
+  header #prefBtn:is(#b,*){margin-left:4px}
   body[data-newtab] #sidebar:is(#b,*){display:none}
   /* 새 캠페인 탭 아이콘 = 빈 문서 */
   header .tabbar .tab[data-id="new"]::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z'/%3E%3Cpath d='M14 3v5h5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z'/%3E%3Cpath d='M14 3v5h5'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -1833,14 +1872,11 @@
   .acct > summary::-webkit-details-marker{display:none}
   .acctBtn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 6px 0 2px;border-radius:var(--k-r);cursor:default;max-width:100%}
   .acctBtn:hover,.acct[open] .acctBtn{background:var(--hover)}
-  .acctBtn .sbAva:is(#b,*){width:22px;height:22px;font-size:11px}
+  .acctBtn .sbAva:is(#b,*){width:22px;height:22px;font-size:11px;border-radius:6px}  /* 12-07 사용자 「이거도 사각 라운드로」 */
   .acctBtn b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .acctBtn .chev{width:12px;height:12px;stroke-width:2;color:var(--sub);flex:none}
   .menuPop{--m-bg:#1e1e1e;--m-ink:#fff;--m-sub:rgba(255,255,255,.55);--m-line:rgba(255,255,255,.12);--m-hover:#0d99ff}
   .acctPop{position:absolute;left:0;top:calc(100% + 4px);z-index:1000;width:232px;padding:8px 0;background:var(--m-bg);color:var(--m-ink);border-radius:var(--k-r-card);box-shadow:0 10px 32px rgba(0,0,0,.28),0 0 0 .5px rgba(0,0,0,.4)}
-  .acctTop{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 12px 10px}
-  .acctTop .sbAva.lg{width:44px;height:44px;font-size:20px}
-  .acctTop b{font-size:13px;font-weight:600}
   .acctTag{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.12);color:var(--m-ink)}
   .menuPop .mSep{height:1px;margin:6px 0;background:var(--m-line)}
   .menuPop .prefCap:is(#b,*){color:var(--m-sub);padding:4px 16px 2px}
@@ -1894,15 +1930,16 @@
   .fadebar .fadeeach:is(#b,*):hover{background:var(--hover);color:var(--ink)}
   .fadebar .fadeeach.on:is(#b,*){background:var(--sel);color:var(--brand-ink)}
   .fadebar .fadeeach svg{width:16px;height:16px}
+  /* 12-07 사용자 「원형 셋 중 맨 앞 원형은 잘 안 보임」: box-shadow 는 자기 상자(투명) 밑엔 안 그려져 0 자리 점이 가려졌다 — 점을 10·20·30 으로 밀고 상자를 -8 당겨 자리는 그대로 */
   /* 사용자 「(생각 중) 원 세 개 잘 안 보여」: 점 6px · 쉬는 점은 회색 45%, 차례인 점은 진하게(라이트·다크 둘 다 글자색 기준) · 위아래로 살짝 튐 */
-  .bub.think:is(#b,*){--dot-on:var(--ink);--dot-off:color-mix(in srgb,var(--sub) 50%,transparent);gap:10px}
-  .bub.think:is(#b,*)::before{width:6px;height:6px;margin:0 18px 0 2px;background:transparent;animation:tdot2 1.2s ease-in-out infinite}
+  .bub.think:is(#b,*){--dot-on:var(--pri);--dot-off:color-mix(in srgb,var(--pri) 35%,transparent);gap:10px}   /* 12-07 사용자 「원형 3개는 블루 컬러」 — 차례인 점 파랑, 쉬는 점 옅은 파랑 */
+  .bub.think:is(#b,*)::before{width:6px;height:6px;margin:0 28px 0 -8px;background:transparent;animation:tdot2 1.2s ease-in-out infinite}
   @keyframes tdot2{
-    0%,100%{box-shadow:0 -2px 0 0 var(--dot-on), 10px 0 0 0 var(--dot-off), 20px 0 0 0 var(--dot-off)}
-    33%{box-shadow:0 0 0 0 var(--dot-off), 10px -2px 0 0 var(--dot-on), 20px 0 0 0 var(--dot-off)}
-    66%{box-shadow:0 0 0 0 var(--dot-off), 10px 0 0 0 var(--dot-off), 20px -2px 0 0 var(--dot-on)}
+    0%,100%{box-shadow:10px -2px 0 0 var(--dot-on), 20px 0 0 0 var(--dot-off), 30px 0 0 0 var(--dot-off)}
+    33%{box-shadow:10px 0 0 0 var(--dot-off), 20px -2px 0 0 var(--dot-on), 30px 0 0 0 var(--dot-off)}
+    66%{box-shadow:10px 0 0 0 var(--dot-off), 20px 0 0 0 var(--dot-off), 30px -2px 0 0 var(--dot-on)}
   }
-  @media (prefers-reduced-motion: reduce){ .bub.think:is(#b,*)::before{animation:none;box-shadow:0 0 0 0 var(--dot-on), 10px 0 0 0 var(--dot-off), 20px 0 0 0 var(--dot-off)} }
+  @media (prefers-reduced-motion: reduce){ .bub.think:is(#b,*)::before{animation:none;box-shadow:10px 0 0 0 var(--dot-on), 20px 0 0 0 var(--dot-off), 30px 0 0 0 var(--dot-off)} }
   /* 사용자 「화살표 우측에 패딩」: 고르기 칸은 모두 같은 꺾쇠(16px)를 오른쪽 12px 안쪽에 — 글자는 꺾쇠 앞에서 멈춤 */
   :root{--sel-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23757575' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E")}
   @media (prefers-color-scheme: dark){ :root{--sel-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b3b3b3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E")} }
@@ -1917,8 +1954,8 @@
   /* 사용자 「(스타일 카드) 입력하면 덜컹거리는 것 해결」: 원인 ① 카드가 다시 그려질 때마다 올라오는 움직임이 또 돌았고 ② 위 대화가 늘 때마다 카드가 밀려 내려갔다.
      → 카드는 움직임 없이 바꿔 끼우고, 대화 칸이 남는 높이를 다 가지며 말은 아래부터 쌓는다(카드는 화면 아래 제자리 — 채팅 입력 칸처럼) */
   #slot > .card2:is(#b,*){animation:none!important}
+  /* 12-07 사용자 「대화는 맨 위에 붙어서 시작」 + 「선택하는 UI는 하단에서 나와야 함」 — 말은 위부터 쌓고(margin-top:auto 뺌), 대화 칸이 남는 높이를 가져 고르는 카드는 화면 아래 제자리. 카드 다시 그릴 때 움직임 끄기(①)는 그대로 */
   #thread:is(#b,*){flex:1 1 auto}
-  #thread > :first-child{margin-top:auto}
   .tabPeek .tp-one{position:relative;width:100%;height:100%;overflow:hidden}
   .tabPeek .tp-one iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none}
   /* 사용자 「(왼쪽 패널 접는 머리) 호버 영역이 아래와 겹치니 패딩」: 호버 칸을 판 끝까지 칠하지 않고 안쪽 라운드 칸으로(글자 자리는 그대로 16) */
@@ -2074,6 +2111,9 @@
     });
   })();
 </script>
+<link rel="stylesheet" href="calendar.css">
+<link rel="stylesheet" href="recent.css">
+<link rel="stylesheet" href="agentchat.css">   <!-- 12-07 홈 캘린더 + 비서 넛지(app/calendar.js) -->
 </head>
 <body data-view="home">
 <header>
@@ -2093,18 +2133,15 @@
   <button class="hbtn pri" id="approveAll" style="display:none">전체 승인</button>
   <button class="hbtn icon" id="keyBtn" style="display:none" aria-hidden="true" tabindex="-1" aria-label="환경 설정" title="환경 설정"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/></svg></button>
   <!-- 12-04 사용자 「환경설정 아이콘만 끝에 — 드롭박스로 다크·라이트」 -->
-  <details class="prefmenu" id="prefMenu">
-    <summary class="hbtn icon" id="prefBtn" aria-label="환경 설정" title="환경 설정"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></summary>
-    <div class="prefPop" role="menu" aria-label="환경 설정"><div class="prefCap">화면 테마</div><button type="button" class="prefItem" role="menuitemradio" aria-checked="false" data-theme-pick="system"><svg class="ic ck" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>시스템 설정 따름</span></button><button type="button" class="prefItem" role="menuitemradio" aria-checked="false" data-theme-pick="light"><svg class="ic ck" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>라이트</span></button><button type="button" class="prefItem" role="menuitemradio" aria-checked="false" data-theme-pick="dark"><svg class="ic ck" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>다크</span></button></div>
-  </details>
+  <!-- 12-07 사용자 「gnb 에서 이건 빼도 될 듯」 — 환경 설정(테마) 버튼 삭제. 테마는 사이드바 「Marketing Agent」 메뉴에 같은 항목이 있다 -->
 </header>
 
 <main id="shell">
   <div id="home">
     <aside id="sidebar">
       <!-- 12-04 사용자 「홈 좌측도 피그마처럼」: 피그마 파일 브라우저 사이드바 문법 — 머리(앱) · 검색 · 메뉴(최근 · 새 캠페인) · 접히는 「내 캠페인」 -->
-      <div class="sbHead"><details class="acct" id="acctMenu"><summary class="acctBtn" aria-label="Marketing Agent 메뉴"><span class="sbAva" aria-hidden="true">M</span><b>Marketing Agent</b><svg class="ic chev" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></summary><div class="acctPop menuPop" role="menu" aria-label="Marketing Agent"><div class="acctTop"><span class="sbAva lg" aria-hidden="true">M</span><b>Marketing Agent</b></div><div class="mSep"></div><button type="button" class="prefItem" role="menuitem" data-acct="new"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>새 캠페인</span></button><button type="button" class="prefItem" role="menuitem" data-acct="folder"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg><span>새 폴더</span></button><div class="mSep"></div><div class="prefCap">화면 테마</div><button type="button" class="prefItem" role="menuitemradio" aria-checked="false" data-theme-pick="system"><svg class="ic ck" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>시스템 설정 따름</span></button><button type="button" class="prefItem" role="menuitemradio" aria-checked="false" data-theme-pick="light"><svg class="ic ck" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>라이트</span></button><button type="button" class="prefItem" role="menuitemradio" aria-checked="false" data-theme-pick="dark"><svg class="ic ck" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>다크</span></button><div class="mSep"></div><button type="button" class="prefItem" role="menuitem" data-acct="claude"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5l3 1.8"/></svg><span>Claude 연결 상태</span></button></div></details></div>
-      <div class="search"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:16px;height:16px"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="searchIn" placeholder="자산 검색 — 예: 작년 서울 배너" aria-label="자산 검색"></div>
+      <div class="sbHead"><details class="acct" id="acctMenu"><summary class="acctBtn" aria-label="Marketing Agent 메뉴"><span class="sbAva" aria-hidden="true">M</span><b>Marketing Agent</b><svg class="ic chev" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></summary><div class="acctPop menuPop" role="menu" aria-label="Marketing Agent"><button type="button" class="prefItem" role="menuitem" data-acct="new"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>새 캠페인</span></button><button type="button" class="prefItem" role="menuitem" data-acct="folder"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg><span>새 폴더</span></button><div class="mSep"></div><div class="prefCap">화면 테마</div><button type="button" class="prefItem" role="menuitemradio" aria-checked="false" data-theme-pick="system"><svg class="ic ck" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>시스템 설정 따름</span></button><button type="button" class="prefItem" role="menuitemradio" aria-checked="false" data-theme-pick="light"><svg class="ic ck" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>라이트</span></button><button type="button" class="prefItem" role="menuitemradio" aria-checked="false" data-theme-pick="dark"><svg class="ic ck" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>다크</span></button><div class="mSep"></div><button type="button" class="prefItem" role="menuitem" data-acct="claude"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5l3 1.8"/></svg><span>Claude 연결 상태</span></button></div></details></div>
+      <div class="search"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" style="width:16px;height:16px"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="searchIn" placeholder="캠페인을 검색하세요" aria-label="캠페인 검색"></div>
       <div class="qchips" id="qchips"></div>
       <nav class="sbNav" aria-label="홈 메뉴">
         <button type="button" class="sbItem on" id="sbRecent" aria-current="page"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>최근</button>
@@ -2113,6 +2150,7 @@
       <div class="grp"><button type="button" class="sbFold" id="sbFold" aria-expanded="true" aria-controls="campList"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>내 캠페인</button><button type="button" class="gbtn" id="newFolderBtn" aria-label="새 폴더 만들기"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>새 폴더</button></div>
       <div id="campList"></div>
       <div id="campEmpty">승인 완료한 캠페인이 여기에 쌓입니다.<br>과거 자산 재사용의 진입점입니다.</div>
+      <p class="sbFoot">Powered by ExD TF</p>
     </aside>
     <section id="hero">
       <h1>어떤 캠페인을 시작할까요?</h1>
@@ -2147,7 +2185,7 @@
     <aside id="inspector" aria-label="디자인"></aside>
     <div id="boardCtl" role="toolbar" aria-label="캔버스 도구">
       <div class="ctlGrp" id="toolGrp"><!-- 11-10 hub 이식 5단계: 이동 V · 손 H | 이미지 I | AI -->
-        <button class="tool" id="tMove" aria-pressed="true" title="선택 V" aria-label="선택 도구 (V)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4l12 7.5-5.5 1.2L10 18z"/></svg></button><button class="tool" id="tHand" aria-pressed="false" title="손 H — 끌어서 화면 이동 (Space 누른 채 끌기도)" aria-label="손 도구 (H)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 12V6.5a1.5 1.5 0 013 0V11M11 10.5V5a1.5 1.5 0 013 0v5.5M14 10.5V6.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-.6a5 5 0 01-3.9-1.9L4 14.5a1.5 1.5 0 012.3-1.9L8 14.5"/></svg></button>
+        <button class="tool" id="tMove" aria-pressed="true" title="선택 V" aria-label="선택 도구 (V)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4l12 7.5-5.5 1.2L10 18z"/></svg></button><button class="tool" id="tHand" aria-pressed="false" title="손 H — 끌어서 화면 이동 (Space 누른 채 끌기도)" aria-label="손 도구 (H)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 12V6.5a1.5 1.5 0 013 0V11M11 10.5V5a1.5 1.5 0 013 0v5.5M14 10.5V6.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-.6a5 5 0 01-3.9-1.9L4 14.5a1.5 1.5 0 012.3-1.9L8 14.5"/></svg></button><button class="tool" id="tAgent" aria-pressed="false" title="에이전트 ⌘J — 말로 고치기" aria-label="에이전트 대화창 (⌘J)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></button>
       </div>
       <div class="ctlGrp">
         <button id="hUndo" aria-label="되돌리기" disabled><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button id="hRedo" aria-label="다시하기" disabled><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>

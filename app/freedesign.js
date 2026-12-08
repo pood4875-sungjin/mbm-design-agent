@@ -69,7 +69,7 @@ export function briefOf(ctx) { const c = ctx?.core ?? {}; const b = {}; for (con
 let healthP = null;
 export function freeHealth(force = false) {
   if (healthP && !force) return healthP;
-  healthP = (async () => { if (!(await whenServer())) return { server: false }; try { const r = await fetch('/api/health', { cache: 'no-store' }); if (!r.ok) return { server: false }; const j = await r.json(); return { server: true, hasKey: !!j.hasKey, claudeCode: !!j.freedesign?.claudeCode, loggedIn: j.freedesign?.loggedIn ?? null, jobs: !!j.freedesign?.jobs, engines: Array.isArray(j.freedesign?.engines) ? j.freedesign.engines : null, quick: !!j.freedesign?.quick, elementEdit: !!j.elementEdit, kvEdit: !!j.kvEdit, model: j.model ?? null }; } catch { return { server: false }; } })();
+  healthP = (async () => { if (!(await whenServer())) return { server: false }; try { const r = await fetch('/api/health', { cache: 'no-store' }); if (!r.ok) return { server: false }; const j = await r.json(); return { server: true, hasKey: !!j.hasKey, claudeCode: !!j.freedesign?.claudeCode, loggedIn: j.freedesign?.loggedIn ?? null, jobs: !!j.freedesign?.jobs, engines: Array.isArray(j.freedesign?.engines) ? j.freedesign.engines : null, quick: !!j.freedesign?.quick, elementEdit: !!j.elementEdit, kvEdit: !!j.kvEdit, agentPlan: !!j.agentPlan, model: j.model ?? null }; } catch { return { server: false }; } })();
   return healthP;
 }
 // 서버가 쓸 수 있다고 한 엔진(11-09 계약: /api/health freedesign.engines — API 키 경로는 FREEDESIGN_API=1 일 때만 오른다). 옛 서버(engines 없음)는 claudeCode·hasKey 로 추정
@@ -447,7 +447,7 @@ export function createFreeDesign(D) {
   function jobBadge(a) {
     const c = D.state.campaign; if (!c || !a) return '';
     const mine = loadJobs().filter(j => j.campaignId === c.id && j.specKey === keyOf(a)); const j = mine[mine.length - 1]; if (!j) return '';
-    if (j.status === 'queued' || j.status === 'running') return `<span class="aijob running" role="status">AI 생성 중 · ${minutes(j.elapsedMs)}분째${j.position ? ` · 대기 ${j.position}` : ''}</span>`;
+    if (j.status === 'queued' || j.status === 'running') return `<span class="aijob running" role="status"><i class="dots3" aria-hidden="true"></i>AI 생성 중 · ${minutes(j.elapsedMs)}분째${j.position ? ` · 대기 ${j.position}` : ''}</span>`;
     if (j.status === 'done' || j.status === 'ready') return j.count ? `<button type="button" class="aijob done" title="다른 시안 보기 맨 앞에 있어요">AI 제안 ${j.count}개 도착 — 다른 시안 보기</button>` : `<span class="aijob failed" title="${D.escH((j.bad ?? []).join('\n'))}">AI 제안 형식 문제</span>`;
     if (j.status === 'failed') return `<span class="aijob failed" title="${D.escH(j.error ?? '')}">실패: ${D.escH(String(j.error ?? '').slice(0, 60))}</span>`;
     return '';

@@ -138,7 +138,7 @@ export function checkAdDoc(doc, { kvMeta = null, debug = false } = {}) {
   }
 
   // 6. 알약 넘침
-  for (const ch of root.querySelectorAll('[data-chip]')) { const r = R(ch); if (r.x + r.w > frame.w - 2) { push('chip-overflow', '라벨 알약이 오른쪽 밖으로'); break; } }
+  for (const ch of root.querySelectorAll('[data-chip]')) { const r = R(ch); if (r.x + r.w > frame.w - 2) { push('chip-overflow', '라벨 태그가 오른쪽 밖으로'); break; } }
 
   // 7. 해상도(참고, 10-09 데스크탑: 236~600px 핀터레스트 그림) — 그림을 원본의 2배 넘게 키워 그리면 흐리다. 로고는 원본보다 크게 그리면(파비콘 16~48px) 뭉갠다.
   //    규칙 탓이 아니라 그림 탓이라 경고(warn) 대신 참고(info) — 디자이너에게 원본을 다시 받으라는 신호

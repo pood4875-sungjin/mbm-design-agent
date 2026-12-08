@@ -1,0 +1,222 @@
+/* 12-07 홈 캘린더 + AI 비서(app/calendar.js) — 색은 피그마 UI3 토큰(--ink·--sub·--panel·--border·--hover·--pri…) 그대로,
+   라운드·동작은 구글 캘린더 참고(사용자 「컬러톤은 유지하지만 라운드값이나 기능적으로 참고」): 알약 버튼 · 둥근 카드(20) · 막대 4 · 스트록 대신 면·그림자.
+   여백 원칙(사용자 「패딩 검수 · 아이콘 넣을 때 특히」): 아이콘 16 · 아이콘 버튼 32 정사각 · 아이콘+글자 버튼은 아이콘 쪽 12 / 글자 쪽 16 / 사이 6 · 칸 글자 왼쪽 12 */
+.sbBadge{margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--pri);color:var(--on-pri);font-size:11px;font-weight:600;line-height:18px;text-align:center}
+.sbBadge[hidden]{display:none}
+
+/* 종류 색 — 막대는 채움, 점 일정은 점만 */
+.k-apply{--ev:#0d99ff}
+.k-deliver{--ev:#f24822}
+.k-meeting{--ev:#9747ff}
+.k-etc{--ev:#757575}
+
+/* ── 공통 버튼 ── */
+.calPill{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border:1px solid var(--border2);border-radius:999px;background:var(--panel);color:var(--ink);font:inherit;font-size:13px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer}
+.calPill:hover{background:var(--hover)}
+.calPill[hidden],#calPop .qTime[hidden]{display:none}
+.calPill:has(> svg.ic){padding-left:12px}
+.calPill svg.ic{width:16px;height:16px;flex:none}
+.calPill.pri{border-color:transparent;background:var(--pri);color:var(--on-pri);font-weight:600}
+.calPill.pri:hover{background:var(--btn-pri-hover,var(--pri))}
+.calPill.sm{height:28px;padding:0 12px;font-size:12px}
+.calPill.sm:has(> svg.ic){padding-left:8px}
+.calPill.ghost{border-color:transparent;background:transparent;color:var(--sub)}
+.calPill.ghost:hover{background:var(--hover);color:var(--ink)}
+.calPill.on{border-color:transparent;background:var(--sel);color:var(--brand-ink,var(--pri))}
+.calIco{display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--sub);cursor:pointer;flex:none}
+.calIco:hover{background:var(--hover);color:var(--ink)}
+.calIco svg.ic{width:18px;height:18px}
+.calText{height:36px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--brand-ink,var(--pri));font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.calText:hover{background:var(--sel)}
+
+/* ── AI 비서 머리(ga 가운데 + 이름 알약) · 말 카드 — 사용자 「그냥 ga 센터에 이렇게 넣어줘」(채팅 피드 참고 캡처) ── */
+.gaFeed{display:flex;flex-direction:column;align-items:stretch;gap:0}
+.gaTime{margin:16px 0 10px;text-align:center;font-size:12px;color:var(--sub)}
+.gaFeed .gaTime:first-child{margin-top:0}
+.gaCard{padding:20px 24px;border-radius:24px;background:var(--bubble,var(--soft));color:var(--ink);font-size:14px;line-height:1.6}
+.gaCard p{margin:0;word-break:keep-all}
+.gaCard p.urgent::before{content:'';display:inline-block;width:6px;height:6px;margin:0 8px 2px 0;border-radius:999px;background:var(--danger);vertical-align:middle}
+.gaCard.calm{color:var(--sub)}
+.gaAct{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+
+/* 홈 — 제목 위 가운데 */
+
+/* ── 캘린더 화면 ── */
+#hero[hidden]{display:none}
+#calView{flex:1;min-width:0;display:flex;gap:12px;margin-top:var(--gnb,40px);height:calc(100% - var(--gnb,40px));padding:12px 12px 12px 0;overflow:hidden;background:var(--panel)}
+#calView[hidden]{display:none}
+#calView .calMain{flex:1;min-width:0;display:flex;flex-direction:column;padding:0 0 0 20px;overflow:hidden}
+#calView .calBar{display:flex;align-items:center;gap:8px;height:48px;margin-bottom:8px}
+#calView .calNav{display:flex;align-items:center}
+#calView .calBar h2{margin:0 0 0 4px;font-size:20px;font-weight:500;letter-spacing:-.01em;color:var(--ink)}
+#calView #calAdd{margin-left:auto}
+
+/* 달력 판 — 바깥만 둥글게, 칸 사이는 가는 선 */
+#calView .calGrid{flex:1;min-height:0;display:grid;grid-template-rows:repeat(6,minmax(0,1fr));border:1px solid var(--border);border-radius:16px;overflow:hidden}
+#calView .calWkRow{position:relative;min-height:0;border-top:1px solid var(--border)}
+#calView .calWkRow:first-child{border-top:0}
+#calView .calCells{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+#calView .calDay{display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:6px;border-left:1px solid var(--border);cursor:default}
+#calView .calDay:first-child{border-left:0}
+#calView .calDay.sel{background:color-mix(in srgb,var(--pri) 10%,transparent)}
+#calView .calWd{font-size:11px;font-weight:500;color:var(--sub);line-height:16px}
+#calView .calNum{min-width:24px;height:24px;padding:0 6px;border-radius:999px;font-size:12px;font-weight:500;line-height:24px;text-align:center;color:var(--ink)}
+#calView .calDay.out .calNum{color:var(--sub);opacity:.7}
+#calView .calDay.today .calNum{background:var(--pri);color:var(--on-pri);font-weight:600}
+#calView .calLanes{position:absolute;left:0;right:0;top:34px;bottom:4px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(var(--maxl,4),22px);row-gap:2px;align-content:start;pointer-events:none}
+#calView .calWkRow.first .calLanes{top:52px}
+#calView .calEv,#calPop .calEv{pointer-events:auto;display:flex;align-items:center;gap:6px;min-width:0;height:22px;margin:0 4px;padding:0 8px;border:0;border-radius:4px;background:transparent;color:var(--ink);font:inherit;font-size:12px;line-height:22px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#calView .calEv.bar,#calPop .calEv.bar{display:block;background:var(--ev);color:#fff;font-weight:500}
+#calView .calEv.cutL{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}
+#calView .calEv.cutR{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
+#calView .calEv.dot:hover,#calPop .calEv.dot:hover{background:var(--hover)}
+#calView .calEv.bar:hover,#calPop .calEv.bar:hover{filter:brightness(.94)}
+#calView .calEv.dot i,#calPop .calEv.dot i{flex:none;width:8px;height:8px;border-radius:999px;background:var(--ev)}
+#calView .calEv.done,#calPop .calEv.done{opacity:.45;text-decoration:line-through}
+#calView .calEv.draft{opacity:.85;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+#calView .calMore{pointer-events:auto;height:22px;margin:0 4px;padding:0 8px;border:0;border-radius:4px;background:transparent;color:var(--ink);font:inherit;font-size:12px;font-weight:500;text-align:left;cursor:pointer}
+#calView .calMore:hover{background:var(--hover)}
+#calView .calLegend{display:flex;gap:16px;height:32px;align-items:center;font-size:11px;color:var(--sub)}
+#calView .calLegend span{display:inline-flex;align-items:center;gap:6px}
+#calView .calLegend i{width:8px;height:8px;border-radius:2px;background:var(--ev)}
+
+/* 오른쪽 칸 — 선 없이(사용자 「우측에 스트록 있고 그런 건 없애 주고」), ga 가운데 + 말 카드 + 일정 목록 */
+#calView .calSide{width:320px;flex:none;padding:6px 4px 16px 8px;overflow:auto;display:flex;flex-direction:column;gap:0} /* 위 줄 = 오늘·일정 버튼 위 줄(12-07 「상단 라인 맞춰줘」) */
+#calView .calSide .gaCard{padding:16px 20px;border-radius:20px;font-size:13px}
+#calView .calListHead{display:flex;align-items:center;gap:4px;height:32px;margin:20px 0 4px;padding:0 4px 0 12px;font-size:12px;color:var(--ink)}
+#calView .calListHead b{margin-right:auto;font-weight:600}
+#calView .calList{display:flex;flex-direction:column;gap:2px}
+#calView .calRow{display:grid;grid-template-columns:8px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;row-gap:2px;align-items:center;width:100%;padding:8px 12px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+#calView .calRow:hover{background:var(--hover)}
+#calView .calRow i{grid-row:1 / 3;width:8px;height:8px;border-radius:2px;background:var(--ev)}
+#calView .calRow .t{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#calView .calRow .d{grid-column:2;font-size:11px;color:var(--sub)}
+#calView .calRow .b{grid-row:1 / 3;grid-column:3;font-size:11px;font-weight:600;color:var(--sub)}
+#calView .calRow.done{opacity:.5}
+#calView .calEmpty{font-size:12px;color:var(--sub);margin:4px 12px}
+
+/* ── 떠 있는 카드(일정 카드 · 빠른 만들기 · 하루 목록) — 구글처럼 크게 둥글고 그림자만.
+   좌우 여백은 똑같이 24(사용자 「좌우 여백 동일하게」) — 안쪽 줄은 따로 들여 쓰지 않는다. 아이콘 줄 = 아이콘 16 + 사이 16 */
+#calPop{position:fixed;z-index:60;box-sizing:border-box;width:400px;max-width:calc(100vw - 24px);padding:20px 24px;border-radius:20px;background:var(--panel);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.08)}
+#calPop[hidden]{display:none}
+#calPop .pTools{display:flex;justify-content:flex-end;gap:2px;height:32px;margin-right:-8px}
+#calPop .pHead{display:grid;grid-template-columns:16px 1fr;column-gap:16px;padding:4px 0 12px}
+#calPop .pHead i{width:14px;height:14px;margin:7px 0 0 1px;border-radius:4px;background:var(--ev)}
+#calPop h3{margin:0;font-size:20px;font-weight:500;line-height:1.4;word-break:keep-all}
+#calPop .pHead p{margin:4px 0 0;font-size:13px;color:var(--sub)}
+#calPop .pLine{display:grid;grid-template-columns:16px 1fr;column-gap:16px;align-items:start;padding:8px 0;font-size:13px;line-height:20px}
+#calPop .pLine > svg.ic{width:16px;height:16px;margin-top:2px;color:var(--sub)}
+#calPop .pLine small{display:block;font-size:12px;color:var(--sub)}
+#calPop .pFoot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 0 0}
+#calPop .calErr{margin:4px 0 0;padding:0;font-size:12px;color:var(--danger)}
+#calPop .calErr:empty{display:none}
+/* 빠른 만들기 — 위: 종류(타이틀 앞, 사용자 「접수 기간 소재 전달 저런 건 타이틀 앞에」) + 닫기 · 제목 · 날짜 줄 · 아래 버튼 */
+/* 12-07 사용자 「타이틀 > 항목 선택 > 기간 순으로 · 항목 선택은 저(세그먼트) 디자인 말고」 — 제목 줄(닫기 옆) 아래 종류 칩(색 점 + 이름). 고르면 그 종류 색으로 옅게 채움 */
+#calPop .qTop{display:flex;align-items:center;gap:8px;margin:0 -8px 12px 0}
+#calPop .qKinds{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+#calPop .qKind{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px 0 10px;border:1px solid var(--border2);border-radius:999px;background:var(--panel);color:var(--sub);font:inherit;font-size:12px;font-weight:500;cursor:pointer}
+#calPop .qKind i{width:8px;height:8px;border-radius:50%;background:var(--ev);flex:none}
+#calPop .qKind:hover{background:var(--hover);color:var(--ink)}
+#calPop .qKind.on{border-color:var(--ev);background:color-mix(in srgb,var(--ev) 10%,var(--panel));color:var(--ink);font-weight:600}
+#calPop .qTitle{display:block;box-sizing:border-box;flex:1;min-width:0;height:40px;margin:0;padding:0;border:0;border-bottom:1px solid var(--border2);border-radius:0;background:transparent;color:var(--ink);font:inherit;font-size:20px;outline:0}
+#calPop .qTitle:focus{border-bottom:2px solid var(--pri)}
+#calPop.pQuick .pLine{align-items:center;min-height:36px;padding:4px 0}
+#calPop.pQuick .pLine > svg.ic{margin-top:0}
+#calPop .qWhen{display:flex;align-items:center;gap:8px;min-height:32px;flex-wrap:wrap}
+#calPop .qRange{flex:1;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:2px;margin-left:-8px}   /* 날짜 칩 안쪽 8 만큼 당겨 날짜 글자가 아이콘 줄 글자 자리에 */
+#calPop .qRange i{font-style:normal;color:var(--sub);padding:0 2px}
+#calPop .qDate{position:relative;display:inline-flex;border:0;background:transparent;color:inherit;font:inherit;align-items:center;height:32px;padding:0 8px;border-radius:8px;cursor:pointer;white-space:nowrap}
+#calPop .qDate:hover{background:var(--hover)}
+#calPop .qDate[aria-expanded=true],#calPop .qDate:focus-visible{outline:0;background:var(--sel);color:var(--brand-ink,var(--pri))}
+#calPop .qTime{display:inline-flex;align-items:center;height:32px;padding:0 10px;border:0;border-radius:8px;background:var(--field-bg,var(--soft));color:var(--ink);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
+#calPop .qTime:hover{background:var(--hover)}
+#calPop .qTime[aria-expanded=true],#calPop .qTime:focus-visible{outline:0;background:var(--sel);color:var(--brand-ink,var(--pri))}
+/* 하루 목록(N개 더보기) */
+#calPop.pDay{width:240px}
+#calPop .dHead{display:flex;flex-direction:column;align-items:center;gap:2px;margin:-28px 0 8px}
+#calPop .dHead span{font-size:11px;font-weight:500;color:var(--sub)}
+#calPop .dHead b{font-size:24px;font-weight:500}
+#calPop .dList{display:flex;flex-direction:column;gap:2px;margin:0 -8px}
+#calPop .dList .calEv{margin:0}
+
+/* ── 「옵션 더보기」 창 — 칸은 모두 높이 40 · 글자 왼쪽 12 · 오른쪽 아이콘(달력·시계·화살표) 오른쪽 12 ── */
+#calDlg{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100vh - 32px);border:0;padding:0;border-radius:20px;background:var(--panel);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.08);width:min(460px,calc(100vw - 32px))}
+#calDlg::backdrop{background:rgba(0,0,0,.32)}
+#calDlg .calForm{display:flex;flex-direction:column;gap:12px;padding:24px}
+#calDlg h3{margin:0;font-size:18px;font-weight:500}
+#calDlg .calNote{margin:0;font-size:12px;line-height:1.5;color:var(--sub)}
+#calDlg label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--sub)}
+#calDlg :is(input:not([type=checkbox]),select,textarea){box-sizing:border-box;width:100%;height:40px;margin:0;padding:0 12px;border:1px solid transparent;border-radius:8px;background-color:var(--field-bg,var(--soft));color:var(--ink);font:inherit;font-size:14px;line-height:normal;outline:0}
+#calDlg select{-webkit-appearance:none;appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23757575' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:16px 16px}
+#calDlg input::-webkit-calendar-picker-indicator{margin:0 0 0 8px;padding:0;width:16px;height:16px;opacity:.6;cursor:pointer}
+#calDlg input::-webkit-datetime-edit,#calDlg input::-webkit-datetime-edit-fields-wrapper{padding:0}
+#calDlg .calForm textarea{height:auto;min-height:72px;padding:10px 12px;line-height:20px;resize:vertical}   /* .calForm 으로 위 공통 칸 규칙(padding 0 12)보다 세게 — 메모 자리표시가 위에 붙던 것(사용자) */
+#calDlg textarea::placeholder,#calDlg input::placeholder{color:var(--field-ph,#b3b3b3)}
+#calDlg :is(input,select,textarea):hover{border-color:var(--field-line-hover,var(--border))}
+#calDlg :is(input,select,textarea):focus{background-color:var(--field-bg-focus,var(--panel));border-color:var(--field-line-focus,var(--focus))}
+#calDlg .calTwo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#calDlg .calChk{flex-direction:row;align-items:center;gap:8px;align-self:flex-start;height:24px;padding:0 4px 0 0;font-size:13px;line-height:24px;color:var(--ink);cursor:pointer}
+/* 체크 상자 — 16 정사각 · 글자 가운데 줄에 맞춤(사용자 「끝낸 일정과 앞에 체크박스도 정렬」) */
+#calDlg .calChk input{-webkit-appearance:none;appearance:none;box-sizing:border-box;flex:none;width:16px;height:16px;margin:0;border:1.5px solid var(--border2);border-radius:4px;background:var(--panel) center/12px 12px no-repeat;cursor:pointer}
+#calDlg .calChk input:hover{border-color:var(--sub)}
+#calDlg .calChk input:checked{border-color:var(--pri);background-color:var(--pri);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+#calDlg .calChk input:focus-visible{outline:2px solid var(--ring,var(--focus));outline-offset:2px}
+#calDlg .calErr{margin:0;font-size:12px;color:var(--danger)}
+#calDlg .calErr:empty{display:none}
+#calDlg .calBtns{display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}
+#calDlg .calBtns .sp{flex:1}
+/* 12-07 사용자 「삭제도 라인 있는 버튼」 — 취소와 같은 테두리 알약, 글자만 빨강 */
+#calDlg .calBtns .calPill.danger{border-color:var(--border2);background:var(--panel);color:var(--danger)}
+#calDlg .calBtns .calPill.danger:hover{border-color:color-mix(in srgb,var(--danger) 40%,var(--border2));background:color-mix(in srgb,var(--danger) 6%,var(--panel));color:var(--danger)}
+
+@media (max-width:900px){#calView{flex-direction:column;overflow:auto;padding:12px}#calView .calMain{padding:0;min-height:560px}#calView .calSide{width:auto}}
+
+/* 12-07 날짜 고르기 달력(app/datepick.js) — 사용자 「드롭되는 피커도 디자인 넣어줘」 */
+#calPick{position:fixed;z-index:1001;box-sizing:border-box;width:280px;padding:12px 12px 8px;border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 8px 28px rgba(0,0,0,.16),0 0 0 1px var(--border);font-size:13px;animation:pkIn .12s ease-out}
+@keyframes pkIn{from{opacity:0;transform:translateY(-4px)}}
+#calPick .pkHead{display:flex;align-items:center;justify-content:space-between;height:32px;padding:0 0 0 8px;margin-bottom:4px}
+#calPick .pkHead b{font-size:14px;font-weight:600}
+#calPick .pkHead span{display:flex;gap:2px}
+#calPick .pkGrid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
+#calPick .pkGrid i{display:grid;place-items:center;height:28px;font-style:normal;font-size:11px;color:var(--sub)}
+#calPick .pkDay{position:relative;display:grid;place-items:center;height:32px;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer;isolation:isolate}
+#calPick .pkDay::after{content:'';position:absolute;z-index:-1;width:32px;height:32px;border-radius:999px}
+#calPick .pkDay:hover::after{background:var(--hover)}
+#calPick .pkDay:focus-visible{outline:0}
+#calPick .pkDay:focus-visible::after{box-shadow:0 0 0 2px var(--pri)}
+#calPick .pkDay.out{color:var(--sub);opacity:.55}
+#calPick .pkDay.today{color:var(--pri);font-weight:600}
+#calPick .pkDay.in{background:var(--sel)}
+#calPick .pkDay.rs{border-radius:999px 0 0 999px}
+#calPick .pkDay.re{border-radius:0 999px 999px 0}
+#calPick .pkDay.on{color:var(--on-pri,#fff);font-weight:600}
+#calPick .pkDay.on::after{background:var(--pri)}
+#calPick .pkFoot{display:flex;justify-content:flex-end;padding-top:4px}
+#calDlg .calFld{display:flex;flex-direction:column;gap:6px}
+#calDlg .calFld > span{font-size:12px;color:var(--sub)}
+#calDlg .dDate{display:flex;align-items:center;box-sizing:border-box;width:100%;height:40px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--field-bg,transparent);color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+#calDlg .dDate:hover{border-color:var(--border2)}
+#calDlg .dDate[aria-expanded=true],#calDlg .dDate:focus-visible{outline:0;border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
+/* 12-07 막대 끌어 옮기기 — 잡은 막대는 흐리게, 놓을 자리는 칸 선택색 */
+#calView .calGrid.moving,#calView .calGrid.moving *{cursor:grabbing!important;user-select:none}
+#calView .calEv.lift{opacity:.45}
+#calView .calEv.press{filter:brightness(.92)}
+#calView .calGhost{position:fixed;left:0;top:0;z-index:1002;margin:0;pointer-events:none;border-radius:6px;box-shadow:0 10px 24px rgba(0,0,0,.22),0 2px 6px rgba(0,0,0,.14);opacity:.96;transition:none;will-change:transform}
+/* 12-07 빠른 만들기 제목에서 날짜 읽음 표시 */
+#calPop .qFound{margin:0 0 0 32px;font-size:12px;line-height:18px;color:var(--pri)}
+#calPop .qFound[hidden]{display:none}
+/* 12-07 캠페인 일정 — 만든 캠페인의 접수 기간 모음(지난 것은 흐리게, 날짜 없는 것은 빈 네모) */
+#calView .calListHead b{display:inline-flex;align-items:center;gap:6px}
+#calView .calListHead .calCnt{display:inline-grid;place-items:center;min-width:20px;height:18px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:var(--seg-track,var(--hover));color:var(--sub);font-size:11px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}   /* 12-07 「숫자는 타이틀 옆에 · 배경 라운드 · 칩처럼 작게」 */
+#calView .calRow.past .t,#calView .calRow.past .d{color:var(--sub)}
+#calView .calRow.past i{opacity:.45}
+#calView .calRow.none i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ev)}
+#calView .calRow.none .d{white-space:normal}
+
+/* 12-07 사용자 「이거도 디자인 넣어줘」(기본 시각 고르기) — 날짜 피커와 같은 카드, 30분 간격 한 줄 목록 */
+#calPick.tp{width:auto;max-height:264px;padding:6px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#calPick .tpOpt{display:flex;align-items:center;width:100%;height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-variant-numeric:tabular-nums;text-align:left;white-space:nowrap;cursor:pointer}
+#calPick .tpOpt:hover{background:var(--hover)}
+#calPick .tpOpt:focus-visible{outline:0;box-shadow:inset 0 0 0 2px var(--pri)}
+#calPick .tpOpt.none{color:var(--sub)}
+#calPick .tpOpt.on{background:var(--sel);color:var(--brand-ink,var(--pri));font-weight:600}

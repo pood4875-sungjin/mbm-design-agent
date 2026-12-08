@@ -194,7 +194,7 @@ export const RULES = [
       return { expect: `이동 ≤ ${pct(lim)}(가로·세로 각각)`, actual: parts.map(([k, p]) => `${NM[k]} ${sgn(p.dx)} · ${sgn(p.dy)}${p.scale && p.scale !== 1 ? ` ×${p.scale}` : ''}`).join(' / '), ok: !bad.length, note: bad.length ? `가이드 배치에서 벗어남(직접 수정): ${bad.map(([k]) => NM[k]).join('·')}` : '' }; } },
   // ── 지면 ──
   { id: 'kvMood', group: '지면', name: '분위기 있는 KV 배경 > 브랜드 지면', source: 'canon.kvMood',
-    text: '어두운 사진·채도 있는 그라데이션 변·누끼 원본 바탕은 그 색이 지면(kv-mood) — 브랜드는 로고·알약으로',
+    text: '어두운 사진·채도 있는 그라데이션 변·누끼 원본 바탕은 그 색이 지면(kv-mood) — 브랜드는 로고·태그로',
     when: C => { if (!C.trace?.field || C.trace.gate?.photoFull || C.trace.gate?.textureFull || C.trace.gate?.roomFull || C.trace.gate?.transparent) return false; const facing = C.trace.place?.objectSide === 'bottom' ? 'top' : 'left'; const e = C.meta?.field?.edges?.[facing]; return !!moodStops({ kvMeta: C.meta }, e, C.meta?.field); },
     eval: C => { const facing = C.trace.place?.objectSide === 'bottom' ? 'top' : 'left'; const e = C.meta?.field?.edges?.[facing]; const ms = moodStops({ kvMeta: C.meta }, e, C.meta.field); const src = C.trace.field.source;
       if (src === 'kv-edge' || src === 'manual') return { expect: ms.source, actual: src, ok: null, note: '그림 변이 평평해 가장자리 색이 먼저(kv-edge) — 해당 없음' };
@@ -352,8 +352,8 @@ export const RULES = [
   { id: 'check.textClipped', group: '검수', name: '글자 잘림', source: 'core/adcheck.js',
     text: '글자가 잘리거나 지면 밖으로 나가지 않는다', when: C => textsOf(C).length > 0,
     eval: C => { const w = warn(C, 'text-clipped'); return { expect: '없음', actual: w ? w.msg : '없음', ok: !w }; } },
-  { id: 'check.chipOverflow', group: '검수', name: '알약 넘침', source: 'core/adcheck.js',
-    text: '라벨 알약이 지면 오른쪽 밖으로 나가지 않는다', when: C => (C.m?.chips ?? 0) > 0,
+  { id: 'check.chipOverflow', group: '검수', name: '태그 넘침', source: 'core/adcheck.js',
+    text: '라벨 태그가 지면 오른쪽 밖으로 나가지 않는다', when: C => (C.m?.chips ?? 0) > 0,
     eval: C => { const w = warn(C, 'chip-overflow'); return { expect: '없음', actual: w ? w.msg : '없음', ok: !w }; } },
   { id: 'maxUpscale', group: '검수', name: '키우기 상한', source: 'canon.maxUpscale',
     text: '누끼는 원본의 1.5배, 바탕 있는 그림은 2배 넘게 키우지 않는다(넘으면 흐림 — 그림 탓)',
