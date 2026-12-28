@@ -12,11 +12,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanAiSlots } from '../core/aislots.js';
 import { runClaudeCode } from './freedesign.js';
+import { claudeCmd } from './platform.js';   // 12-14 Windows: claude.exe / npm cli.js 찾기
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CACHE_FILE = path.resolve(HERE, '../ref/learned/cases/_out/kvjudge-cache.json');   // _out 은 git 밖
 const ccEnv = () => { const env = { ...process.env }; delete env.CLAUDECODE; return env; };
-const run = (args, timeout = 15000) => new Promise(res => execFile('claude', args, { env: ccEnv(), timeout }, (err, out, se) => res({ err, out: String(out ?? ''), se: String(se ?? '') })));
+const run = (args, timeout = 15000) => new Promise(res => execFile(...claudeCmd(args), { env: ccEnv(), timeout }, (err, out, se) => res({ err, out: String(out ?? ''), se: String(se ?? '') })));
 
 export async function claudeStatus() {
   const v = await run(['--version']);
@@ -31,7 +32,7 @@ const LOGIN = { state: 'idle', child: null, out: '', url: null, at: 0 };
 export function startLogin() {
   if (LOGIN.child && LOGIN.state === 'waiting') return { state: LOGIN.state, url: LOGIN.url };
   LOGIN.state = 'waiting'; LOGIN.out = ''; LOGIN.url = null; LOGIN.at = Date.now();
-  const child = spawn('claude', ['auth', 'login', '--claudeai'], { env: ccEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(...claudeCmd(['auth', 'login', '--claudeai']), { env: ccEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
   LOGIN.child = child;
   const grab = d => { LOGIN.out += String(d); const m = LOGIN.out.match(/https:\/\/\S+/); if (m && !LOGIN.url) LOGIN.url = m[0]; };
   child.stdout.on('data', grab); child.stderr.on('data', grab);

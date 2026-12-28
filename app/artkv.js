@@ -75,12 +75,16 @@ export function createArtKv(D) {
     const opts = [['auto', `자동${c.style.kvUse && c.style.kvUse !== 'auto' ? '(공통 따름)' : ''}`], ...(photo ? [['full', '전체에 깔기']] : []), ['part', '칸 안에']];
     const colorsOn = own ? !!a.overrides.style?.kvOwnColors : readPref();
     const why = moldWhy(D.partsOf(a), 'kv');
-    return `<section class="isec" id="iElFillSec"><h3>채움 <span class="mode">이 소재만</span>${own ? `<button type="button" class="ovr" id="iElKvReset" title="모든 소재 공통 키비주얼로 되돌리기" aria-label="이 소재 그림을 공통 키비주얼로 되돌리기">개별 ${ic('swap')}</button>` : ''}</h3>
-      <div class="fimgrow"><span class="fimgsw" style="background-image:url(${eff.keyVisual ? D.refOf(eff.keyVisual) : ''})" role="img" aria-label="${own ? '이 소재 그림' : '공통 키비주얼'}"></span>
-        <select id="iElKvUse" aria-label="그림 맞춤" ${L.use ? `disabled title="${escH(L.use)}"` : ''}>${opts.map(([k, n]) => `<option value="${k}" ${use === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
-        ${iconBtn('img', '그림 바꾸기 — 이 소재만', 'id="iElKvPick"')}</div>
+    // 12-28 노션 「[UI] 키비주얼(이미지) 편집 영역 통일」: 소재를 고른 상태도 기본 상태(오른쪽 「키비주얼」 칸)와 같은 꼴 —
+    //   제목 「키비주얼」 · 위에 「이미지 교체」(+ 지정 영역이 있으면 「자동 선택」) · 넓은 미리보기(끌어서 영역 지정, 칩 없음) · 아래 안내 한 줄. 맞춤·색 맞춤·로고 사용은 그 아래
+    const manual = !!(eff.kvMeta?.manual?.region || eff.kvMeta?.field?.manual?.region);
+    return `<section class="isec" id="iElFillSec"><h3>키비주얼 <span class="mode">이 소재만</span>${own ? `<button type="button" class="ovr" id="iElKvReset" title="모든 소재 공통 키비주얼로 되돌리기" aria-label="이 소재 그림을 공통 키비주얼로 되돌리기">개별 ${ic('swap')}</button>` : ''}</h3>
+      <div class="kvbar"><button type="button" class="btn" id="iElKvPick" title="이 소재 그림만 바꿔요">이미지 교체</button>${manual ? '<button type="button" class="btn" id="iElKvAutoSel">자동 선택</button>' : ''}</div>
       <input type="file" id="iElKvFile" accept="image/*" style="display:none">
-      ${eff.keyVisual && eff.kvMeta ? `<div class="kvthumb" id="iElKvThumb" style="width:100%;height:120px;margin-top:8px;background-image:url(${D.refOf(eff.keyVisual)})" title="끌어서 이 소재에 보여 줄 영역 지정"></div>` : ''}
+      ${eff.keyVisual ? `<div class="kvthumb" id="iElKvThumb" style="width:100%;height:${eff.kvMeta ? 170 : 76}px;background-image:url(${D.refOf(eff.keyVisual)})"></div>` : ''}
+      ${eff.keyVisual && eff.kvMeta ? `<div class="kvhint" id="iElKvHint">${manual ? '모서리를 끌어 크기를 조절하세요.' : '드래그해서 보여줄 영역을 지정할 수 있어요.'}</div>` : ''}
+      <div class="flab sub" style="margin-top:8px"><span>맞춤</span></div>
+      <select id="iElKvUse" aria-label="그림 맞춤" style="width:100%" ${L.use ? `disabled title="${escH(L.use)}"` : ''}>${opts.map(([k, n]) => `<option value="${k}" ${use === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
       ${logoKvHtml(a)}
       <label class="fchk"><input type="checkbox" id="iElKvColors" ${colorsOn ? 'checked' : ''}> 이 소재 색도 새 그림에 맞춤</label>
       <div class="fnote">${own ? '이 소재만 다른 그림이에요 · 가로형/세로형 그림은 이 소재엔 안 쓰여요' : '바꾸면 이 소재만 다른 그림이 돼요. 색은 캠페인 색 그대로(체크하면 새 그림 색)'}${why ? ' · 틀이 정한 칸이라 칸은 그대로, 그림만 바뀌어요' : ''}${L.use ? ` · ${escH(L.use)}` : ''}</div>
@@ -180,8 +184,10 @@ export function createArtKv(D) {
       q('#iElKvReset')?.addEventListener('click', () => save(a, clearArtKv(a.overrides.style), '이 소재 그림 공통으로'));
       // 이 소재에 보여 줄 영역(kvMeta.manual) — 캠페인 영역 지정과 같은 위젯, 값은 이 소재 kvMeta 사본
       const th = q('#iElKvThumb'), eff = effOf(a);
-      if (th) th.onclick = () => kvIn.click();   // 썸네일 「교체」 = 이 소재 그림 바꾸기
-      if (th && eff.kvMeta) mountKvFocus(th, { kvMeta: eff.kvMeta, onChange: m => { save(a, { ...(a.overrides.style ?? {}), kvMeta: withManual(structuredClone(eff.kvMeta), m) }, m ? '이 소재 보여 줄 영역' : '이 소재 영역 자동'); } });
+      q('#iElKvAutoSel')?.addEventListener('click', () => save(a, { ...(a.overrides.style ?? {}), kvMeta: withManual(structuredClone(eff.kvMeta), null) }, '이 소재 영역 자동'));
+      if (th && !eff.kvMeta) th.onclick = () => kvIn.click();
+      // 12-28 기본 상태와 같게 — 칩 없이(chrome:false), 영역을 잡으면 안내 문구가 바뀐다. 그림 바꾸기는 위 「이미지 교체」
+      if (th && eff.kvMeta) mountKvFocus(th, { chrome: false, onRegion: r => { const h = q('#iElKvHint'); if (h) h.textContent = r ? '모서리를 끌어 크기를 조절하세요.' : '드래그해서 보여줄 영역을 지정할 수 있어요.'; }, kvMeta: eff.kvMeta, onChange: m => { save(a, { ...(a.overrides.style ?? {}), kvMeta: withManual(structuredClone(eff.kvMeta), m) }, m ? '이 소재 보여 줄 영역' : '이 소재 영역 자동'); } });
     }
     // 채움 — 로고(원색·흰색)
     for (const [pre, k] of [['iElLogo', 'logo'], ['iElLogoLight', 'logoLight']]) {

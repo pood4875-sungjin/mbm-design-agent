@@ -8,7 +8,7 @@ import { resolveField, coverPos, cutoutCapW } from '../field.js';
 import { contrast, mix } from '../palette.js';
 import { kvTypeOf, massBand } from '../kvtypes.js';
 import { familyById, frameFor } from '../recipes.js';
-import { KV_SIZE_K } from '../editlayout.js';
+import { KV_SIZE_K, normLayout, transformCss } from '../editlayout.js';
 import { BP, blueprintOf } from '../typoaudit.js';
 import { CANON } from '../canon.js';
 
@@ -192,7 +192,9 @@ export function renderTemplate(ctx, style, spec) {
       let text = textOf(r); if (!text) continue;
       const floor = isMain ? Math.max(limits?.min ?? 0, r.fs * sf * 0.6) : Math.max(limits?.min ?? 0, Math.round(Math.sqrt(W * H) * 0.03), 11);
       const rs = style.roleScale?.[{ season: 'sub', client: 'sub', date: 'date', role: 'detail', slogan: 'detail' }[r.role] ?? 'main'] ?? 1;
-      let fs = Math.max(floor, clampFs(r.fs * sf * k * rs));
+      // 12-10 노션 「레이아웃 시안 적용 후 편집 제한 해제」: 사람이 크기를 바꾼 글자(roleScale ≠ 1)는 시안의 최대 크기·줄 수 맞춤·자동 키움을 거치지 않는다 — 시안은 처음 값만 정하고, 이후 크기는 사람 값(최소 크기만 지킨다). 넘침·겹침은 검수가 알린다
+      const userSized = rs !== 1;
+      let fs = userSized ? Math.max(limits?.min ?? 0, Math.round(r.fs * sf * rs)) : Math.max(floor, clampFs(r.fs * sf * k * rs));
       const al0 = frameAlign;
       let anchor = baseEdge;
       const avail = textRight - textLeft, minW = Math.min(avail, W * 0.45, Math.max(W * 0.3, r.w * sx));   // 칸이 좁아져 글자가 세로로 서지 않게 기준선을 안쪽으로 민다(청사진 칸이 그보다 좁으면 그 폭까지만)
@@ -210,14 +212,14 @@ export function renderTemplate(ctx, style, spec) {
       // 규정 줄 수·글자 수에 안 들면 기업명만
       if (isMain && client && hire && !headline && !hasClientRow && !r.withSeason && (wrapRows(text, floor, bw - labelW) > maxRows || (mainRule?.maxChars != null && text.split('\n').some(l => [...l.replace(/\s/g, '')].length > mainRule.maxChars)))) text = client;
       let rows = wrapRows(text, fs, bw - labelW);
-      while (fs > floor && rows > maxRows) { fs -= 1; rows = wrapRows(text, fs, bw - labelW); }
+      while (!userSized && fs > floor && rows > maxRows) { fs -= 1; rows = wrapRows(text, fs, bw - labelW); }
       // 긴 기업명이 낱말 안에서 꺾이면 먼저 줄인다(청사진의 72%까지 — typeWeak 선). 그 아래로도 안 들어가면 꺾는다(검사기 word-break → 이 안은 이 문구에 안 맞음)
-      if (isMain) { const tok = Math.max(...String(text).split(/[\s\n]+/).map(t => textWidth(t))), lo = Math.max(floor, r.fs * sf * 0.72); while (fs > lo && tok * fs > bw - labelW) fs -= 1; rows = wrapRows(text, fs, bw - labelW); }
+      if (isMain && !userSized) { const tok = Math.max(...String(text).split(/[\s\n]+/).map(t => textWidth(t))), lo = Math.max(floor, r.fs * sf * 0.72); while (fs > lo && tok * fs > bw - labelW) fs -= 1; rows = wrapRows(text, fs, bw - labelW); }
       // 알약은 한 줄에 못 들어가면 알약 없이 글자만(두 줄 알약은 청사진에 없고 제목보다 커 보인다 — 11-03 검사기 badge-h)
       let pillOn = pill;
       if (pill && !r.hash && wrapRows(text, fs, bw - labelW - pillPadX(r, fs) * 2) > 1) { pillOn = false; rows = wrapRows(text, fs, bw - labelW); const mr = Math.max(2, r.lines ?? 1); while (fs > floor && rows > mr) { fs -= 1; rows = wrapRows(text, fs, bw - labelW); } }
       // 제목은 시안 글상자 폭까지 키운다(짧은 문구가 작고 듬성해 보이지 않게). 통과 소재 상위선 + 시안의 1.35배까지
-      if (isMain && rows === parts0.length && k === 1) {
+      if (isMain && !userSized && rows === parts0.length && k === 1) {
         const line = Math.max(...text.split('\n').map(l => KO(l, fs)));
         const norm = TEMPLATE_NORMS[spec.id], cap = Math.min(fs * 1.35, norm ? norm.main[2] * 1.12 * Math.sqrt(W * H) : Infinity);
         let up = Math.min(cap, fs * Math.min(r.w * sx, bw - labelW) * 0.96 / Math.max(1, line));
@@ -366,7 +368,8 @@ export function renderTemplate(ctx, style, spec) {
       const ix = b0.ax === 'right' ? b0.r - Math.min(iw, bw0) : b0.ax === 'left' ? Math.min(b0.x, b0.r - iw) : b0.x + (bw0 - iw) / 2;   // 블리드는 지면 바깥으로만(글자 쪽으로는 안 넘친다 — 왼쪽 칸은 왼쪽 밖으로)
       const iy = b0.top ? b0.y : ((person || cut) ? Math.max(b0.y, b0.b - ih * (1 - cut)) : herd ? b0.b - ih * mb.bottom : b0.b - ih);   // 사람·흘린 사물은 머리(윗부분)를 남기고 아래를 지면 밖으로 자른다(글자 쪽으로 올라오지 않는다). 떼는 덩어리 바닥을 칸 바닥에
       kvPx0 = { x: ix, y: iy, w: iw, h: ih }; kvPx = kvPx0;
-      layers.push(`<div data-object="1"${kvCap ? ` data-kv-need="${kvCap.need}"` : ''} style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;background:url('${url}') ${Math.round(ix)}px ${Math.round(iy)}px/${Math.round(iw)}px ${Math.round(ih)}px no-repeat${kvCap ? ';--kv-capped:1' : ''}"></div>`);
+      // 12-10 노션 「레이아웃 시안 적용 후 편집 제한 해제」: 누끼 층을 지면 전체(0,0,W,H) 상자에 배경 위치로 그리면 요소 상자가 지면 전체라 옮기기·크기 조절이 안 됐다 — 그림 크기의 상자로 그린다(보이는 모습은 같다)
+      layers.push(`<div data-object="1"${kvCap ? ` data-kv-need="${kvCap.need}"` : ''} style="position:absolute;left:${Math.round(ix)}px;top:${Math.round(iy)}px;width:${Math.round(iw)}px;height:${Math.round(ih)}px;background:url('${url}') 0px 0px/100% 100% no-repeat${kvCap ? ';--kv-capped:1' : ''}"></div>`);
     } else {
       // 녹이는 구간은 글자 끝에서 시작한다. 길이는 시안 실측: 이미지의 가로 45%·세로 30%(이음 측정 중앙값 .28~.94 중 그림이 보이는 쪽)
       if (v === 'right') b0 = { x: Math.max(0, Math.min(tR - W * 0.04, W * 0.6)), y: 0, r: W, b: H };
@@ -448,6 +451,9 @@ export function renderTemplate(ctx, style, spec) {
   const unfit = typeWeak || (mainRule?.lines != null && mainPlan && mainPlan.rows > mainRule.lines) || plan.some(p => limits?.min && p.fs < limits.min) || end > H - 2 || kvMisfit || logoFail;
   const m = rowsOut.find(x => x.role === 'main');
   const trace = { v: 1, rules: [`tpl.${family.id}`], tpl: { id: family.id, name: family.name, frame: fr.id, overlap, unfit: !!unfit, align: frameAlign, sx, sy, sf, ...(kvCap ? { kvCap } : {}), rows: rowsOut, logo: logoRect, kv: kvPx ? { x: Math.round(kvPx.x), y: Math.round(kvPx.y), w: Math.round(kvPx.w), h: Math.round(kvPx.h) } : null, kvCutout: !!(hasKv && !frFull && cutout) }, fonts: { main: { px: m?.px ?? 0, lines: m?.rows ?? 0, weight: fr.rows.find(r => r.role === 'main')?.wt ?? 700 } }, copy: { main: mainFull, sub: season || null, date: dateText || null, details: roleText ? ['모집직무'] : [] }, field: { stops } };
+  // 12-10 노션 「시안 적용 후 편집 제한」: 시안 틀(style.tpl)에서도 직접 옮긴 그림(overrides.layout.kv → style.manualLayout.kv)을 듣는다 — ad.js kvWrap 과 같은 캔버스 크기 층 변형. 지면 전체 그림(data-kv-only)은 그대로
+  const manKv = normLayout(style.manualLayout)?.kv ?? null;
+  if (manKv) for (let i = 0; i < layers.length; i++) if (/^<div data-object="/.test(layers[i]) && !/data-kv-only="1"/.test(layers[i])) layers[i] = `<div data-edit="kv" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;${transformCss(manKv, W, H)}pointer-events:none">${layers[i]}</div>`;
   const tr = esc(JSON.stringify(trace)).replace(/"/g, '&quot;');
   return `<div data-ad="1" data-spec="${esc(spec.id ?? '')}" data-transparent="0" data-field-source="${esc(field.source ?? 'none')}" data-trace="${tr}" style="position:relative;width:${W}px;height:${H}px;overflow:hidden;box-sizing:border-box;background:${fieldCss};font-family:${family0};color:${fg}">
 ${layers.join('\n')}

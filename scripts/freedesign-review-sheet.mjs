@@ -33,11 +33,11 @@ const blocks = kvs.map(kv => {
   const man = MAN.find(m => m.id === kv) ?? {};
   const figs = Object.values(man.frames ?? {}).flat().map(id => path.join(ROOT, '_out/figma-1109/figma-frames', `${id}.png`)).filter(existsSync);
   const rows = runs.filter(r => r.kv === kv && r.status === 'done').map(r => {
-    const vs = (r.variants ?? []).filter(v => v.ok && !(v.regate?.length) && v.png && existsSync(v.png));
+    const vs = (r.variants ?? []).filter(v => (v.ok || v.rescued) && !(v.regate?.length) && v.png && existsSync(v.png));   // rescued: 반려됐지만 고친 게이트로 다시 재면 통과(12-07 --regate)
     hidden += (r.variants ?? []).length - vs.length; shown += vs.length;
     const cards = vs.map(v => { const key = `${kv}|${r.spec}|${v.id}`; return `<figure class="card" data-key="${esc(key)}">
       <img src="${esc(rel(v.png))}" alt="${esc(v.name)}" loading="lazy">
-      <figcaption>${esc(v.name)}</figcaption>
+      <figcaption>${esc(v.name)}${v.rescued ? ' <small>(재측정 통과 — 처음엔 측정 오류로 반려)</small>' : ''}</figcaption>
       <div class="pick">${['좋음', '보통', '별로'].map(x => `<button type="button" data-v="${x}">${x}</button>`).join('')}</div>
       <textarea placeholder="느낌·색·키비주얼·완성도… 한 줄이면 충분해요" rows="2"></textarea></figure>`; }).join('');
     const pr = prevRuns.find(x => x.kv === kv && x.spec === r.spec);

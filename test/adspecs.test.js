@@ -104,7 +104,7 @@ test('adFileNameOf: 엑셀 45행이 전부 규격에 붙고, 한 ZIP 안에서 �
   const { FILE_NAME_RULES } = await import('../core/filename-rules.js');
   const E = adSpecEntries();
   for (const id of Object.keys(FILE_NAME_RULES)) assert.ok(E[id], );
-  const fromXl = new Set(Object.values(FILE_NAME_RULES).filter(t => !/1029\*258|M통합/.test(t)));
+  const fromXl = new Set(Object.values(FILE_NAME_RULES).filter(t => !/1029\*258|M통합|디맨드젠/.test(t)));   // 12-28 디맨드젠 5종은 노션 검수 표(엑셀 밖)
   assert.equal(fromXl.size, 45, '엑셀 filename_formats 45행이 서로 다른 꼴로 다 들어 있다(구규격·M통합 네이티브 3개는 엑셀 밖)');
   const { adSpecGroups } = await import('../core/adspecs.js');
   const names = adSpecGroups(null).map(g => adFileNameOf({ client: '기업명', mediumName: g.entry.mediumName, spec: g.entry }));

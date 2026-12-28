@@ -6,10 +6,11 @@ import { whiteBacked, cutMeta } from '../../core/whitecut.js';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { rulesForSpec } from '../../server/freedesign.js';
+import { PYTHON, chromePath } from '../../server/platform.js';
 
 export const ROOT = path.resolve(path.dirname(decodeURIComponent(new URL(import.meta.url).pathname)), '../..');
 export const CASES = process.env.FREEDESIGN_CASES ? realpathSync.native(path.resolve(process.env.FREEDESIGN_CASES)) : path.join(ROOT, 'ref/learned/cases');   // 시험용 임시 장부(_out) — 고객사 이름을 장부에 넣지 않으려고. realpath.native = 디스크 표기(macOS 한글 NFD) — 손으로 친 NFC 경로면 Chrome 이 file:// 그림을 못 읽는다(11-27)
-export const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+export const CHROME = chromePath();
 const DEFAULT_FIELDS = { client: '한진정보통신', role: '클라우드 플랫폼 엔지니어', employType: '정규직', location: '서울 여의도', deadline: '2026-10-31', applyUrl: 'https://hanjin.example' };
 const mime = f => f.endsWith('.png') ? 'image/png' : f.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
 export const dataUrlOf = f => `data:${mime(f)};base64,${readFileSync(f).toString('base64')}`;
@@ -25,7 +26,7 @@ export function caseOf(caseId) {
   if (!process.env.FREEDESIGN_NO_WHITECUT && whiteBacked(meta)) {
     const cut = path.join(dir, 'kv-whitecut.png'), info = path.join(dir, 'kv-whitecut.json');
     try {
-      if (!existsSync(cut) || !existsSync(info)) writeFileSync(info, execFileSync('python3', [path.join(ROOT, 'scripts/kv-whitecut.py'), kvFile, cut]).toString().trim());
+      if (!existsSync(cut) || !existsSync(info)) writeFileSync(info, execFileSync(PYTHON, [path.join(ROOT, 'scripts/kv-whitecut.py'), kvFile, cut]).toString().trim());
       meta2 = cutMeta(meta, JSON.parse(readFileSync(info, 'utf8'))); kvFile = cut;
     } catch {}
   }

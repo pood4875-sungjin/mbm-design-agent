@@ -50,7 +50,8 @@ export const CANON = {
   // 로고는 메인보다 작게 — 폭 ≤ 메인 글자 크기 × 2.4 (디자이너 1.3~2.4, 중앙 1.9), 그리고 ≤ 캔버스 폭 × 12%(세로 띠 160·300 폭은 25%)
   logoCap: { perMainPx: 2.4, wRatio: 0.12, wRatioTower: 0.25 },
   // 12-02 로고 하한(AI 시안 판정 11-25 「로고 너무 작아서 안 보임」): 덩어리형(가로:세로 < wideAr) 로고는 보이는 높이 ≥ 짧은 변 × compactH — 틀 로고 칸 높이를 slotGrow 배까지 키워서(ad.js logoFloor)
-  logoFloor: { wideAr: 4, compactH: 0.05, slotGrow: 1.4, wideW: 0.16 },   // wideW: 12-02 사용자 「16%로 키워」 — 가로형은 보이는 폭 ≥ 캔버스 폭 16%
+  // 12-07 생성 품질(누리테크 심볼 + 글자 3.3:1): 가로:세로 midAr~wideAr 인 가로 로고도 「덩어리형 짧은 변 5%」로 재면 띠(930×180)에서 9px — 가로형처럼 폭 하한(midW), 단 높이는 캔버스 높이 × midH 까지
+  logoFloor: { wideAr: 4, compactH: 0.05, slotGrow: 1.4, wideW: 0.16, midAr: 2.5, midW: 0.10, midH: 0.13 },   // midW: 가로 로고는 폭 10% — 큰 캔버스의 틀 칸(블라인드 게시글 220×44 사용자 수정본)은 그대로, 띠(930×180·970×250)만 키운다   // wideW: 12-02 사용자 「16%로 키워」 — 가로형은 보이는 폭 ≥ 캔버스 폭 16%
   // 12-02 사용자 「KV 색 쪽으로」: 사진 지면의 브랜드색이 KV 대표색(유채, 앞 셋)과 색상 maxGap° 넘게 멀면 KV 색 딥(core/field.js photoKvColour)
   photoKvHue: { maxGap: 45, minSat: 0.2 },
   // 12-02 사용자 「더 자연스럽게 연결」: KV 색 사진 지면에서 녹는 구간의 사진을 지면색으로 곱하기 물들임(ad.js meltTint) — 지면 쪽 끝 지면색(흰색 edge 만큼 밝게) → mid 지점 half → 녹임 길이 × reach 에서 원본

@@ -22,10 +22,12 @@ export function textsOf(html) {
 }
 
 // 채워진 HTML → 틀. 글자는 {role}, kv/logo data URL(문자열 전체)은 {kv}/{logo}. 같은 글자가 바깥(예: aria-label)에 있어도 건드리지 않는다 — data-field 안만
-export function toTemplate(html, { kv = null, logo = null } = {}) {
+// keepText(12-10): 글자 칸을 {role} 로 비우지 않고 AI 가 쓴 안쪽 HTML(라벨·값 span 포함) 그대로 둔다 — 서버 게이트가 검수한 글자 = 캔버스에 그려지는 글자.
+//   사용자 「ai 생성한건 규칙을 지키는거가 1순위인데 왜 확인필요로 나오는지?」(GS 970×250): 「다른 시안 보기」의 AI 제안이 캠페인 글감(freeTextsOf — 상세 = 접수기간 · 모집직무 한 줄)으로 다시 채워져 날짜 두 번·상세 줄 넘침.
+export function toTemplate(html, { kv = null, logo = null, keepText = false } = {}) {
   let tpl = String(html ?? '');
   const texts = textsOf(tpl);
-  tpl = tpl.replace(FIELD_RE, (_, open, _tag, role, _inner, close) => `${open}{${role}}${close}`);
+  if (!keepText) tpl = tpl.replace(FIELD_RE, (_, open, _tag, role, _inner, close) => `${open}{${role}}${close}`);
   // 그림: img src 가 자리표시가 아닐 때 data-kv/data-logo 표식으로도 치환 — data URL 이 조금 달라도(서버가 재인코딩) 틀이 된다
   if (kv) tpl = tpl.split(kv).join(PH.kv);
   if (logo) tpl = tpl.split(logo).join(PH.logo);

@@ -58,5 +58,5 @@ test('rq3 「접수기간·모집직무 너무 떨어져」·「좌측 라인 �
   assert.match(out, /data-field="detail"[^>]*top:231px/);   // 200 + 18×1.7
   assert.match(out, /data-field="notice"[^>]*top:290px/);   // 231 + 28 + 30.6
   const one = '<div data-ad="1" style="position:relative;width:580px;height:400px"><div data-field="date" style="position:absolute;left:40px;top:270px;font-size:18px;white-space:nowrap">a</div><div data-field="detail" style="position:absolute;left:240px;top:270px;font-size:18px;white-space:nowrap;border-left:1px solid #000;padding-left:16px">b</div></div>';
-  assert.ok(extractHtml(one).includes('border-left:1px'), '가로 1행 구분선형은 둔다');
+  assert.ok(!extractHtml(one).includes('border-left:1px'), '12-09 rq8 자동 검수: 가로 1행이어도 정보 칸 세로 막대는 걷는다(「좌측 라인 이상함」과 같은 증상)');
 });

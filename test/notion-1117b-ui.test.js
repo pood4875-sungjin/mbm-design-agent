@@ -18,7 +18,8 @@ test('N3 ②: 오른쪽 「이 요소만」 패널 맨 위에 문구 칸 — 이
   assert.match(app, /const EL_TEXT_ROLES = new Set\(\['main', 'advertiser', 'sub', 'date', 'detail'\]\)/);
   assert.match(app, /return `\$\{elTextSecHtml\(a, id, it\)\}<section class="isec">\$\{head\}/, '글자 요소 패널 맨 위');
   assert.match(app, /<h3>문구 <span class="mode">이 소재만<\/span><\/h3>/);
-  assert.match(app, /if \(ta\.value\.trim\(\) && ta\.value !== was\) charText\(a, id, ta\.value, was\)/, '바뀐 값만 캔버스 글자 고치기와 같은 길(이 소재 overrides.core)');
+  // 12-10: 문구 여럿을 고르면 모두에(elTextGroup) — 하나면 예전 그대로
+  assert.match(app, /if \(!ta\.value\.trim\(\) \|\| ta\.value === was\) return;[\s\S]{0,900}else charText\(a, id, ta\.value, was\)/, '바뀐 값만 캔버스 글자 고치기와 같은 길(이 소재 overrides.core)');
   assert.match(html, /\.eltext\{/);
 });
 

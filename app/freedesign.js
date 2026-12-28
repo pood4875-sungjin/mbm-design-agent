@@ -281,7 +281,7 @@ export function createFreeDesign(D) {
       const f = card.querySelector('iframe'); io.observe(f);
       card.querySelector('.fp-box').onclick = () => enlarge(r, spec);
       card.querySelector('[data-use]').onclick = () => {
-        const { tpl, texts } = toTemplate(r.html, { kv: r.kvSent, logo: c.style.logo ?? null });
+        const { tpl, texts } = toTemplate(r.html, { kv: r.kvSent, logo: c.style.logo ?? null, keepText: true });   // 12-10: 검수한 글자 그대로
         const id = `free-${r.at.toString(36)}-${r.n}`;
         D.useFree(a, { id, tpl, texts, notes: r.notes, logoTone: r.logoTone, html: r.html });
         if (!normRating(r.rating) || normRating(r.rating) < 4) rate(r, 5, c, a);   // 채택 = 좋음(5) 자동 기록
@@ -374,6 +374,7 @@ export function createFreeDesign(D) {
     if (!askedNotify) { askedNotify = true; try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); } catch {} }   // 거부해도 토스트만
     try {
       const { body } = await buildBody(c, a, null, { engine });
+      delete body.n;   // 12-10: 대화 창 본문의 n:1 이 그대로 가서 「AI로 새 시안 만들기」가 1안만 만들었다(빈 카드는 3장) — jobBody 와 같이 지운다(서버 기본 3안)
       body.campaignId = c.id;   // 방향은 서버가 KV 유형으로 구성 3개를 고른다(11-09 — styles 지정 안 함) · 자기 검토 대신 가이드 게이트
       const r = await fetch('/api/freedesign/jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       let j; try { j = await r.json(); } catch { throw new Error(`서버 응답이 JSON 이 아닙니다(HTTP ${r.status})`); }
@@ -419,8 +420,8 @@ export function createFreeDesign(D) {
       const html = normalizeFreeHtml(vr.html, { specId: a.specId, w: spec.w, h: spec.h });
       const v = validateFreeHtml(html, { w: spec.w, h: spec.h, allowedFonts: allowedFontNames(spec) });
       if (!v.ok) { bad.push(`${vr.style?.name ?? i + 1}: ${v.errors[0]}`); return; }
-      let { tpl, texts } = toTemplate(html, { kv: kvSent, logo: c.style.logo ?? null });
-      if (!tpl.includes('{kv}')) { const m = [...tpl.matchAll(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+/g)].map(x => x[0]).sort((p, q) => q.length - p.length)[0]; if (m) tpl = tpl.split(m).join('{kv}'); }   // 키비주얼이 바뀌어 안 빠졌으면 가장 큰 그림을 키비주얼로
+      let { tpl, texts } = toTemplate(html, { kv: kvSent, logo: c.style.logo ?? null, keepText: true });   // 12-10: AI 제안은 서버가 검수한 글자·마크업 그대로(캠페인 글감으로 다시 채우면 날짜 두 번·상세 넘침 — GS 970×250)
+      if (!tpl.includes('{kv}') && !/data-kvcut=/.test(tpl)) { const m = [...tpl.matchAll(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+/g)].map(x => x[0]).sort((p, q) => q.length - p.length)[0]; if (m) tpl = tpl.split(m).join('{kv}'); }   // 키비주얼이 바뀌어 안 빠졌으면 가장 큰 그림을 키비주얼로
       const styleName = vr.style?.name ?? `안 ${i + 1}`;
       recs.push({ id: `fs-${j.id}-${vr.style?.id ?? i + 1}`, campaignId: c.id, specId: a.specId, specKey: keyOf(a), tpl, texts, notes: String(vr.notes ?? ''), styleName, styleId: vr.style?.id ?? null, label: `AI 제안 · ${styleName}`, at: Date.now(), jobId: j.id });
     });
@@ -487,8 +488,8 @@ export function createFreeDesign(D) {
   async function checkVariant(item, a) { await checkResult(item, D.SPECS[a.specId], D.adEffCtx(a)); return item.gate; }
   // 틀로 — 보낸 키비주얼이 그대로 안 빠졌으면(서버 재인코딩) 가장 큰 그림을 키비주얼로
   function tplOf(html, kvSent, c) {
-    let { tpl, texts } = toTemplate(html, { kv: kvSent, logo: c.style.logo ?? null });
-    if (!tpl.includes('{kv}')) { const m = [...tpl.matchAll(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+/g)].map(x => x[0]).sort((p, q) => q.length - p.length)[0]; if (m) tpl = tpl.split(m).join('{kv}'); }
+    let { tpl, texts } = toTemplate(html, { kv: kvSent, logo: c.style.logo ?? null, keepText: true });   // 12-10: 검수한 글자 그대로
+    if (!tpl.includes('{kv}') && !/data-kvcut=/.test(tpl)) { const m = [...tpl.matchAll(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+/g)].map(x => x[0]).sort((p, q) => q.length - p.length)[0]; if (m) tpl = tpl.split(m).join('{kv}'); }
     return { tpl, texts };
   }
   // 「쓰기」 — 소재의 안(kind 'free')으로 넣고(검수 게이트·승인·내보내기 같은 길) 좋음(5) 기록

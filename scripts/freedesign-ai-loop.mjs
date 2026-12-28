@@ -22,7 +22,8 @@ const OUT = path.resolve(ROOT, opt('--out', '_out/ai-track'), `loop-r${ROUND}`);
 const sec = ms => ms == null ? '-' : `${(ms / 1000).toFixed(0)}s`;
 
 const stagingInput = (id, spec) => stagingInputOf(id, spec, { campaignId: `loop-r${ROUND}-${id}-${spec}` });
-const fileHtml = (html, inp) => { let h = html.split('{{KV}}').join(pathToFileURL(inp._files.kv).href); if (inp._files.logo) h = h.split('{{LOGO}}').join(pathToFileURL(inp._files.logo).href); return h; };
+// 12-07: 다시 재기 그림은 data: — file:// 은 Chrome 158 헤드리스가 못 읽어(11-27 렌더러와 같은 이유) 5회차 72안 중 33안이 「키비주얼 그림을 불러오지 못함」으로 빠졌다
+const fileHtml = (html, inp) => { let h = html.split('{{KV}}').join(inp.kv.dataUrl); if (inp.logo?.dataUrl) h = h.split('{{LOGO}}').join(inp.logo.dataUrl); return h; };
 const gateOf = (html, inp, name) => { const a = renderFree({ specId: inp.specId, html: fileHtml(html, inp), rules: inp.rules, brief: inp.brief, name }, OUT, { kvMeta: inp._meta, kvKind: inp._meta.field?.kind, kvFocus: inp._meta.focus }); return { png: a.png, issues: gateIssues(a), subject: a.subject?.m ?? null }; };
 const strip = (h, inp) => h ? stripAssets(h, { kv: inp.kv.dataUrl, logo: inp.logo?.dataUrl ?? null }) : null;
 
@@ -31,7 +32,7 @@ const runs = existsSync(runsFile) ? JSON.parse(readFileSync(runsFile, 'utf8')) :
 const save = () => writeFileSync(runsFile, JSON.stringify(runs, null, 1));
 
 // ── 생성
-if (!argv.includes('--sheets-only') && !argv.includes('--edits-only')) {
+if (!argv.includes('--sheets-only') && !argv.includes('--edits-only') && !argv.includes('--regate')) {
   for (const kv of CASES) for (const spec of SPECS) {
     if (runs.some(r => r.kv === kv && r.spec === spec && r.status === 'done')) { console.log('있음', kv, spec); continue; }
     const inp = stagingInput(kv, spec);
@@ -50,6 +51,15 @@ if (!argv.includes('--sheets-only') && !argv.includes('--edits-only')) {
     console.log(`  ${j.status} 첫 ${sec(row.firstMs)} 전체 ${sec(row.totalMs)} 통과 ${row.passed}/3 반려 ${row.rejected} 재요청 ${row.retries} · 첫 카드 때 예상 남은 ${sec(etaAtFirst?.etaMs)}(실제 ${sec(row.totalMs != null && etaAtFirst ? row.totalMs - etaAtFirst.at : null)})`);
     console.log(`    호출 ${row.callN}(끊음 ${row.cancelledN}) · 계획 ${row.planned}안 · 예비 ${row.spares.length} · 끊은 안 ${row.cut.length}`);
     for (const v of row.variants) console.log(`    ${v.id} ${v.ok ? '통과' : '반려'} ${sec(v.at)} 시도${v.attempts}${v.ok ? '' : ' — ' + (v.errors ?? []).slice(0, 2).join(' / ').slice(0, 200)}${v.ok && v.regate?.length ? ' ⚠ 재측정 위반: ' + v.regate.join(' / ').slice(0, 200) : ''}`);
+  }
+}
+
+// ── 다시 재기만(12-07) — AI 를 다시 부르지 않고 runs.json 에 남은 안(html)을 지금 게이트로 다시 그리고 잰다: node scripts/freedesign-ai-loop.mjs --round q5 --regate
+if (argv.includes('--regate')) {
+  for (const row of runs) {
+    const inp = stagingInput(row.kv, row.spec);
+    for (const v of [...(row.variants ?? []), ...(row.spares ?? [])]) if (v.html) { try { const g = gateOf(v.html, inp, `${row.kv}__${row.spec}__${v.id}`); v.png = g.png; v.regate = g.issues; v.subject = g.subject; } catch (e) { v.regate = ['렌더 실패: ' + e.message]; } v.rescued = !v.ok && !!v.html && !v.regate?.length || undefined; }   // 12-07: 반려됐지만 지금 게이트로는 통과 — 측정 오류로 반려된 안(rq5 정보 행 0px)을 검수 시트에 「재측정 통과」로 보인다
+    save(); console.log('다시 잼', row.kv, row.spec, (row.variants ?? []).map(v => `${v.id}:${v.ok ? (v.regate?.length ? '⚠' : '✓') : v.rescued ? '살림' : '반려'}`).join(' '));
   }
 }
 

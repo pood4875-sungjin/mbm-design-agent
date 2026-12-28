@@ -97,7 +97,7 @@ test('11-10 NAP 비즈보드 960×300 스타일(피그마 64:1781): 글자색 #4
   const dark = { field: { kind: 'photo', opaque: 1, lum: 0.2, flatEdges: 0, edges: {}, quadrants: { tl: '#101018', tr: '#111122', bl: '#000', br: '#222' } }, colors: ['#203060'], ar: 1.5, px: [1500, 1000] };
   const st = kvMeta => normalizeStyle({ colors: ['#1E5BE6'], keyVisual: 'data:image/png;base64,iVBORw0KGgo=', kvMeta, logo: 'data:image/png;base64,iVBORw0KGgoA', logoTone: 'dark' });
   const nap = renderAd(ctx, st(dark), S['nap-dsp-bizboard-960x300']);
-  assert.match(nap, /data-ad-tag="1"/); assert.match(nap, /nap dsp 광고입니다/);
+  assert.doesNotMatch(nap, /data-ad-tag="1"/, '12-10 노션: 비즈보드 하단 AD 알약 + 「nap dsp 광고입니다」 제거'); assert.doesNotMatch(nap, /nap dsp 광고입니다/);
   assert.match(nap, /#191919/i, '12-02 노션 「비즈보드 = 카카오 가이드와 동일」 — 글자색은 카카오 공식(전 11-10 #4C4C4C)');
   assert.match(nap, /data-logo-slot="1"[\s\S]*?invert\(1\)/, '어두운 썸네일 위 로고는 흰색');
   const cut = renderAd(ctx, st({ ...dark, field: { ...dark.field, opaque: 0.3 } }), S['nap-dsp-bizboard-960x300']);

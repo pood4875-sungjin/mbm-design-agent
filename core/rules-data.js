@@ -1,7 +1,7 @@
 // 생성 파일 — 직접 고치지 말 것. 원본: ref/learned/rules.json, 빌드: node scripts/build-rules.mjs
-// 장부 갱신 2026-11-10 · 가이드 검수 짝 62건
+// 장부 갱신 2026-12-08 · 가이드 검수 짝 63건
 export const RULES_DATA = {
- "updated": "2026-11-10",
+ "updated": "2026-12-08",
  "rules": [
   {
    "id": "cutout-contain",
@@ -397,9 +397,16 @@ export const RULES_DATA = {
   },
   {
    "id": "place-recommended-margin",
-   "rule": "매체가 안전영역을 숫자로 정하지 않은 규격은 글자·로고를 가장자리에서 짧은 변의 4% 이상 띄운다(권장 여백, 경고 수준).",
-   "value": "≥ 짧은 변 × 4%(편집기 safeRect 와 같은 값)",
+   "rule": "매체가 안전영역을 숫자로 정하지 않은 규격은 글자·로고를 가장자리에서 짧은 변의 7% 이상 띄운다(권장 여백, 경고 수준). 12-10 4% → 7%: 공식 구글 예시 실측 최소.",
+   "value": "≥ 짧은 변 × 7%(공식 구글 예시: 580 왼 30·아래 28 /400 · 970 아래 35~49 /250 · 300×600 왼 32 /300). 편집기 끌기 한계(safeRect)는 4% 그대로",
    "where": "core/guidecheck.js:316",
+   "status": "active"
+  },
+  {
+   "id": "place-v-balance",
+   "rule": "폭이 높이의 2.5배 이상인 규격(가로 띠·가로형)은 글자 덩어리 아래 여백이 위 여백의 80% 이상이다. 기본안 틀(mold)이 실측 「메인 top」부터 쌓아 줄이 늘면 바닥에 붙던 것을, 아래가 위보다 좁으면 위아래가 같아지도록 덩어리째 올린다(매체 안전영역·로고 아래 4% 를 먼저 지킨다). 사람이 글자를 옮겼거나 세로 기준을 고른 안은 손대지 않는다.",
+   "value": "아래 ≥ 위 × 0.8 (자동 배치는 위 = 아래로 맞춤)",
+   "where": "core/guidecheck.js place.vBalance",
    "status": "active"
   },
   {

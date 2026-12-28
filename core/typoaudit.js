@@ -223,7 +223,10 @@ export function typoAuditNorms({ W, H, rows, logo = null, kv = null, specId, nor
     const em = Math.min(a.px, b.px);
     const lo = a.role === 'sub' && b.role === 'main' ? F.gapSubMain : a.role === 'main' && INFO.includes(b.role) ? F.gapMainInfo : INFO.includes(a.role) && INFO.includes(b.role) ? F.gapInfoRow : null;
     if (lo != null && g < em * lo - 1) fail(1, 'gap-tight', `${k} 간격 ${Math.round(g)}px < ${lo}em(${Math.round(em * lo)}px) — 너무 붙음`);
-    if (g > hi + 1) fail(1, 'gap-loose', `${k} 간격 ${Math.round(g)}px > 분포 상위10% ${N.gap.hi}×메인(${Math.round(hi)}px) — 너무 벙벙`);
+    // 12-08 rq6: 하한(작은 글자 em 기준)이 상한(메인 px 기준)을 넘으면 창이 닫혀 어떤 간격도 반려됐다 — 블라인드 피드(이미지 안 글자 최소 48px → 정보 글자가 메인에 가깝다)
+    //   9안 모두 tight·loose 로 갈려 반려. 상한은 하한의 1.6배 아래로 내려가지 않게 둔다
+    const hiK = lo != null ? Math.max(hi, em * lo * 1.6) : hi;
+    if (g > hiK + 1) fail(1, 'gap-loose', `${k} 간격 ${Math.round(g)}px > 분포 상위10% ${N.gap.hi}×메인(${Math.round(hiK)}px) — 너무 벙벙`);
   }
   // ② 글자 ↔ 키비주얼(주인공)·로고 — 겹침 0 · 하한 메인 px 0.5배 · 상한(키비주얼만) 규격 긴 변 10%
   const want = main.px * F.assetGap, cap = Math.max(W, H) * F.assetGapMaxFrac;

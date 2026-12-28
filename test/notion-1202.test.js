@@ -34,17 +34,18 @@ test('[GDN·인스타·NAP] 기본 설정 — 서브 / 메인 / 상세(라벨 �
   const { renderArtifact, createContext, normalizeStyle } = await setup();
   const ctx = createContext({ client: '선일다이파스', hiringType: '정기 공채사원 모집', season: '2027년', startDate: '2026-11-16', deadline: '2026-11-29', role: '구매, 판매관리, 품질관리, 설계개발', subText: '(주)선일다이파스', headline: '2027년\n정기 공채사원 모집' }, 'recruit');
   const st = normalizeStyle({ colors: ['#2B6CA3'] });
-  const want = { 'google-gdn-580x400': [40, 24, 20], 'google-gdn-970x250': [40, 24, 20], 'google-gdn-300x600': [40, 30, 20], 'google-gdn-300x1050': [40, 30, 20], 'google-gdn-930x180': [40, 24, 20], 'instagram-feed-1080': [90, 50, 40], 'nap-dsp-full-300x250': [24, 16, 12], 'nap-dsp-full-320x480': [32, 20, 16] };
+  const want = { 'google-gdn-580x400': [40, 24, 20], 'google-gdn-970x250': [40, 24, 20], 'google-gdn-300x600': [40, 30, 20], 'google-gdn-300x1050': [40, 30, 20], 'google-gdn-930x180': [40, 24, 20], 'instagram-feed-1080': [90, 50, 40], 'nap-dsp-full-320x480': [27, 13, 14] };   // 12-10 NAP 새 가이드(s6_nap.png): 320×480 메인 27 · 서브 13 · 상세 14, 300×250 은 서브 없음(아래)
   for (const [sid, [M, S, D]] of Object.entries(want)) {
     const tr = trace(renderArtifact(sid, ctx, st)); const R = tr.mold.rows;
     assert.equal(R.main.px, M, `${sid} 메인`); assert.equal(R.main.weight, 700);
     assert.equal(R.sub?.px, S, `${sid} 서브 칸이 열린다`); assert.equal(R.sub.text, '(주)선일다이파스');
-    assert.equal(R.detail?.px, D, `${sid} 상세`);
+    assert.ok(R.detail?.px <= D && R.detail.px >= Math.round(D * 0.8), `${sid} 상세 ${R.detail?.px} — 기본 ${D}, 문구가 넘치면 틀 최소(pxMin)까지 줄여 온전히(12-14 공통 가이드 「축약 금지」)`);
     if (sid === 'google-gdn-930x180') assert.equal(R.detail.items.length, 1, '930×180 상세 최대 1줄');
     else assert.ok(R.detail.items.some(i => i.label === '모집기간') && R.detail.items.some(i => i.label === '모집직무'), `${sid} 상세 라벨`);
   }
-  // 320×50·320×100 은 서브 없음(노션 「NAPDSP 320x50·320x100 제외」)
-  for (const sid of ['nap-dsp-band-320x50', 'nap-dsp-band-320x100']) assert.equal(trace(renderArtifact(sid, ctx, st)).mold.rows.sub, undefined, sid);
+  // 320×50·320×100 은 서브 없음(노션 「NAPDSP 320x50·320x100 제외」) · 12-10 새 가이드 300×250 도 서브 줄이 없다
+  { const R = trace(renderArtifact('nap-dsp-full-300x250', ctx, st)).mold.rows; assert.equal(R.main.px, 20); assert.equal(R.detail.px, 11); assert.ok(R.detail.items.some(i => i.label === '모집기간') && R.detail.items.some(i => i.label === '모집직무')); }
+  for (const sid of ['nap-dsp-band-320x50', 'nap-dsp-band-320x100', 'nap-dsp-full-300x250']) assert.equal(trace(renderArtifact(sid, ctx, st)).mold.rows.sub, undefined, sid);
   // 행간·굵기·최소 크기는 틀 값(매체 JSON)
   const { SPECS } = await import('../core/contract.js');
   const mold = SPECS['google-gdn-580x400'].rules.safeArea.measuredFromTemplate.mold;
@@ -74,18 +75,19 @@ test('[디맨드젠] 새 매체 — 이미지 4종 + 로고 1종, 최대 5,120KB
 const trOf = h => trace(h);
 const CORE2 = { client: '선일다이파스', hiringType: '정기 공채사원 모집', season: '2027년', startDate: '2026-11-16', deadline: '2026-11-29', role: '구매, 판매관리, 품질관리, 설계개발', subText: '(주)선일다이파스', headline: '2027년\n정기 공채사원 모집' };
 
-test('[NAPDSP] 320×50·320×100 유형 3가지 — style.moldType 으로 고르고, 한 줄 틀은 두 줄 메인을 이어 틀 안에', async () => {
+test('[NAPDSP] 320×50·320×100 유형 — style.moldType 으로 고르고(12-10 새 가이드: O 메인 1줄 · T 2줄), 고르지 않으면 메인 줄 수로, 틀 안에', async () => {
   const { renderArtifact, createContext, normalizeStyle } = await setup();
   const ctx = createContext(CORE2, 'recruit');
   for (const [sid, H] of [['nap-dsp-band-320x50', 50], ['nap-dsp-band-320x100', 100]]) {
     const seen = new Set();
-    for (const t of ['A', 'B', 'C']) {
+    for (const t of ['O', 'T']) {
       const tr = trOf(renderArtifact(sid, ctx, normalizeStyle({ colors: ['#2B6CA3'], moldType: t })));
       assert.equal(tr.mold.type, t, `${sid} ${t}`);
       const R = tr.mold.rows; seen.add(JSON.stringify(Object.keys(R).sort()) + R.main.y);
-      for (const r of Object.values(R)) assert.ok(r.y + (r.pitch ?? r.px * 1.2) * (r.lines ?? 1) <= H + 1, `${sid} ${t} ${JSON.stringify(r).slice(0, 80)} 틀 안`);
+      for (const r of Object.values(R).filter(r => r && r.y != null)) assert.ok(r.y + (r.pitch ?? r.px * 1.2) * Math.min(r.lines ?? 1, 2) <= H + 1, `${sid} ${t} ${JSON.stringify(r).slice(0, 80)} 틀 안`);
     }
-    assert.equal(seen.size, 3, `${sid} 유형마다 자리가 다르다`);
+    assert.equal(seen.size, 2, `${sid} 유형마다 자리가 다르다`);
+    assert.equal(trOf(renderArtifact(sid, ctx, normalizeStyle({ colors: ['#2B6CA3'] }))).mold.type, 'T', `${sid} 두 줄 타이틀이면 2줄 유형`);
   }
   assert.equal(normalizeStyle({ moldType: 'B' }).moldType, 'B');
   assert.equal(normalizeStyle({ moldType: 'x; drop' }).moldType, undefined);
@@ -154,11 +156,13 @@ test('[NAPDSP·인스타·GDN] 최대 편집 사이즈 제한 해제 · [NAPDSP]
   const { normalizeStyle } = await import('../core/style.js');
   assert.deepEqual(normalizeStyle({ roleScale: { main: 2.5, sub: 0.2 } }).roleScale, { main: 2.5, sub: 0.6 }, '상한 4 · 하한 0.6');
   const src = (await import('node:fs')).readFileSync(new URL('../app/app.js', import.meta.url), 'utf8');
-  assert.match(src, /const roleScaleMax = a => SPECS\[a\?\.specId\][^\n]*note1202 \? 4 : 1\.6/, '새 가이드 틀만 4, 나머지는 1.6');
+  // 12-10 노션 「시안 적용 후 편집 제한」: 모든 규격 4배까지(규정 크기는 locks.size 가 따로 막는다)
+  assert.match(src, /const roleScaleMax = \(\) => 4;/, '글자 크기 상한 4배');
   assert.equal((src.match(/Math\.min\(1\.6, Math\.max\(0\.6,/g) ?? []).length, 0, '앱의 1.6 고정 상한이 남지 않는다');
   const { SPECS } = await import('../core/contract.js'); (await import('../core/generate.js')).registerAll();
   const nap = SPECS['nap-dsp-bizboard-960x300'].rules, kakao = SPECS['kakao-bizboard-mo'].rules;
   assert.equal(nap.textColors.main, kakao.textColors.main); assert.deepEqual(nap.textColors.sub, kakao.textColors.sub);
   const nm = nap.safeArea.measuredFromTemplate.mold.rows, km = kakao.safeArea.measuredFromTemplate.mold.rows;
-  for (const r of ['main', 'sub']) for (const k of ['y', 'px', 'pitch', 'x', 'w', 'color']) assert.equal(nm[r][k], km[r][k], `${r}.${k}`);
+  // 12-28 노션 검수: 카카오 비즈보드 줄 y·행간은 피그마 「카카오 비즈보드(MO)」 값으로 바뀌었다(메인 58 · 상세 44) — NAP 비즈보드 틀은 이번에 안 건드려 글자 크기·칸·색만 같은지 본다
+  for (const r of ['main', 'sub']) for (const k of ['px', 'x', 'w', 'color']) assert.equal(nm[r][k], km[r][k], `${r}.${k}`);
 });

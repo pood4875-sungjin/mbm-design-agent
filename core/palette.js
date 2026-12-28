@@ -527,6 +527,10 @@ function focusOf(rgba, w, h, bw, cutout, ref = null, corners = null, stackParts 
     // 누끼는 투명 여백을 트림해 묶은 상자가 늘 그림 전체에 가깝다 — 60% 상한을 걸지 않는다(10-12 남은 문제 desk-20-cut: 위 공 + 아래 반구 「사용자 추가」 아이콘 하나)
     if (u.stacked && (cutout || boxArea(u) <= gw * gh * 0.6)) pick = u;   // 묶은 상자가 그림의 60%를 넘으면 한 인물이 아니라 장면이다(마이다스 유리 폴더) — 묶지 않는다
   }
+  // 12-07 생성 품질(누리테크 데모 — 그라데이션 바탕 위 3D 원판 + 궤도 선): 바탕이 줄 양끝 색에서 멀어 주인공 상자가 그림 폭 전체·높이 60% 넘게 잡히면(장면처럼)
+  //   크롭이 기댈 곳이 없어 구글 580×400·인스타 1080 에서 원판이 아래 가장자리에 반쯤 잘렸다. 그럴 때만(바탕 있는 일러스트·3D) 대비 지도로 주인공 무게 중심을 다시 잡는다
+  const core = (!cutout && stackParts && (pick.x1 - pick.x0 + 1) >= gw * 0.95 && boxArea(pick) >= gw * gh * 0.5) ? salienceCore(rgba, w, h) : null;
+  if (core) pick = { x0: Math.max(0, Math.floor(core.x0 * gw)), x1: Math.min(gw - 1, Math.ceil(core.x1 * gw)), y0: Math.max(0, Math.floor(core.y0 * gh)), y1: Math.min(gh - 1, Math.ceil(core.y1 * gh)), core: true };
   if (globalThis.__focusDebug) globalThis.__focusDebug({ gw, gh, comps, groups, big, all, pick });   // 측정 디버그 훅(Node 전용)
   const r2 = v => Math.round(v * 100) / 100;
   // 격자 좌표 → 0~1 (셀 하나가 2px)
@@ -538,7 +542,40 @@ function focusOf(rgba, w, h, bw, cutout, ref = null, corners = null, stackParts 
   let inBox = 0;
   for (let gy = pick.y0; gy <= pick.y1; gy++) for (let gx = pick.x0; gx <= pick.x1; gx++) if (hit[gy * gw + gx]) inBox++;
   const density = r2(inBox / Math.max(1, boxArea(pick)));
-  return { x: r2((X0 + X1) / 2 / w), y: r2((Y0 + Y1) / 2 / h), w: r2((X1 - X0) / w), h: r2((Y1 - Y0) / h), parts: groups.length, others, density, ...(pick.stacked ? { stacked: true } : {}) };
+  return { x: r2((X0 + X1) / 2 / w), y: r2((Y0 + Y1) / 2 / h), w: r2((X1 - X0) / w), h: r2((Y1 - Y0) / h), parts: groups.length, others, density, ...(pick.stacked ? { stacked: true } : {}), ...(pick.core ? { core: true } : {}) };
+}
+
+// 대비 지도로 찾는 주인공(12-07) — 그림을 크게 흐린 바탕(반경 = 폭 30%)과 많이 다른 픽셀(상위 10% · 거리 ≥ 0.15) 중 가는 선(궤도·빛줄기 ≤ 4px)을 깎아 낸 속살의
+//   무게 중심 ± 1.5σ 상자(0~1). 속살이 너무 적거나(0.5% 미만) 상자가 그림의 45% 를 넘으면 못 찾은 것(null) — 원래 상자를 쓴다
+export function salienceCore(rgba, w, h) {
+  if (!(w >= 24 && h >= 24)) return null;
+  const r = Math.max(2, Math.round(w * 0.3)), N = w * h;
+  const tmp = new Float32Array(N * 3), bl = new Float32Array(N * 3);
+  for (let y = 0; y < h; y++) for (let c = 0; c < 3; c++) {   // 가로 상자 흐림
+    let s = 0, n = 0; const at = x => rgba[(y * w + x) * 4 + c];
+    for (let x = 0; x <= Math.min(w - 1, r); x++) { s += at(x); n++; }
+    for (let x = 0; x < w; x++) { tmp[(y * w + x) * 3 + c] = s / n; const xo = x - r, xi = x + r + 1; if (xo >= 0) { s -= at(xo); n--; } if (xi < w) { s += at(xi); n++; } }
+  }
+  for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) {   // 세로 상자 흐림
+    let s = 0, n = 0; const at = y => tmp[(y * w + x) * 3 + c];
+    for (let y = 0; y <= Math.min(h - 1, r); y++) { s += at(y); n++; }
+    for (let y = 0; y < h; y++) { bl[(y * w + x) * 3 + c] = s / n; const yo = y - r, yi = y + r + 1; if (yo >= 0) { s -= at(yo); n--; } if (yi < h) { s += at(yi); n++; } }
+  }
+  const dist = new Float32Array(N);
+  for (let i = 0; i < N; i++) dist[i] = (Math.abs(rgba[i * 4] - bl[i * 3]) + Math.abs(rgba[i * 4 + 1] - bl[i * 3 + 1]) + Math.abs(rgba[i * 4 + 2] - bl[i * 3 + 2])) / 765;
+  const t = Math.max(0.15, Float32Array.from(dist).sort()[Math.floor(N * 0.9)]);
+  const k = Math.max(1, Math.round(w / 120));   // 240px 분석 그림에서 2 — 5px 미만 선은 깎인다
+  let s = 0, sx = 0, sy = 0, sxx = 0, syy = 0;
+  for (let y = k; y < h - k; y++) for (let x = k; x < w - k; x++) {
+    let on = true;
+    for (let dy = -k; dy <= k && on; dy++) for (let dx = -k; dx <= k; dx++) if (dist[(y + dy) * w + x + dx] < t) { on = false; break; }
+    if (on) { s++; sx += x; sy += y; sxx += x * x; syy += y * y; }
+  }
+  if (s < N * 0.005) return null;
+  const cx = sx / s, cy = sy / s, dx = Math.sqrt(Math.max(0, sxx / s - cx * cx)), dy = Math.sqrt(Math.max(0, syy / s - cy * cy));
+  const x0 = Math.max(0, (cx - 1.5 * dx) / w), x1 = Math.min(1, (cx + 1.5 * dx) / w), y0 = Math.max(0, (cy - 1.5 * dy) / h), y1 = Math.min(1, (cy + 1.5 * dy) / h);
+  if ((x1 - x0) * (y1 - y0) > 0.45 || x1 - x0 < 0.08 || y1 - y0 < 0.08) return null;
+  return { x0, x1, y0, y1 };
 }
 
 export function analyzeRegion(rgba, w, h, box) {

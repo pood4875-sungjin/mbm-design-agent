@@ -42,7 +42,7 @@ import { renderFit } from './adfit.js';
 import { mountCalendar } from './calendar.js';   // 12-07 홈 「캘린더」 + 비서 넛지(core/schedule.js)
 import { buildZip } from './zip.js';
 import { htmlToSvg, svgImgNote, SVG_IMG_NOTE_ALL } from '../core/svgexport.js';
-import { readSvgAd } from '../core/svgimport.js';   // 12-02 노션 R4 홈화면 SVG 불러오기
+import { readSvgAd, svgFileProblem } from '../core/svgimport.js';   // 12-02 노션 R4 홈화면 SVG 불러오기
 import { moldImageGuides } from '../core/guideboxes.js';
 import { parseRoster } from '../core/roster.js';
 import { assessForSpecs } from '../core/imagequality.js';
@@ -184,6 +184,15 @@ function liveCancel(a, id) { const el = liveFieldEl(a, id); if (!el || !liveOrig
 function charText(a, id, text, was) {
   const c = state.campaign; if (!c) return;
   // 12-07 상세 한 줄(detail~1)의 글자 — 상세 전체 글에서 그 줄만 바꿔 상세로 넘긴다(줄마다 라벨로 칸을 찾는 아래 길 그대로)
+  // 12-10 상세 라벨·내용 조각(detail:label:0) — 상세 전체 글에서 그 조각 글만 바꿔 상세로 넘긴다(같은 글이 두 번 있으면 못 고름)
+  if (parseElementId(id).part) {
+    const it = EL.find(a, id), host = it?.parent ? EL.find(a, it.parent) : null;
+    const old = (it?.el?.innerText ?? '').trim(), full = (host?.el?.innerText ?? '').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
+    const nv = String(text).replace(/\s*\n\s*/g, ' ').trim();
+    if (!host || !old || full.split(old).length !== 2) { toast('이 조각은 따로 고칠 수 없어요 — 상세 전체를 골라 고쳐 주세요'); return; }
+    if (nv === old) return;
+    return charText(a, it.parent, full.replace(old, nv), full);
+  }
   if (parseElementId(id).line != null) {
     const base = lineBase(id), host = EL.find(a, base), i = parseElementId(id).line;
     const nLines = EL.list(a).filter(o => o.parent === base).length;
@@ -216,12 +225,12 @@ function charText(a, id, text, was) {
   const same = (x, y) => Array.isArray(y) ? JSON.stringify(cleanRows(x)) === JSON.stringify(y) : x === y;   // 11-10 rows 는 목록
   for (const [f, v] of pairs) { if (same(o[f] ?? c.context.core[f] ?? '', v)) continue; changed = true; if (!same(c.context.core[f] ?? '', v)) o[f] = v; else delete o[f]; }
   if (!changed) return;
-  pushHistory(`${artLabel(a)} ${pairs.map(p => FIELD_LABEL[p[0]]).join('·')} 캔버스에서 고침`, false);
+  if (!elHistSkip) pushHistory(`${artLabel(a)} ${pairs.map(p => FIELD_LABEL[p[0]]).join('·')} 캔버스에서 고침`, false);
   a.overrides.core = o; a.status = 'draft'; a.gateOverride = null;
   logEvent(c, 'manual_edit', { specId: a.specId, element: id });
   regen(c); autosave(); refreshFrames(a.key ?? a.specId);
   setTimeout(() => CS.rearm(a.key ?? a.specId), 80);
-  toast(`이 소재만 바뀌었어요 — ${pairs.map(p => FIELD_LABEL[p[0]]).join('·')}. 모든 소재에 쓰려면 왼쪽 패널에서`);
+  if (!elHistSkip) toast(`이 소재만 바뀌었어요 — ${pairs.map(p => FIELD_LABEL[p[0]]).join('·')}. 모든 소재에 쓰려면 왼쪽 패널에서`);
   log(`${a.specId} 캔버스 글자 편집 (${pairs.map(p => FIELD_LABEL[p[0]]).join('·')})`);
 }
 function charEnter(a, pt = null) { CS.enter(a, pt); }
@@ -239,6 +248,7 @@ function setArtOmit(a, roles) {
   regen(c); autosave(); refreshFrames(a.key ?? a.specId); renderInspector();
 }
 function omitElement(a, id) {
+  if (parseElementId(id).part) { toast('라벨·내용 조각은 뺄 수 없어요 — 상세 전체를 골라 빼 주세요'); return; }
   if (parseElementId(id).line != null) { elCommit(a, { elements: withElementEdit(a.overrides.elements, id, { hid: 1 }) }, `${elementName(id)} 숨기기`); toast(`${elementName(id)}을 숨겼어요 — 되돌리기 ⌘Z`); return; }   // 12-07 한 줄만 빼기 = 그 줄 숨김
   const role = OMIT_ROLE[parseElementId(id).role];
   if (!role) { toast(`${elementName(id)}는 뺄 수 없어요 — 메인 문구는 글자를 고쳐 주세요`); return; }
@@ -298,12 +308,12 @@ const AGENT = createAgentChat({
   arts: () => (state.campaign?.artifacts ?? []).filter(a => a.channel === 'ad' && frames.has(a.key ?? a.specId)),
   ids: a => { try { return EL.list(a).map(i => i.id); } catch { return []; } },
   runner: createElementRunner(ELAI_DEPS),
-  replaceText: (a, id, text) => { if (!['main', 'sub', 'date', 'advertiser'].includes(parseElementId(id).role)) return false; const was = EL.find(a, id)?.el?.innerText ?? ''; charText(a, id, text, was); return true; },
+  replaceText: (a, id, text) => { if (!['main', 'sub', 'date', 'advertiser', 'detail'].includes(parseElementId(id).role)) return false; const was = EL.find(a, id)?.el?.innerText ?? ''; charText(a, id, text, was); return true; },
   omit: (a, id) => { if (!OMIT_ROLE[parseElementId(id).role]) return false; omitElement(a, id); return true; },
   undo: () => undo(), select: (k, el) => select(k, el), label: a => artLabel(a), keyOf: a => a.key ?? a.specId,
   settle: (a, id) => agentSettle(a, id),
   health: () => freeHealth(true), size: a => ({ w: SPECS[a.specId]?.w ?? 0, h: SPECS[a.specId]?.h ?? 0 }),
-  elements: a => { try { return EL.list(a).map(i => ({ id: i.id, text: i.kind === 'text' ? i.el.textContent : '' })); } catch { return []; } },
+  elements: a => { try { return EL.list(a).map(i => ({ id: i.id, text: i.kind === 'text' ? (i.el.innerText || i.el.textContent) : '' })); } catch { return []; } },
   highlight: list => agentHighlight(list), busy: on => { agentOp = on; },
 });
 // 12-07 사용자 「에이전트로 수정했으면 수정된 곳 하이라이팅하고 되돌리기도 제공하면 좋겠다」
@@ -459,7 +469,7 @@ applyRulerPref();   // 11-10 hub 이식 — 「도구 › 룰러 끄기」 기�
 /* ═══ helpers ═══ */
 function toast(t) {
   const el = $('toast'); el.textContent = t; el.classList.add('show');
-  setTimeout(() => el.classList.remove('show'), 2400);
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), Math.max(2400, String(t).length * 70));   // 긴 안내는 읽을 만큼 오래
 }
 function log(text) {
   const d = document.createElement('div');
@@ -469,6 +479,7 @@ function log(text) {
 }
 function show(view) {
   for (const v of ['home', 'intake', 'work']) $(v).style.display = v === view ? (v === 'home' ? 'flex' : 'block') : 'none';
+  if (view !== 'work') $('blankDrop')?.remove();
   $('campPill').style.display = view === 'work' ? 'block' : 'none';
   // 11-25 노션 「상단바 버튼 제거」: 선택하기·전체 승인은 걷고 내보내기만 — 선택은 선택 도구에서 빈 곳 끌기·Shift+클릭(11-23), 승인은 검수 탭·소재별
   $('approveAll').style.display = 'none';
@@ -494,6 +505,7 @@ function setExcluded(set, c = state.campaign) { c.excluded = [...set]; }
 // 11-09 성능(_out/perf-1109/report.md): ① 그림은 참조(blob:)로 그린다 — a.html 에 수 MB data URL 이 없다(바이트가 필요한 곳은 resolveRefs).
 //   ② 안 후보(variantCandidates)는 여기서 계산하지 않는다 — 소재를 고를 때(renderInspector)·idle(scheduleVariants)·저장·일괄 전파·전체 안 내보내기 직전에(ensureVariants)
 function regen(c = state.campaign) {
+  if (c?.style && c.style.detailParts !== true) c.style = { ...c.style, detailParts: true };   // 12-10 상세 라벨·내용 조각 표시(렌더러 data-part) — 화면에서만 켠다
   generateArtifacts(c, { ref: refStyle, variants: false });
   const ex = excludedOf(c);
   if (ex.size) c.artifacts = c.artifacts.filter(a => !ex.has(a.key ?? a.specId));
@@ -684,6 +696,7 @@ function modal({ title, desc, body, actions, wide = false }) {
 }
 // 시안 고르기 창(11-03 사용자 「작아서 안 보임, 모달로」). 그림은 보이는 칸부터 그린다(시안마다 키비주얼을 통째로 담아 무겁다)
 function openTplPicker({ title, choices, nw, nh, current, docOf, onPick, returnTo, ai }) {
+  choices = [...choices.filter(c => c.suggested), ...choices.filter(c => !c.suggested)];   // 12-10 사용자 「ai로 생성한거 위에 쌓이게 … 헷갈려」: AI 안을 규칙 시안보다 위에
   const wide = nw / nh > 1.5, cardW = Math.min(window.innerWidth - 80, wide ? 640 : 400), k = Math.min(cardW / nw, Math.min(520, window.innerHeight * 0.6) / nh);   // 11-09 「크게」: 카드 폭 가로형 640 · 그 밖 400(화면 안), 높이 상한 520
   const root = document.createElement('div'); root.id = 'tplPicker';
   root.innerHTML = `<div class="tp-panel" role="dialog" aria-modal="true" aria-labelledby="tpTitle"><div class="tp-head"><h3 id="tpTitle">${escH(title)}</h3><span class="tp-n">${choices.length}개</span><div class="tp-ai" hidden><span class="tp-ai-st" role="status" aria-live="polite"></span><button type="button" class="btn pri" id="tpAiGo"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><i class="dots3" aria-hidden="true"></i><span>AI로 새 시안 만들기</span></button></div><button type="button" class="tp-x" id="tpClose" aria-label="닫기" title="닫기 (Esc)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tp-grid" style="--tp-w:${Math.round(nw * k)}px"></div></div>`;
@@ -773,9 +786,22 @@ function initHome() {
     const sp = s.indexOf(' '); const head = sp > 0 ? s.slice(0, sp) : '', body = sp > 0 ? s.slice(sp + 1) : s;
     b.innerHTML = `<b></b><span></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
     b.querySelector('b').textContent = head; b.querySelector('span').textContent = body; b.title = s; b.setAttribute('aria-label', s);
-    b.onclick = () => { $('briefText').value = s; $('briefText').focus(); };
+    b.onclick = () => { $('briefText').value = s; window.__fitBrief?.(); $('briefText').focus(); };
     box.appendChild(b);
   }
+  // 12-10 노션 「[메세지작성] 메세지 입력 길이에 맞춰 자동 확장」 — 기본 2줄, 보이는 줄(자동 줄바꿈 포함) 수만큼 늘고 6줄(12-28 노션 권장 상한)을 넘으면 그때부터 스크롤. 지우면 줄어들고 비우면 2줄
+  const fitBrief = () => {
+    const ta = $('briefText'); if (!ta) return;
+    const cs = getComputedStyle(ta), lh = parseFloat(cs.lineHeight) || 23, pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    const min = Math.round(lh * 2 + pad), max = Math.round(lh * 6 + pad);
+    ta.style.minHeight = min + 'px'; ta.style.height = 'auto';
+    const h = Math.min(max, Math.max(min, ta.scrollHeight));
+    ta.style.height = h + 'px'; ta.style.overflowY = ta.scrollHeight > max + 1 ? 'auto' : 'hidden';
+  };
+  window.__fitBrief = fitBrief;
+  $('briefText').addEventListener('input', fitBrief);
+  window.addEventListener('resize', fitBrief);
+  requestAnimationFrame(fitBrief);
   $('briefGo').onclick = () => {
     const t = $('briefText').value.trim();
     if (!t) { toast('기획 내용을 입력하세요'); return; }
@@ -785,7 +811,7 @@ function initHome() {
   // 10-21 사용자 「파일 첨부했을 때 거기서 해당 데이터 확인해서 추출하는 건 있어야 돼」 — 읽자마자 규칙 파서로 고객사·채용 구분·접수 기간·모집직무를 뽑아 뭘 찾았는지 알려 준다(시작하면 같은 값이 카드에 들어간다. 못 찾은 필수 값은 대화로 묻는다)
   //   txt·md 는 그대로, PDF 는 pdf.js(cdnjs) 글자 추출, 워드(docx)는 mammoth(cdnjs) 본문 추출 — 브라우저 안에서만, 서버 없음. PPT 는 아직
   const afterFileText = (name, raw) => {
-    const txt = String(raw ?? '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 8000); $('briefText').value = txt;
+    const txt = String(raw ?? '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 8000); $('briefText').value = txt; window.__fitBrief?.();
     if (!txt) { toast(`${name} — 글자를 못 읽었어요(스캔 PDF 면 글자가 없어요)`); return; }
     const kind = detectKind(txt), f0 = kind === 'recruit' ? extractRecruit(txt) : {};
     const KEY = ['client', 'hiringType', 'startDate', 'deadline', 'role', 'season', 'subText', 'notice'];
@@ -862,6 +888,9 @@ window.__mbmPeekItems = (hyd, n = 3) => {
   return items;
 };
 // 12-02 노션 「홈화면 업데이트」 3: 탭 더블클릭 이름 고치기 — 지금 연 캠페인 이름(context.userName)을 바꾸고 저장
+// 12-28 노션 SVG 불러오기 1: 탭 ＋(사람이 누른 것) = 빈 페이지. 사이드바 「새 캠페인」·최근 화면 「새 캠페인」은 ＋ 를 코드로 누르므로(isTrusted=false) 예전처럼 공고 입력
+$('tabAdd')?.addEventListener('click', e => { if (e.isTrusted) setTimeout(openBlankWork, 0); });
+window.__mbmIntake = () => state.intake;   // 12-18 시연 녹화(scripts/record-demo.mjs)가 생성 전 지면·글자색을 넣는 고리
 window.__mbmRename = name => { const c = state.campaign; const n = String(name ?? '').trim().slice(0, 60); if (!c || !n) return null; c.context = { ...c.context, userName: n }; $('campPill').textContent = n; saveCampaignToStore(); renderSidebar(side.query); return { id: c.id, name: n }; };
 function parseQuery(q) {
   const cond = {};
@@ -1344,6 +1373,76 @@ async function startIntake(text, { svg = null } = {}) {
   await turn(text, { initial: true });
 }
 
+// ═══ 12-28 노션 「[공통] SVG 불러오기 기능 추가」 — 탭 ＋ = 빈 페이지 ═══
+//   홈의 시작은 둘: 「새 캠페인」(공고 글로 시작 — 홈 입력 칸) · 탭 ＋(빈 페이지). 빈 페이지 = 소재 없는 작업 화면 —
+//   왼쪽 「매체」·「매체 추가 생성」, 위 「내보내기」는 그대로 쓰고, 가운데에 SVG 파일 놓는 칸(파일 추가 · 홈으로 이동).
+//   SVG 를 넣으면 대화 단계를 저절로 넘겨(무엇을 → 어디에 → 내용 → 스타일) 바로 캔버스로. 키비주얼·로고·필수 값이 SVG 에 없으면 그 단계에서 멈추고 묻는다.
+//   SVG 가 아닌 파일·깨진 파일은 불러오기 전에 막고 이유를 알린다. 글자를 윤곽선으로 내보낸 SVG 는 글자를 못 읽는다고 알린다.
+//   빈 페이지는 저장하지 않는다 — 소재가 처음 생기면(매체 추가 생성) 보통 캠페인이 되어 저장·탭이 된다.
+function openBlankWork() {
+  SEL.setOn(false);
+  state.intake = null;
+  state.campaign = {
+    id: uniqueCampaignId('blank'), context: createContext({}, 'recruit'),
+    style: normalizeStyle({ keyVisual: null, logo: null, mode: 'light', background: { mode: 'auto' }, colors: ['#0A3D91', '#11095F', '#B56705'], fonts: { heading: DEFAULT_FONT, body: DEFAULT_FONT }, mood: [] }),
+    channels: [], signage: {}, kind: 'recruit', track: 'online', media: [], adSpecIds: [], roster: [], artifacts: [], log: [], excluded: optionalSpecIds([]), blank: true,
+  };
+  enterWork();
+}
+function blankDropSync() {
+  const c = state.campaign, vp = $('viewport'); if (!vp) return;
+  let box = $('blankDrop');
+  if (!(c?.blank && !c.artifacts.length)) { box?.remove(); return; }
+  if (box) return;
+  box = document.createElement('div'); box.id = 'blankDrop'; box.setAttribute('role', 'region'); box.setAttribute('aria-label', '빈 페이지 — SVG 불러오기');
+  box.innerHTML = `<div class="bdCard"><div class="bdHead"><b>빈 페이지</b><span>SVG를 불러와 바로 작업을 시작해요</span></div>
+    <div class="bdZone" id="bdZone"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>
+      <p>아래 버튼을 눌러 SVG 파일을 추가하거나<br>여기에 끌어다 놓으세요.</p>
+      <small>피그마에서 내보낸 SVG도 돼요 · 글자는 메인·서브·상세로, 그림은 키비주얼·로고로 읽어요</small>
+      <div class="bdBtns"><button type="button" class="btn pri" id="bdPick">파일 추가</button><button type="button" class="btn" id="bdHome">홈으로 이동</button></div>
+      <div class="bdMsg" id="bdMsg" role="status"></div></div>
+    <input type="file" id="bdFile" accept=".svg,image/svg+xml" hidden>
+    <div class="bdFoot">규격부터 고르려면 왼쪽 「매체 추가 생성」</div></div>`;
+  vp.appendChild(box);
+  const inp = box.querySelector('#bdFile');
+  box.querySelector('#bdPick').onclick = () => inp.click();
+  box.querySelector('#bdHome').onclick = () => $('homeBtn')?.click();
+  inp.onchange = () => { const f = inp.files[0]; inp.value = ''; if (f) blankSvg(f); };
+  const zone = box.querySelector('#bdZone');
+  box.addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); zone.classList.add('over'); e.dataTransfer.dropEffect = 'copy'; });
+  box.addEventListener('dragleave', e => { if (!box.contains(e.relatedTarget)) zone.classList.remove('over'); });
+  box.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); zone.classList.remove('over'); const fs = [...(e.dataTransfer?.files ?? [])]; if (fs.length > 1) blankMsg('파일은 한 번에 하나만 불러올 수 있어요 — 첫 파일을 불러올게요'); if (fs[0]) blankSvg(fs[0]); });
+}
+const blankMsg = (t, bad = false) => { const m = $('bdMsg'); if (m) { m.textContent = t; m.classList.toggle('bad', bad); } };
+async function blankSvg(f) {
+  const pre = svgFileProblem(f.name, f.type, null); if (pre) { blankMsg(pre, true); toast(pre); return; }
+  let text = ''; try { text = await f.text(); } catch { blankMsg(`「${f.name}」을 읽지 못했어요`, true); return; }
+  const bad = svgFileProblem(f.name, f.type, text) ?? (readSvgAd(text, adSpecEntries()).size ? null : `「${f.name}」의 크기(가로·세로)를 읽지 못했어요 — 손상됐거나 크기 없는 SVG예요`);
+  if (bad) { blankMsg(bad, true); toast(bad); return; }
+  blankMsg('불러오는 중…');
+  await importSvgFile(f);
+  autoAdvanceIntake();
+}
+// SVG 로 연 대화를 저절로 넘긴다 — 사람이 정해야 하는 단계(필수 값 질문 · 키비주얼/로고 없음)에서는 멈춘다
+async function autoAdvanceIntake() {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const btn = id => { const b = $(id); return b && b.offsetParent !== null && !b.disabled ? b : null; };
+  let waitStyle = 0;
+  const said = state.intake?.svgSay ?? '';
+  for (let t = Date.now(); Date.now() - t < 90_000; await sleep(250)) {
+    if ($('work').style.display !== 'none') { if (said) toast(said.replace(/ 그림은 스타일 단계에 미리 올려 둘게요\.$/, ''), 9000); return; }
+    if (!state.intake) return;
+    const track = [...document.querySelectorAll('#slot button')].find(b => b.textContent.includes('광고 소재') && b.offsetParent !== null);
+    if (track) { track.click(); await sleep(400); continue; }
+    if (btn('wOk')) { btn('wOk').click(); await sleep(400); continue; }
+    if (btn('bOk')) { btn('bOk').click(); await sleep(400); continue; }
+    if ($('stOk')) {
+      if (btn('stOk')) { btn('stOk').click(); await sleep(600); continue; }
+      if (++waitStyle > 40) { const it = state.intake; say(`SVG에서 ${[!it.kv && '키비주얼', !it.logo && '로고'].filter(Boolean).join('·') || '필요한 그림'}을 찾지 못했어요 — 여기서 올려 주시면 바로 만들어요.`); return; }
+    }
+  }
+}
+
 // 12-02 노션 R4 「홈화면 — SVG 불러오기」(사용자 「알아서 판단해줘」로 정함):
 //   크기가 같은 매체 규격이 있으면 그 규격 소재로, 없으면 비율이 가장 가까운 규격으로 연다(앱엔 규격 없는 캔버스 흐름이 없다).
 //   글자 → 메인·서브·상세(브리프 글로 넣어 기존 규칙 파서가 읽는다), 가장 넓은 그림 → 키비주얼, 작은 그림 → 로고(스타일 단계에 미리 올린다)
@@ -1364,6 +1463,8 @@ async function importSvgFile(f) {
 }
 function applySvgImport(it, svg) {
   it.svgImport = { kv: svg.kv, logo: svg.logo, kvDone: false, logoDone: false };
+  it.svgSay = svg.say ?? '';
+  it.svgName = String(svg.fileName ?? '').replace(/\.svg$/i, '').trim().slice(0, 60) || null;   // 12-28 노션 SVG 불러오기 5: 캠페인 이름 기본값 = 파일 이름(탭에서 고칠 수 있다)
   if (svg.headline) it.fields.headline = svg.headline;
   if (svg.subText) it.fields.subText = svg.subText;
   if (!svg.medium || !svg.groupId) return;
@@ -1486,7 +1587,10 @@ const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 const mediumName = id => MEDIA.find(m => m.id === id)?.name ?? id;
 // 이 종류의 캠페인에 내는 매체(core/media/*.json campaigns) — 행사에는 채용포털·취준생 커뮤니티가 안 보인다
 // 매체 순서는 사용자 「컨시어지」 보드 순서(core/adspecs.js mediumRank — 자소설 → 리멤버 → 잡다 → 캐치 → 구글 → NAP → 인스타 → 카카오 → 네이버 → 에브리타임 → 블라인드 → 당근, 나머지는 뒤)
-const mediaForKind = kind => MEDIA.filter(m => (m.campaigns ?? ['recruit', 'event']).includes(kind ?? 'event')).sort((x, y) => mediumRank(x.id) - mediumRank(y.id));
+// 12-28 노션 「[구글] GDN · 디맨드젠 매체 통합」: 2027년부터 구글은 디맨드젠 하나 — 새로 고르는 목록(소재 생성·매체 추가 생성)에서 GDN 을 뺀다.
+//   이미 GDN 소재가 있는 캠페인은 그대로 열리고 고칠 수 있다(규격 자료는 남겨 둠)
+const RETIRED_PICK = new Set(['google-gdn']);
+const mediaForKind = kind => MEDIA.filter(m => !RETIRED_PICK.has(m.id) && (m.campaigns ?? ['recruit', 'event']).includes(kind ?? 'event')).sort((x, y) => mediumRank(x.id) - mediumRank(y.id));
 // 그릴 규격이 있는 매체 id — "전체 선택"이 고르는 범위
 const pickableMedia = kind => { const all = adSpecGroups(); return mediaForKind(kind).filter(m => all.some(x => x.medium === m.id)).map(m => m.id); };
 
@@ -1498,6 +1602,17 @@ const refGroupCount = () => adSpecGroups().filter(g => !g.entry.extract).length;
 // 이번에 만들 소재 — 고른 매체의 추출 규격에서 사용자가 끈 것을 빼고, 일부러 켠 참고 규격을 더한다
 function chosenAdGroups(it = state.intake) {
   return adSpecGroups(it.media ?? []).filter(g => groupOn(g, it));
+}
+// 12-10 패키지 한 줄 — 체크 = 그 패키지의 규격 전부 켬/끔(일부만 켜져 있으면 반쯤 표시). 오른쪽에 들어 있는 소재 수와 크기
+function pkgRow(pk, l, it) {
+  const on = l.filter(g => groupOn(g, it)).length, n = l.reduce((k, g) => k + 1 + (g.twins?.length ?? 0), 0);
+  const sizes = [...new Set(l.map(g => `${g.entry.w}×${g.entry.h}`))].join(' · ');
+  const ref = l.every(g => !g.entry.extract);
+  return `<label class="prow2 ${ref ? 'ref' : ''}"><input type="checkbox" data-pkg="${escH(l.map(g => g.id).join(','))}" ${on === l.length ? 'checked' : ''} ${on && on < l.length ? 'data-mixed="1"' : ''}>
+    <span class="pn" title="${escH(l.map(g => g.entry.rules?.name ?? g.entry.title ?? g.id).join(' / '))}">${escH(pk)}</span>
+    <span class="pd">${escH(sizes)}</span>
+    <span class="pt">${n}종${ref ? ' · 참고' : ''}</span>
+    <span class="pw">${l.some(g => g.entry.confidence !== '확정') ? '확인 필요' : ''}</span></label>`;
 }
 function specRow(g, it, AD) {
   const e = g.entry;
@@ -1561,15 +1676,18 @@ function mediaPickerHtml(it) {
     const offN = all.filter(x => x.entry.extract && picked.includes(x.medium) && it.specOff.has(x.id)).reduce((n, g) => n + 1 + (g.twins?.length ?? 0), 0);
     const specToggle = picked.length ? `<div class="pspec"><span>${offN ? `고른 매체 중 <b>${offN}종은 꺼져</b> 있어요(차수 칩·규격 목록에서 끈 것) — 전체 선택을 누르면 다 켜져요.` : it.specRefs ? '추출 규격 + 참고 규격까지 보여요.' : '고른 매체의 추출 규격이 전부 만들어져요.'}</span>
       <button type="button" class="lnk" id="sRefs" aria-pressed="${!!it.specRefs}">${it.specRefs ? '참고 규격 숨기기' : `참고 규격 포함 (${refGroupCount()})`}</button>
-      <button type="button" class="lnk" id="sSpecs" aria-expanded="${!!it.specOpen}">${it.specOpen ? '규격 목록 닫기' : '규격 하나씩 고르기'}</button></div>` : '';
+      <button type="button" class="lnk" id="sSpecs" aria-expanded="${!!it.specOpen}">${it.specOpen ? '패키지 목록 닫기' : '패키지 고르기'}</button></div>` : '';
     if (!it.specOpen) return cards + specToggle;
+    // 12-10 노션 「[메세지작성] 소재 생성 시 규격 선택 목록 단위 변경」: 개별 소재 한 줄씩 → 패키지(상품) 한 줄씩. 묶는 기준은 「매체 추가 생성」 팝업과 같은 packageOf
     const lists = it.media.map(id => {
       const gs = all.filter(x => x.medium === id);
       if (!gs.length) return '';
+      const P = new Map(); for (const g of gs) { const pk = packageOf(SPECS[g.id] ?? g.entry) ?? mediumName(id); if (!P.has(pk)) P.set(pk, []); P.get(pk).push(g); }
+      const nOn = [...P.values()].filter(l => l.every(g => groupOn(g, it))).length;
       return `<div class="plist" data-m="${id}">
-        <div class="phead"><b>${escH(mediumName(id))}</b><span data-n>${gs.length}종 중 ${gs.filter(g => groupOn(g, it)).length}종</span>
+        <div class="phead"><b>${escH(mediumName(id))}</b><span data-n>${P.size}개 패키지 중 ${nOn}개</span>
           <button type="button" class="lnk" data-all="${id}">전체</button><button type="button" class="lnk" data-none="${id}">해제</button></div>
-        ${gs.map(g => specRow(g, it, AD)).join('')}</div>`;
+        ${[...P].map(([pk, l]) => pkgRow(pk, l, it)).join('')}</div>`;
     }).join('');
     return cards + specToggle + lists;
   }
@@ -1646,6 +1764,18 @@ function slotWhere() {
     if (!allOn) it.specOff.clear();   // 10-21 사용자 「전체 선택했는데 1단계 산출물만」: 차수 칩이 꺼 둔 다른 차수 규격(specOff)이 남아 있었다 — 전체 선택 = 모든 추출 규격 켬
     re('#mAll');
   });
+  box.querySelectorAll('input[data-pkg]').forEach(cb => { if (cb.dataset.mixed) cb.indeterminate = true; cb.onchange = () => {
+    it.specOn ??= new Set();
+    for (const gid of cb.dataset.pkg.split(',')) {
+      const g = adSpecGroups().find(x => x.id === gid); if (!g) continue;
+      if (!g.entry.extract) { if (cb.checked) it.specOn.add(gid); else it.specOn.delete(gid); }
+      else if (cb.checked) it.specOff.delete(gid); else it.specOff.add(gid);
+    }
+    cb.indeterminate = false;
+    const list = cb.closest('.plist'), all = list.querySelectorAll('input[data-pkg]');
+    list.querySelector('[data-n]').textContent = `${all.length}개 패키지 중 ${[...all].filter(x => x.checked).length}개`;
+    foot();
+  }; });
   box.querySelectorAll('input[data-s]').forEach(cb => cb.onchange = () => {
     const g = adSpecGroups().find(x => x.id === cb.dataset.s);
     if (g && !g.entry.extract) { it.specOn ??= new Set(); if (cb.checked) it.specOn.add(g.id); else it.specOn.delete(g.id); }
@@ -1991,34 +2121,7 @@ function slotStyleBody() {
       </div>
     </div>
     <div class="sfoot2"><span class="smsg" id="stMsg" role="status"></span><button class="btn pri" id="stOk" ${(it.kv && it.logo) ? '' : 'disabled aria-disabled="true"'}>이 스타일로 진행</button></div></div>`);
-  $('fontSel').value = it.font;
-  $('fontSel').onchange = () => { it.font = $('fontSel').value; };
-  $('fontUp').onclick = () => $('fontFile').click();
-  $('fontFile').onchange = () => pickFontFile($('fontFile'), id => { it.font = id; slotStyle(); });
-  // 손으로 고른 색은 다시 덮지 않는다 — 모드를 바꿨다고 방금 고른 색이 사라지면 신뢰를 잃는다
-  ['c1', 'c2', 'c3'].forEach((id, i) => { $(id).oninput = () => { it.colors[i] = $(id).value.toUpperCase(); it.colorsManual = true; }; $(id).onchange = () => { it.bgGradient = gradientFollowingPalette(it.bgGradient, bgStyle, { ...bgStyle, palette: { primary: it.colors[0], secondary: it.colors[1] }, colorsManual: true }); slotStyle(); }; });   // 고르고 나면 배경 미리보기도 따라간다(11-02) · 저장한 그라데이션도 팔레트를 따라간다(11-09)
-  // 11-23 피그마식 채우기 — 지면 줄 + 채우기 층(app/fillpanel.js)
-  bindFillSection($('slot'), 'bg', {
-    title: '배경', allowImage: true, addPaint: () => newPaint('bg'),
-    fills: () => it.bgLayers ?? [], base: () => baseFillOf(bgStyle, resolveField(bgStyle, { facing: 'left' }), bgStyle.kvMeta?.field?.kind === 'photo' && bgStyle.kvUse === 'full'),
-    onChange: f => { it.bgLayers = normFills(f, { allowImage: true, allowKv: true }); it.bgImage = null; reslotStyle(); }, onLive: null,
-    onBase: p => { const q = basePatchOf(p); it.bgMode = q.mode; if (q.color) it.bgColor = q.color; if (q.gradient) it.bgGradient = q.gradient; reslotStyle(); },
-    onBaseReset: () => { it.bgMode = 'auto'; it.bgColor = null; it.bgGradient = null; reslotStyle(); },
-  });
-  $('bgUse')?.querySelectorAll('button').forEach(b => b.onclick = () => { it.kvUse = b.dataset.u; slotStyle(); });
-  if ($('kvTypeSel')) $('kvTypeSel').onchange = () => {
-    const v = $('kvTypeSel').value; it.kvTypeOverride = v === 'auto' ? null : v;
-    slotStyle(); $('kvTypeSel')?.focus();   // 다시 그린 뒤에도 포커스를 선택 상자에 둔다(키보드 사용자)
-    const T = kvTypeOf(applyKvTypeOverride(it.kvMeta, it.kvTypeOverride));
-    say(it.kvTypeOverride ? `유형을 「${T?.sub?.name ?? T?.name}」로 지정했어요 — ${T?.sub?.guide?.[0] ?? T?.type.place[0]}` : `유형을 자동 판정(${T?.sub?.name ?? T?.name})으로 되돌렸어요.`);
-  };
-  document.querySelectorAll('#slot [data-fc]').forEach(b => b.onclick = () => { it.bgColor = b.dataset.fc; slotStyle(); });
-  renderSuggests();
-  renderDpi();
-  // 보여 줄 영역 지정(11-02): 썸네일 위에서 끌어 지정 — it.kvMeta.manual 에 저장(캠페인으로 넘어간다)
-  if (it.kv && it.kvMeta) mountKvFocus($('kvThumb'), { kvMeta: applyKvTypeOverride(it.kvMeta, it.kvTypeOverride), onChange: m => { it.kvMeta = withManual(it.kvMeta, m); reslotStyle(); $('kvThumb')?.querySelector('.kvfocus')?.focus({ preventScroll: true }); } });
-  for (const k of ['wide', 'tall']) if ($(`kvV-${k}`)) bindUpload($(`kvV-${k}`), $(`kvV-${k}File`), async d => { const kd = await prepKv(d); const { meta } = await analyzeKeyVisual(kd); it.kvVariants = { ...(it.kvVariants ?? {}), [k]: { keyVisual: kd, kvMeta: meta } }; reslotStyle(); toast(`${k === 'wide' ? '가로' : '세로'}로 긴 규격에 이 그림을 써요`); });
-  document.querySelectorAll('#slot [data-kvvdel]').forEach(b => b.onclick = () => { const { [b.dataset.kvvdel]: _, ...rest } = it.kvVariants ?? {}; it.kvVariants = rest; reslotStyle(); });
+  // 12-16 사용자 「키비주얼·로고 첨부가 안 돼」: 올리기 칸은 마크업 바로 뒤에 먼저 묶는다 — 아래 다른 배선(채우기·색 칸)이 어떤 상태에서 멈춰도 첨부는 살아 있게
   bindUpload($('kvThumb'), $('kvFile'), async d => {
     it.kvOrig = d;   // 원본(전달물용, 10-16)
     d = await prepKv(d);
@@ -2077,6 +2180,34 @@ function slotStyleBody() {
     if (it.logoTone === 'light' && !it.logoLightManual) say('흰색 로고네요 — 지면을 어두운 브랜드색으로 갑니다. 원색 로고도 올리면 밝은 지면도 쓸 수 있어요.');
     if (it.logoNote) say(`로고를 손질했어요 — ${it.logoNote}. 투명 여백을 잘라내야 칸 높이만큼 크게 보입니다.`);
   });
+  $('fontSel').value = it.font;
+  $('fontSel').onchange = () => { it.font = $('fontSel').value; };
+  $('fontUp').onclick = () => $('fontFile').click();
+  $('fontFile').onchange = () => pickFontFile($('fontFile'), id => { it.font = id; slotStyle(); });
+  // 손으로 고른 색은 다시 덮지 않는다 — 모드를 바꿨다고 방금 고른 색이 사라지면 신뢰를 잃는다
+  ['c1', 'c2', 'c3'].forEach((id, i) => { $(id).oninput = () => { it.colors[i] = $(id).value.toUpperCase(); it.colorsManual = true; }; $(id).onchange = () => { it.bgGradient = gradientFollowingPalette(it.bgGradient, bgStyle, { ...bgStyle, palette: { primary: it.colors[0], secondary: it.colors[1] }, colorsManual: true }); slotStyle(); }; });   // 고르고 나면 배경 미리보기도 따라간다(11-02) · 저장한 그라데이션도 팔레트를 따라간다(11-09)
+  // 11-23 피그마식 채우기 — 지면 줄 + 채우기 층(app/fillpanel.js)
+  bindFillSection($('slot'), 'bg', {
+    title: '배경', allowImage: true, addPaint: () => newPaint('bg'),
+    fills: () => it.bgLayers ?? [], base: () => baseFillOf(bgStyle, resolveField(bgStyle, { facing: 'left' }), bgStyle.kvMeta?.field?.kind === 'photo' && bgStyle.kvUse === 'full'),
+    onChange: f => { it.bgLayers = normFills(f, { allowImage: true, allowKv: true }); it.bgImage = null; reslotStyle(); }, onLive: null,
+    onBase: p => { const q = basePatchOf(p); it.bgMode = q.mode; if (q.color) it.bgColor = q.color; if (q.gradient) it.bgGradient = q.gradient; reslotStyle(); },
+    onBaseReset: () => { it.bgMode = 'auto'; it.bgColor = null; it.bgGradient = null; reslotStyle(); },
+  });
+  $('bgUse')?.querySelectorAll('button').forEach(b => b.onclick = () => { it.kvUse = b.dataset.u; slotStyle(); });
+  if ($('kvTypeSel')) $('kvTypeSel').onchange = () => {
+    const v = $('kvTypeSel').value; it.kvTypeOverride = v === 'auto' ? null : v;
+    slotStyle(); $('kvTypeSel')?.focus();   // 다시 그린 뒤에도 포커스를 선택 상자에 둔다(키보드 사용자)
+    const T = kvTypeOf(applyKvTypeOverride(it.kvMeta, it.kvTypeOverride));
+    say(it.kvTypeOverride ? `유형을 「${T?.sub?.name ?? T?.name}」로 지정했어요 — ${T?.sub?.guide?.[0] ?? T?.type.place[0]}` : `유형을 자동 판정(${T?.sub?.name ?? T?.name})으로 되돌렸어요.`);
+  };
+  document.querySelectorAll('#slot [data-fc]').forEach(b => b.onclick = () => { it.bgColor = b.dataset.fc; slotStyle(); });
+  renderSuggests();
+  renderDpi();
+  // 보여 줄 영역 지정(11-02): 썸네일 위에서 끌어 지정 — it.kvMeta.manual 에 저장(캠페인으로 넘어간다)
+  if (it.kv && it.kvMeta) mountKvFocus($('kvThumb'), { kvMeta: applyKvTypeOverride(it.kvMeta, it.kvTypeOverride), onChange: m => { it.kvMeta = withManual(it.kvMeta, m); reslotStyle(); $('kvThumb')?.querySelector('.kvfocus')?.focus({ preventScroll: true }); } });
+  for (const k of ['wide', 'tall']) if ($(`kvV-${k}`)) bindUpload($(`kvV-${k}`), $(`kvV-${k}File`), async d => { const kd = await prepKv(d); const { meta } = await analyzeKeyVisual(kd); it.kvVariants = { ...(it.kvVariants ?? {}), [k]: { keyVisual: kd, kvMeta: meta } }; reslotStyle(); toast(`${k === 'wide' ? '가로' : '세로'}로 긴 규격에 이 그림을 써요`); });
+  document.querySelectorAll('#slot [data-kvvdel]').forEach(b => b.onclick = () => { const { [b.dataset.kvvdel]: _, ...rest } = it.kvVariants ?? {}; it.kvVariants = rest; reslotStyle(); });
   if ($('logoMakeWhite')) $('logoMakeWhite').onclick = async () => { const w = await makeWhiteLogo(it.logo, it.logoMono).catch(() => null); if (!w) { toast(WHITE_LOGO_FAIL); return; } it.logoLight = w; it.logoLightManual = true; it.logoTone = it.logoTone === 'light' ? 'light' : 'both'; slotStyle(); };
   bindUpload($('logoLightThumb'), $('logoLightFile'), async d => { d = (await prepLogo(d)).dataUrl; it.logoLight = d; it.logoLightManual = true; it.logoTone = it.logoTone === 'light' || !it.logo ? 'light' : 'both'; slotStyle(); });
   // 레퍼런스 칸(10-28)은 11-10 사용자 결정으로 뺐다 — 렌더·AI 에 안 쓰여 혼란만. 저장된 값(style.references)은 그대로 둔다
@@ -2244,7 +2375,13 @@ function bindUpload(thumb, file, set) {
   file.onchange = () => {
     const f = file.files[0]; if (!f) return;
     const r = new FileReader();
-    r.onload = () => { set(r.result); thumb.style.backgroundImage = `url(${r.result})`; thumb.innerHTML = ''; };
+    // 12-16 사용자 화면 「그림을 읽지 못했어요 — 스크린샷 ….png」: 브라우저가 그 폴더(맥 데스크탑·문서)를 읽을 권한이 없을 때 — 고칠 길을 같이 알린다
+    r.onerror = () => { file.value = ''; toast(`그림을 읽지 못했어요 — ${f.name}. 브라우저에 이 폴더 접근 권한이 없을 수 있어요(맥: 시스템 설정 › 개인정보 보호 및 보안 › 파일 및 폴더 › Chrome). 다운로드 폴더로 옮겨 다시 올려 보세요`); };
+    r.onload = () => {
+      file.value = '';   // 같은 파일을 다시 골라도 change 가 다시 오게 — 다 읽은 뒤에 비운다
+      thumb.style.backgroundImage = `url(${r.result})`; thumb.innerHTML = '';
+      Promise.resolve().then(() => set(r.result)).catch(e => { console.error('upload', e); toast(`그림을 처리하다 멈췄어요 — ${e?.message ?? e}`); });
+    };
     r.readAsDataURL(f);
   };
 }
@@ -2411,6 +2548,7 @@ function buildAndGenerate() {
   const extraPatch = {};
   for (const ch of it.channels) for (const f of EXTRA_FIELDS[ch] ?? []) (extraPatch[ch] ??= {})[f] = it.extra[ch]?.[f] || '기본';
   ctx = updateContext(ctx, { channelFields: extraPatch });
+  if (it.svgName) ctx = { ...ctx, userName: it.svgName };
   const style = normalizeStyle({
     keyVisual: it.kv,
     kvVariants: it.kvVariants ?? null,
@@ -2433,6 +2571,7 @@ function buildAndGenerate() {
     aiSlots: it.aiSlots ?? null,
     colors: it.colors,
     fonts: { heading: it.font, body: it.font },
+    textColor: it.textColor ?? null,   // 12-18 시연 녹화: 생성 전에 고른 글자색(scripts/record-demo.mjs --text-color) — 평소엔 비어 있어 자동
     mood: it.mood.split(',').map(s => s.trim()).filter(Boolean),
   });
   const signage = {};
@@ -2483,8 +2622,8 @@ function revealStaged() {
 
 function enterWork(opts = {}) {
   show('work');
-  $('campPill').textContent = campaignName(state.campaign.context);
-  window.dispatchEvent(new CustomEvent('mbm:work', { detail: { id: state.campaign.id, name: campaignName(state.campaign.context) } }));   // 12-02 상단 탭(index.html)
+  $('campPill').textContent = state.campaign.blank ? '빈 페이지' : campaignName(state.campaign.context);
+  if (!state.campaign.blank) window.dispatchEvent(new CustomEvent('mbm:work', { detail: { id: state.campaign.id, name: campaignName(state.campaign.context) } }));   // 12-02 상단 탭(index.html) — 빈 페이지는 소재가 생길 때 탭이 된다
   $('logBody').innerHTML = ''; $('logCount').textContent = '';
   state.selected = null; state.elSel = null; EL.hide();
   document.getElementById('work').classList.toggle('noL', innerWidth <= 1200);   // 좁은 창(1200 이하, 11-10 결정)은 왼쪽 입력 패널 접고 시작 — 툴바 패널 버튼으로 연다
@@ -2493,6 +2632,7 @@ function enterWork(opts = {}) {
   layoutArtboard({ blank: !!opts.staged });
   renderInspector();
   fitZoom();
+  blankDropSync();
   if (opts.staged) revealStaged();
   scheduleLint();
 }
@@ -2548,8 +2688,8 @@ function layoutArtboard(opts = {}) {
         }
         const spec = effSpec(a);
         const [nw, nh] = naturalSize(spec);
-        // 매체 규격은 1029×258부터 1440×976까지 제각각 — 한 줄에 놓이도록 폭·높이 상한으로 맞춘다
-        const ds = ch === 'ad' ? Math.min(1, 460 / nw, 300 / nh) : (DISPLAY_SCALE[ch] ?? 1);
+        // 12-10 노션 「[UI] 화면 내 소재 원본 사이즈로 노출」: 매체 광고는 실제 크기 1:1(예전엔 폭 460·높이 300 상한으로 줄여 소재마다 배율이 달라 같은 글자 크기도 다르게 보였다). 전체 크기는 화면 확대·축소로 본다
+        const ds = ch === 'ad' ? 1 : (DISPLAY_SCALE[ch] ?? 1);
         const w = nw * ds, h = nh * ds;
         const frame = document.createElement('div');
         frame.className = 'frame'; frame.dataset.key = a.key ?? a.specId;   // 실측·자동화가 프레임을 찾는 열쇠
@@ -3079,8 +3219,9 @@ document.addEventListener('keydown', e => {   // Esc: 요소 → 소재 → 전�
     if (mq?.box) {
       const r = mqRect(e), v = vp.getBoundingClientRect(); Object.assign(mq.box.style, { left: `${r.x - v.left}px`, top: `${r.y - v.top}px`, width: `${r.w}px`, height: `${r.h}px` });
       mq.last = r;
-      if (!mq.raf) mq.raf = requestAnimationFrame(() => { if (!mq?.box) return; mq.raf = 0; const R = mq.last;   // 다 들어간 소재 = 소재째(미리 표시) · 걸친 소재 = 요소
-        for (const c of mq.cards) c.frame.classList.toggle('mqhit', c.r.left >= R.x && c.r.top >= R.y && c.r.right <= R.x + R.w && c.r.bottom <= R.y + R.h); });
+      if (!mq.raf) mq.raf = requestAnimationFrame(() => { if (!mq?.box) return; mq.raf = 0; const R = mq.last;   // 다 들어간 소재 = 소재째(미리 표시) · 걸친 소재 = 요소 · 둘 이상 닿으면 닿은 소재째
+        const tch = c => c.r.left < R.x + R.w && c.r.right > R.x && c.r.top < R.y + R.h && c.r.bottom > R.y, many = mq.cards.filter(tch).length >= 2;   // 12-28 둘 이상 닿으면 닿은 소재째
+        for (const c of mq.cards) c.frame.classList.toggle('mqhit', many ? tch(c) : c.r.left >= R.x && c.r.top >= R.y && c.r.right <= R.x + R.w && c.r.bottom <= R.y + R.h); });
       return;
     }
     if (SEL.pointerMove(e)) return;
@@ -3105,8 +3246,11 @@ document.addEventListener('keydown', e => {   // Esc: 요소 → 소재 → 전�
       // 11-23 피그마식 선택 상자: 다 들어간 소재는 소재째, 걸치기만 한 소재는 상자에 걸친 요소(글자·로고·키비주얼) — 작게 잡으면 요소, 크게 잡으면 소재까지
       const inside = c => c.r.left >= R.x && c.r.top >= R.y && c.r.right <= R.x + R.w && c.r.bottom <= R.y + R.h;
       const touch = c => c.r.left < R.x + R.w && c.r.right > R.x && c.r.top < R.y + R.h && c.r.bottom > R.y;
-      const whole = mq.cards.filter(inside).map(c => c.k), els = [];
-      for (const c of mq.cards.filter(c => touch(c) && !inside(c))) { const a = state.campaign?.artifacts.find(x => (x.key ?? x.specId) === c.k); if (a?.channel === 'ad') for (const id of EL.inRect(a, R)) els.push({ a, id }); }
+      // 12-28 노션 「선택/편집 — 소재 2개 이상 선택 시 채우기 불가」: 소재 둘에 걸치게 끌면 두 소재의 요소 14개가 골라져 채우기 칸이 안 나왔다 —
+      //   상자가 소재 둘 이상에 닿으면 닿은 소재 모두를 소재째(피그마: 바깥에서 끌면 닿은 프레임). 소재 하나에만 걸치면 예전처럼 그 요소(11-23 「작게 잡으면 요소」)
+      const touched = mq.cards.filter(touch);
+      const whole = (touched.length >= 2 ? touched : mq.cards.filter(inside)).map(c => c.k), els = [];
+      for (const c of touched.length >= 2 ? [] : mq.cards.filter(c => touch(c) && !inside(c))) { const a = state.campaign?.artifacts.find(x => (x.key ?? x.specId) === c.k); if (a?.channel === 'ad') for (const id of EL.inRect(a, R)) els.push({ a, id }); }
       mq = null;
       const add = e.shiftKey;   // Shift+끌기 = 지금 선택에 더하기(피그마)
       const prevEls = add && state.elSel ? EL.allSel() : [], prevKeys = add && SEL.on ? [...SEL.keys] : [];
@@ -3551,7 +3695,7 @@ function layerListHtml(a) {
   const st = a.overrides.style ?? {}, ed = a.overrides.elements ?? {}, lay = a.overrides.layout ?? {};
   const own = it => !!(ed[it.id] || (it.kind === 'text' && (st.roleColors?.[it.id] || st.roleScale?.[it.id])) || (it.kind !== 'text' && lay[it.kind]));
   // 11-15 노션 [13] 「캔버스에서 바로 고르는데 같은 요소가 패널 위에 또 — 아코디언, 기본 접힘」: 접어 두고, 연 상태는 이 세션 동안 기억(state.layersOpen)
-  return `<details class="isec iacc" id="iLayers" ${state.layersOpen ? 'open' : ''}><summary><h3>요소 <span class="iacc-n">${items.length}</span>${ic('chev')}</h3></summary><div class="layers">${items.map(it => `<button type="button" class="layer${it.parent ? ' sub' : ''}" data-elpick="${escH(it.id)}"><i class="layer-k layer-${it.kind}" aria-hidden="true"></i><span>${escH(it.parent ? `${it.line + 1}번째 줄` : elementName(it.id))}</span>${own(it) ? '<em title="개별값 있음" aria-label="개별값 있음">●</em>' : ''}</button>`).join('')}</div></details>`;
+  return `<details class="isec iacc" id="iLayers" ${state.layersOpen ? 'open' : ''}><summary><h3>요소 <span class="iacc-n">${items.length}</span>${ic('chev')}</h3></summary><div class="layers">${items.map(it => `<button type="button" class="layer${it.parent ? ' sub' : ''}" data-elpick="${escH(it.id)}"><i class="layer-k layer-${it.kind}" aria-hidden="true"></i><span>${escH(it.part ? elementName(it.id) : it.parent ? `${it.line + 1}번째 줄` : elementName(it.id))}</span>${own(it) ? '<em title="개별값 있음" aria-label="개별값 있음">●</em>' : ''}</button>`).join('')}</div></details>`;
 }
 const hexOfCss = v => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(v ?? ''); return m ? '#' + [m[1], m[2], m[3]].map(x => (+x).toString(16).padStart(2, '0')).join('').toUpperCase() : '#333333'; };
 function elLocks(a, id) {
@@ -3559,7 +3703,7 @@ function elLocks(a, id) {
   if (role === 'kv' || role === 'logo') return {};
   return { color: textColorRegulated(spec), size: sizeLockedOf(spec), font: fontRuleOf(spec?.mediumRules, spec?.rules).fixed };
 }
-const isStyleRole = id => { const { role, n, line } = parseElementId(id); return !n && line == null && STYLE_ROLES.includes(role); };   // 줄(detail~1)은 요소 편집으로 — 역할 색·크기는 상세 전체
+const isStyleRole = id => { const { role, n, line, part } = parseElementId(id); return !n && line == null && !part && STYLE_ROLES.includes(role); };   // 12-10 라벨·내용 조각도 요소 편집으로   // 줄(detail~1)은 요소 편집으로 — 역할 색·크기는 상세 전체
 // 요소 하나의 값 패널 — 위치 · 크기 · 글꼴 · 굵기 · 정렬 · 색
 // 12-02 노션 「[추가희망] 요소 간 정렬 기능」(피그마 Alignment): 소재 안에서 고른 요소들을 왼쪽·가운데·오른쪽 / 위·가운데·아래로 맞춘다.
 //   두 개 이상 고르면 고른 요소들의 바깥 상자 기준, 하나만 고르면 소재(프레임) 기준. 위치가 잠긴 글자(매체 가이드 고정)는 움직이지 않는다
@@ -3624,10 +3768,20 @@ function elementPanelHtml(a, spec, id) {
 // 11-17 노션 N3: 오른쪽 「이 요소만」 패널 맨 위 문구 칸 — 이 소재의 그 문구만 고친다(charText → a.overrides.core, 캔버스 글자 고치기와 같은 길).
 //   왼쪽 브리프 칸은 전체 일괄이라 요소를 골라도 강조하지 않는다. 고칠 수 있는 문구(메인·광고주·서브·날짜·상세)만 칸을 보인다
 const EL_TEXT_ROLES = new Set(['main', 'advertiser', 'sub', 'date', 'detail']);
+// 12-10: 고른 요소 중 고칠 수 있는 문구 요소(같은 역할 — 메인끼리·서브끼리 …) — 첫 요소와 역할이 같은 것만 묶는다
+function elTextGroup(a, id) {
+  const r0 = parseElementId(id).role;
+  return elSelGroup(a, id).filter(x => x.it.kind === 'text' && EL_TEXT_ROLES.has(parseElementId(x.id).role) && parseElementId(x.id).role === r0);
+}
 function elTextSecHtml(a, id, it) {
   const { role } = parseElementId(id); if (!EL_TEXT_ROLES.has(role)) return '';
   const cur = (it?.el?.innerText ?? '').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
   const own = Object.keys(a.overrides?.core ?? {}).some(f => ({ main: ['headline'], advertiser: ['headline'], sub: ['subText'], date: ['dateText'], detail: ['role', 'dateText', 'rows'] })[role].includes(f));
+  const tg = elTextGroup(a, id);   // 12-10 노션 「선택한 모든 요소에 변경 사항 적용」 — 여러 소재의 문구 요소를 같이 고르면 고친 문구가 고른 요소 모두에
+  if (tg.length > 1) return `<section class="isec" id="iElTextSec"><h3>문구 <span class="mode">고른 ${tg.length}개</span></h3>
+    <textarea id="iElText" class="eltext" rows="${Math.min(5, Math.max(2, cur.split('\n').length))}" aria-label="고른 문구 ${tg.length}개 — 함께 고치기" aria-describedby="iElTextNote">${escH(cur)}</textarea>
+    <div class="fnote" id="iElTextNote">여기서 고치면 고른 ${tg.length}개(${escH([...new Set(tg.map(x => artLabel(x.a)))].slice(0, 3).join(' · '))}${new Set(tg.map(x => x.a)).size > 3 ? ' 외' : ''})에 모두 들어가요 · 칸 밖을 누르거나 ⌘Enter 로 반영</div>
+    </section>`;
   return `<section class="isec" id="iElTextSec"><h3>문구 <span class="mode">이 소재만</span></h3>
     <textarea id="iElText" class="eltext" rows="${Math.min(5, Math.max(2, cur.split('\n').length))}" aria-label="${escH(elementName(id))} — 이 소재만 고치기" aria-describedby="iElTextNote">${escH(cur)}</textarea>
     <div class="fnote" id="iElTextNote">여기서 고치면 이 소재의 ${escH(elementName(id))}만 바뀌어요${own ? ' (이미 따로 고친 소재)' : ''} · 칸 밖을 누르거나 ⌘Enter 로 반영 · 모든 소재는 왼쪽 패널에서</div>
@@ -3684,9 +3838,9 @@ function typoSecHtml(a, spec, id, it, cs, ed, locks, pk) {
     <section class="isec" id="iFillSec">${pk ? `<h3>칠 <span class="mode">고른 글자</span></h3>
     <div class="fstack">${fillRow}</div>` : fillSectionHtml('iElT', { title: '칠', fills: textFillsOf(a, id, it, cs), disabled: !!colorLock })}
     ${notes.length ? `<div class="fnote">${notes.join(' · ')}</div>` : ''}
-    ${parseElementId(id).line != null ? '' : `<button type="button" class="btn" id="iElRuns" style="width:100%;margin-top:8px">${on ? '글자 편집 끝내기 (Esc)' : '이 소재 글자 고치기 · 일부 서식'}</button>`}
+    ${parseElementId(id).line != null || parseElementId(id).part ? '' : `<button type="button" class="btn" id="iElRuns" style="width:100%;margin-top:8px">${on ? '글자 편집 끝내기 (Esc)' : '이 소재 글자 고치기 · 일부 서식'}</button>`}
     ${nr ? `<div class="fnote">따로 서식 준 글자 ${nr}곳 · <button type="button" class="lnk" id="iElRunsClear">모두 지우기</button></div>` : on ? '' : '<div class="fnote">미리보기 글자를 더블클릭하고 끌어 고르면 그 글자만 바꿔요. 이 소재만 바뀌어요 — 모든 소재는 왼쪽 패널에서</div>'}
-    ${parseElementId(id).line != null ? `<button type="button" class="btn" id="iElOmit" style="width:100%;margin-top:6px">이 줄 숨기기 <span style="opacity:.6">Delete</span></button>` : ''}${parseElementId(id).line == null && OMIT_ROLE[role] ? `<button type="button" class="btn" id="iElOmit" style="width:100%;margin-top:6px">이 소재에서 ${OMIT_NAME[OMIT_ROLE[role]]} 빼기 <span style="opacity:.6">Delete</span></button>` : ''}
+    ${parseElementId(id).line != null ? `<button type="button" class="btn" id="iElOmit" style="width:100%;margin-top:6px">이 줄 숨기기 <span style="opacity:.6">Delete</span></button>` : ''}${parseElementId(id).line == null && !parseElementId(id).part && OMIT_ROLE[role] ? `<button type="button" class="btn" id="iElOmit" style="width:100%;margin-top:6px">이 소재에서 ${OMIT_NAME[OMIT_ROLE[role]]} 빼기 <span style="opacity:.6">Delete</span></button>` : ''}
     </section>
     ${boxFillHtml(a, id, it, cs)}`;
 }
@@ -3720,7 +3874,8 @@ function elSelGroup(a, id) {
 }
 function elEach(list, label, fn) { pushHistory(label); elHistSkip = true; try { for (const x of list) fn(x); } finally { elHistSkip = false; } }
 // 12-02 노션 NAPDSP·인스타·GDN 공통 설정 「최대 편집 사이즈 제한 해제」: 새 가이드 틀(note1202) 규격은 글자 크기 배율 상한 1.6 → 4(최소 0.6 은 그대로)
-const roleScaleMax = a => SPECS[a?.specId]?.rules?.safeArea?.measuredFromTemplate?.mold?.note1202 ? 4 : 1.6;
+// 12-10 노션 「레이아웃 시안 적용 후 편집 제한 해제」(최대 크기 제한 없음 · 최소만): 모든 규격 상한 4(style.js 저장 상한과 같다). 글자 크기가 규정인 규격은 locks.size 가 따로 막는다
+const roleScaleMax = () => 4;
 function elCommitMany(list, label) { pushHistory(label); elHistSkip = true; try { for (const { a, patch } of list) elCommit(a, patch, label); } finally { elHistSkip = false; } }
 function elCommit(a, patch, label, coalesce = false) {
   liveOrig = new WeakMap();   // 실시간 미리보기 끝 — 정식 그림이 덮는다
@@ -3771,6 +3926,27 @@ function tagEditHtml(a) {
     <div class="tagedit" id="iTagList">${tags.map((t, i) => `<div class="tagrow" draggable="true" data-i="${i}"><span class="tg-h" aria-hidden="true">⋮⋮</span><span class="tg-n">태그 ${i + 1}</span><input type="text" value="${escH(t)}" data-ti="${i}" aria-label="태그 ${i + 1}"><button type="button" class="tg-x" data-tx="${i}" aria-label="태그 ${i + 1} 빼기">−</button></div>`).join('')}</div>
     <button type="button" class="btn" id="iTagAdd" style="width:100%;margin-top:6px">+ 태그 추가</button></section>`;
 }
+// 12-10 노션 「[잡다] 하단 태그 편집」 추가요청(12.07): 잡다 메인배너 PC 패널에 「태그」 스위치(레이아웃 안 아래).
+//   켜기 = 하단 태그 영역(태그가 없으면 「태그 1」), 끄기 = 태그 없는 가이드(mold.noTagRows — 태그 빈 목록이면 렌더러가 바꾼다). 끈 동안 태그 내용은 tagsHidden 에 두었다가 다시 켜면 복원.
+//   태그를 모두 지우면 빈 목록 = 스위치가 꺼진 상태로 보인다
+function tagSwitchHtml(a) {
+  const on = tagsOf(a).length > 0;
+  return `<section class="isec"><label class="fswitch" id="iTagSwRow"><span>태그</span><input type="checkbox" role="switch" id="iTagSw" ${on ? 'checked' : ''} aria-label="하단 태그 영역 켜기·끄기"></label></section>`;
+}
+function bindTagSwitch(insp, a) {
+  const sw = insp.querySelector('#iTagSw'); if (!sw) return;
+  sw.onchange = () => {
+    const now = tagsOf(a), hid = a.overrides?.core?.tagsHidden;
+    if (sw.checked) {
+      const back = Array.isArray(hid) && hid.length ? hid : ['태그 1'];
+      a.overrides.core = { ...(a.overrides.core ?? {}) }; delete a.overrides.core.tagsHidden;
+      setArtTags(a, back, '태그 켬');
+    } else {
+      a.overrides.core = { ...(a.overrides.core ?? {}), ...(now.length ? { tagsHidden: now } : {}) };
+      setArtTags(a, [], '태그 끔');
+    }
+  };
+}
 function setArtTags(a, list, label) {
   const c = state.campaign; pushHistory(`${artLabel(a)} ${label}`);
   a.overrides.core = { ...(a.overrides.core ?? {}), tags: list.map(t => String(t).trim()).filter(Boolean) }; a.status = 'draft'; a.gateOverride = null;
@@ -3798,7 +3974,15 @@ function bindElementPanel(insp, a, c, spec, id) {
   bindElAlign(insp, a, id);   // 12-02 요소 간 정렬
   // 11-17 노션 N3: 문구 칸(이 소재만) — 바뀐 값만 charText 로(캔버스 글자 고치기와 같은 길 · 되돌리기 한 걸음)
   { const ta = q('#iElText');
-    if (ta) { const was = ta.value; const go = () => { if (ta.value.trim() && ta.value !== was) charText(a, id, ta.value, was); };
+    if (ta) { const was = ta.value, tg = elTextGroup(a, id);
+      const txtOf = x => (x.it?.el?.innerText ?? '').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
+      const go = () => { if (!ta.value.trim() || ta.value === was) return;
+        if (tg.length > 1) {   // 한 소재를 고치면 regen 이 소재 객체를 새로 만든다 — 열쇠로 매번 다시 찾고, 바꾸기 전 글은 미리 잡아 둔다
+          const v = ta.value, jobs = tg.map(x => ({ key: x.a.key ?? x.a.specId, id: x.id, was: txtOf(x) }));
+          const live = k => state.campaign.artifacts.find(b => (b.key ?? b.specId) === k);
+          elEach(jobs, `문구 ${jobs.length}개 고침`, j => { const cur = live(j.key); if (cur) charText(cur, j.id, v, j.was); });
+          toast(`고른 ${jobs.length}개 문구에 모두 반영했어요`); renderInspector(); }
+        else charText(a, id, ta.value, was); };
       ta.addEventListener('change', go);
       ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); ta.blur(); } else if (e.key === 'Escape') { ta.value = was; ta.blur(); } }); } }
   if (role === 'kv' || role === 'logo') AK.bind(insp, a, id);   // 11-10 hub 이식 — 외관·정렬·채움
@@ -4095,7 +4279,7 @@ function renderInspectorBody() {
       <div class="fstack">${colorRowHtml({ id: 'iPageColor', value: $('canvasBg')?.value ?? '#F6F7F9', label: '캔버스 색', tail: '캔버스' })}</div>
       <div class="fnote">작업 화면 바탕색 — 내보내기에는 안 들어가요</div>
       </section>
-      <section class="isec" id="secFill">${bgControlHtml(c.style, 'iBg')}</section>
+      <section class="isec" id="secFill">${bgControlHtml(scopeStyle(c), 'iBg')}</section>
       <section class="isec" id="secStroke">${strokeSectionHtml('iCampSt', c.style.stroke ?? null)}</section>
       <section class="isec" id="secVisual"><h3>키비주얼</h3>
       ${c.style.keyVisual ? `<div class="kvbar"><button type="button" class="btn" id="iKvPick">이미지 교체</button>${c.style.kvMeta?.manual?.region || c.style.kvMeta?.field?.manual?.region ? '<button type="button" class="btn" id="iKvAutoSel">자동 선택</button>' : ''}</div>` : ''}
@@ -4127,6 +4311,7 @@ function renderInspectorBody() {
       ${(() => { const tc = String(c.style.textColor ?? '').toUpperCase(), k = !tc ? 'auto' : tc === '#FFFFFF' ? 'white' : tc === '#000000' ? 'black' : 'custom'; return `<div class="fseg" id="iTextTone" role="group" aria-label="글자 색">${[['auto', '자동'], ['white', '흰색'], ['black', '검정색']].map(([v, n]) => `<button type="button" data-tt="${v}" class="${k === v ? 'on' : ''}" aria-pressed="${k === v}">${n}</button>`).join('')}</div>`; })()}
       <div class="fstack" id="iTextColorRow" style="margin-top:6px">${colorRowHtml({ id: 'iTextColor', value: c.style.textColor ?? '#333333', label: '글자 색(모든 소재)', tail: c.style.textColor ? '' : '자동', idle: !c.style.textColor, after: '' })}</div>
       ${ED.alignCampaignHtml()}</div>
+      ${selTextColorHtml(c)}
       </section>
       ${''/* 12-07 사용자 「브랜드 색 이거도 없어도 될 거 같은데」 — 캠페인 패널에서 숨김(hidden). 바인딩이 그대로 돌게 DOM 은 둔다 */}<section class="isec" id="secStyle" hidden style="display:none"><h3>브랜드 색 ${(c.swatches?.length ?? 0) < 8 ? iconBtn('plus', '사용자 색 추가 — 색 고르기 칸에 견본으로 떠요', 'id="iSwAdd"') : ''}</h3>
       <div class="selcol">${[['iColor1', '주색', c.style.palette.primary], ['iColor2', '보조', c.style.palette.secondary], ['iColor3', '포인트', c.style.palette.accent]].map(([k, n, v]) => { const x = String(v ?? '#888888').toUpperCase(); return `<label class="selsw" title="${n} ${x} — 모든 소재"><span class="fsw"><i style="background:${x}"></i><input type="color" id="${k}" value="${x.toLowerCase()}" aria-label="${n}"></span><em>${n}</em></label>`; }).join('')}</div>
@@ -4176,17 +4361,17 @@ function renderInspectorBody() {
     insp.querySelector('#iSwAdd')?.addEventListener('click', () => swSave([...(c.swatches ?? []), c.style.palette.primary.toUpperCase()], '사용자 색 추가'));
     insp.querySelectorAll('[data-swdel]').forEach(b => b.onclick = () => swSave(c.swatches.filter((_, i) => i !== +b.dataset.swdel), '사용자 색 빼기'));
     (c.swatches ?? []).forEach((_, i) => { const el = insp.querySelector(`#iSw${i}`); if (el) el.onchange = () => { const v = el.value.toUpperCase(); if (v === c.swatches[i]) return; swSave(c.swatches.map((x, j) => j === i ? v : x), '사용자 색 바꾸기'); }; });
-    const setBg = (patch, label) => { softly(() => restyle({ background: { ...c.style.background, ...patch } }, label)); renderInspector(); };
+    const setBg = (patch, label) => { softly(() => restyle({ background: { ...scopeStyle(c).background, ...patch } }, label)); renderInspector(); };
     // 11-23 피그마식 채우기 — 지면 줄(불투명) + 채우기 층(app/fillpanel.js). 끄는 동안은 보드 미리보기만(liveStyle), 놓으면 한 번 저장
     const bgFull = () => c.style.keyVisual && c.style.kvMeta?.field?.kind === 'photo' && (c.style.kvUse ?? 'auto') === 'full';
     bindFillSection(insp, 'iBg', {
       title: '배경', allowImage: true, addPaint: () => newPaint('bg'), box: campBoxOf, baseBox: campFieldBoxOf,
-      fills: () => shownLayers(c.style.background?.layers, c.style.keyVisual), base: () => baseFillOf(c.style, resolveField(c.style, { facing: 'left' }), bgFull()),
+      fills: () => shownLayers(scopeStyle(c).background?.layers, c.style.keyVisual), base: () => baseFillOf(scopeStyle(c), resolveField(scopeStyle(c), { facing: 'left' }), bgFull()),
       onKv: () => $('secVisual')?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
       onChange: (f, label) => setBg({ layers: f, image: null }, label ?? '배경 채우기'),
-      onLive: f => liveStyle(c, { background: { ...c.style.background, layers: f, image: null } }, { colors: curColors(), keepPrev: true }),
+      onLive: f => liveStyle(c, { background: { ...scopeStyle(c).background, layers: f, image: null } }, { colors: curColors(), keepPrev: true }),
       onBase: (p, label) => setBg(basePatchOf(p), label ?? '지면 칠'),
-      onBaseLive: p => liveStyle(c, { background: { ...c.style.background, ...basePatchOf(p) } }, { colors: curColors(), keepPrev: true }),
+      onBaseLive: p => liveStyle(c, { background: { ...scopeStyle(c).background, ...basePatchOf(p) } }, { colors: curColors(), keepPrev: true }),
       onBaseReset: () => setBg({ mode: 'auto', color: null, gradient: null }, '지면 자동으로'),
     });
     bindStrokeSection(insp, 'iCampSt', { stroke: () => c.style.stroke ?? null, onChange: (S, label) => { softly(() => restyle({ stroke: S ? normStroke(S) : null }, label ?? '테두리')); renderInspector(); }, onLive: S => liveStyle(c, { stroke: normStroke(S) }, { colors: curColors(), keepPrev: true }) });
@@ -4204,6 +4389,7 @@ function renderInspectorBody() {
     insp.querySelectorAll('#iToneSeg button').forEach(b => b.onclick = () => { if (!c.style.textColor && (c.style.textTone ?? 'auto') === b.dataset.tt) return; restyle({ textTone: b.dataset.tt, textColor: null }, `글자색 ${TONE_LABEL[b.dataset.tt]}`); renderInspector(); });
     // 글자색 직접 지정(style.textColor, 11-02 컨시어지 「브랜드컬러 외 폰트 색상」) — 일괄. 규정 매체는 렌더러가 무시(textColor.ignored). 되돌리기 = null(톤대로)
     const tcIn = insp.querySelector('#iTextColor'); if (tcIn) { tcIn.oninput = () => liveStyle(c, { textColor: tcIn.value.toUpperCase() }, { colors: curColors(), keepPrev: true }); tcIn.onchange = () => { const v = tcIn.value.toUpperCase(); if ((c.style.textColor ?? null) === v) { liveRevert(); return; } softly(() => restyle({ textColor: v, textTone: 'auto' }, `글자색 직접 ${v}`)); renderInspector(); }; }
+    bindSelTextColor(insp, c);   // 12-28 소재 여럿을 골랐을 때 글자 칠
     const tcRs = insp.querySelector('#iTextColorReset'); if (tcRs) tcRs.onclick = () => { restyle({ textColor: null }, '글자색 직접 지정 해제'); renderInspector(); };
     insp.querySelectorAll('#iTextTone [data-tt]').forEach(b => b.onclick = () => { const v = { auto: null, white: '#FFFFFF', black: '#000000' }[b.dataset.tt]; restyle({ textColor: v }, v ? `글자색 ${b.textContent}` : '글자색 자동'); renderInspector(); });   // 11-25 노션 글자 설정: 자동 · 흰색 · 검정색
     insp.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => setBg({ color: b.dataset.fc }, '지면색 선택'));
@@ -4365,6 +4551,7 @@ function renderInspectorBody() {
       <div class="row vbtns"><button class="btn pri" id="iTplMore" aria-haspopup="dialog">다른 시안 보기</button><button class="btn" id="iVariantAll" ${Object.keys(a.variants[currentVariantIndex(a)]?.style ?? {}).length ? '' : 'disabled title="기본안은 전파할 값이 없음"'}>이 안으로 전부</button>${SPECS[a.specId]?.rules ? `<button class="btn" id="iAiMore" hidden title="서버가 백그라운드로 방향 3종(타이포·밝은·어두운)을 만들어요. 끝나면 알림 → 「다른 시안 보기」 맨 앞">AI 추가 제안</button>` : ''}</div>
       ${SPECS[a.specId]?.rules ? `<span id="iAiJob" data-key="${escH(a.key ?? a.specId)}">${FREE.jobBadge(a)}</span>` : ''}
     </section>` : ''}
+    ${a.channel === 'ad' && a.specId === 'jobda-main-pc' ? tagSwitchHtml(a) : ''}
     ${''/* 12-07 사용자 「이건 그냥 다른 시안 보기에서 하면 될듯?」 — 인스펙터 「AI 디자인」 칸은 뺐다. AI 새 시안은 「다른 시안 보기」 모달 머리 버튼(아래 openTplPicker) */}
     ${a.channel === 'ad' ? `    ${artFillHtml(a, c)}
     <section class="isec">${strokeSectionHtml('iArtSt', adEffStyle(a).stroke ?? null)}</section>
@@ -4496,6 +4683,7 @@ function renderInspectorBody() {
   });
   if (a.channel === 'ad') { ED.bindGuideSection(insp, a); ED.bindEditSection(insp, a); ED.bindPresetArtifact(insp, a); ED.bindAlignArtifact(insp, a); bindGuideOv(insp); }
   // 레이아웃 안(10-20): 썸네일은 그 안의 프리셋으로 다시 그린 html 을 작은 iframe 에 — 안은 캠페인 공통 스타일 + 안 프리셋(산출물 개별 편집값은 안 섞는다)
+  if (a.channel === 'ad') bindTagSwitch(insp, a);   // 12-10 잡다 태그 스위치
   if (a.channel === 'ad') AID.bind(insp, a);   // AI 디자인 칸(11-09) — 「대화 창에서 더 뽑기」(FREE.open)도 이 칸 안
   { const fb = $('iFreeOpen'); if (fb) fb.onclick = () => FREE.open(a); }
   if (a.channel === 'ad' && insp.querySelector('#iVariants')) {
@@ -4675,6 +4863,43 @@ function regenKeepingGate(c) {
 // 12-02 노션 「선택/편집 방식 — 선택된 소재만 부분 편집」: 보드에서 소재를 1개 이상 골랐으면(전부는 아님) 일괄 패널의 바꾼 값은 고른 소재에만 —
 //   캠페인 스타일은 그대로 두고 바뀐 키만 그 소재의 개별값(overrides.style)으로. 선택이 없거나 전부면 예전처럼 전체
 function scopedArts(c) { const sel = SEL.selected(); if (!sel || !sel.size) return null; const ads = c.artifacts.filter(a => a.channel === 'ad'); const hit = ads.filter(a => sel.has(a.key ?? a.specId)); return hit.length && hit.length < ads.length ? hit : null; }
+// 12-10 노션 「선택된 소재만 배경을 추가했을 때 패널의 '채우기'에도 반영」: 소재 여럿을 골라 일괄 칸을 고치면 값은 고른 소재의 개별값(overrides.style)에 들어가는데,
+//   패널은 캠페인 값(c.style)을 보여 줘서 방금 넣은 채우기가 안 보였다 — 고른 소재들의 배경이 모두 같으면 그 값을 보이고 그 값에서 이어 고친다
+function scopeStyle(c) {
+  const only = scopedArts(c); if (!only?.length) return c.style;
+  const bgs = only.map(a => JSON.stringify(a.overrides?.style?.background ?? null));
+  const ov = only[0].overrides?.style?.background;
+  return ov && bgs.every(x => x === bgs[0]) ? { ...c.style, background: ov } : c.style;
+}
+// 12-28 노션 「복수 선택 시 우측 패널에 글자색 변경 영역 추가」: 소재를 여럿 고르면(전부는 아님) 글자 칸에 칠 줄 — 1개 고를 때의 「글자 칠(이 소재만)」과 같은 꼴.
+//   고른 소재에만(overrides.style.textColor) · 값이 서로 다르면 「혼합」 · 가이드로 글자색이 정해진 소재(textColorRegulated)는 빼고 그 수를 알려 준다
+function selTextColorState(c) {
+  const only = scopedArts(c); if (!only?.length) return null;
+  const free = only.filter(a => !textColorRegulated(SPECS[a.specId]));
+  const vals = [...new Set(free.map(a => (a.overrides?.style?.textColor ?? c.style.textColor ?? null)?.toUpperCase?.() ?? null))];
+  return { only, free, locked: only.length - free.length, mixed: vals.length > 1, cur: vals.length === 1 ? vals[0] : null };
+}
+function selTextColorHtml(c) {
+  const S = selTextColorState(c); if (!S) return '';
+  if (!S.free.length) return `<div class="flab sub" style="margin-top:8px"><span>칠</span></div><div class="fnote">고른 소재 ${S.only.length}개 모두 매체 규정 색이 정해져 있어 글자색을 바꿀 수 없어요</div>`;
+  const anyOv = S.free.some(a => a.overrides?.style?.textColor);
+  return `<div class="flab sub" style="margin-top:8px"><span>칠 <em style="font-style:normal;color:var(--sub)">고른 소재 ${S.free.length}개</em></span></div>
+    <div class="fstack" id="iSelTextColorRow">${colorRowHtml({ id: 'iSelTextColor', value: S.cur ?? '#333333', label: `글자 칠(고른 소재 ${S.free.length}개)`, tail: S.mixed ? '혼합' : S.cur ? '' : '자동', idle: S.mixed || !S.cur, after: anyOv ? iconBtn('swap', '고른 소재 글자색 되돌리기(공통 따름)', 'id="iSelTextColorReset"') : '' })}</div>
+    ${S.locked ? `<div class="fnote">매체 규정 색이 정해진 소재 ${S.locked}개는 빼고 바꿔요</div>` : ''}`;
+}
+function bindSelTextColor(insp, c) {
+  const inp = insp.querySelector('#iSelTextColor'); if (!inp) return;
+  const apply = (v, label) => {
+    const S = selTextColorState(c); if (!S?.free.length) return;
+    pushHistory(label);
+    for (const a of S.free) { const st = { ...(a.overrides.style ?? {}) }; if (v) { st.textColor = v; st.textTone = 'auto'; } else delete st.textColor; a.overrides.style = st; a.status = 'draft'; a.gateOverride = null; }
+    logEvent(c, 'style_changed', { scoped: S.free.length, key: 'textColor' });
+    regen(c); autosave(); refreshFrames(); renderInspector();
+    toast(`고른 소재 ${S.free.length}개 글자색 → ${v ? v : '자동'}${S.locked ? ` — 규정 색 소재 ${S.locked}개는 그대로` : ''}`);
+  };
+  inp.onchange = () => apply(inp.value.toUpperCase(), `글자색 ${inp.value.toUpperCase()} · 고른 소재`);
+  insp.querySelector('#iSelTextColorReset')?.addEventListener('click', () => apply(null, '글자색 되돌리기 · 고른 소재'));
+}
 function restyleWith(c, patch = {}, label = '스타일 변경', coalesce = false, { colors, fonts } = {}) {
   const only = scopedArts(c);
   if (only) {
@@ -4789,6 +5014,11 @@ function addArtifacts(picks) {
   setExcluded(ex, c);
   regen(c);
   logEvent(c, 'artifact_added', { count: picks.length });
+  if (c.blank && c.artifacts.length) {   // 12-28 빈 페이지에 처음 소재가 생기면 보통 캠페인 — 저장·탭
+    delete c.blank; $('campPill').textContent = campaignName(c.context);
+    window.dispatchEvent(new CustomEvent('mbm:work', { detail: { id: c.id, name: campaignName(c.context) } }));
+  }
+  blankDropSync();
   autosave();
   layoutArtboard();
   select(null);
@@ -4852,7 +5082,7 @@ function packageAddModal() {
   const have = new Set(c.artifacts.map(a => a.specId));
   const byMedium = new Map();
   for (const g of extractSpecGroups()) { const sp = SPECS[g.id]; if (!sp || sp.channel !== 'ad' && sp.channel !== 'asset') continue; const m = sp.medium; const pk = packageOf(sp) ?? sp.mediumName ?? m; if (!byMedium.has(m)) byMedium.set(m, new Map()); const P = byMedium.get(m); if (!P.has(pk)) P.set(pk, []); P.get(pk).push(g.id); }
-  const media = [...byMedium.keys()].sort((x, y) => mediumRank(x) - mediumRank(y));
+  const media = [...byMedium.keys()].filter(m => !RETIRED_PICK.has(m) || c.artifacts.some(a => SPECS[a.specId]?.medium === m)).sort((x, y) => mediumRank(x) - mediumRank(y));   // 12-28 GDN 은 이미 쓰는 캠페인에만
   // 12-02 노션 좌측 패널 추가 요청: 팝업 위에 매체별 버튼 탭 필터(전체 · 자소설닷컴 · 리멤버 …) — 누른 매체만 보인다
   const tabs = `<div class="pkgtabs" role="tablist" aria-label="매체 필터"><button type="button" class="on" data-pkt="" aria-selected="true">전체</button>${media.map(m => `<button type="button" data-pkt="${m}" aria-selected="false">${escH(mediumName(m))}</button>`).join('')}</div>`;
   const body = tabs + `<div class="pkgpick">${media.map(m => { const P = byMedium.get(m); const all = [...P.values()].flat(), allHave = all.every(id => have.has(id));

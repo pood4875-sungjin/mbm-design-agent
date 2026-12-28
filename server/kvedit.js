@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runClaudeCode, claudeCodeAvailable } from './freedesign.js';
+import { PYTHON, IS_WIN } from './platform.js';   // 12-14 Windows: python · sips 대신 PIL
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CUT = path.join(ROOT, 'scripts', 'kv-cutout.py'), CMP = path.join(ROOT, 'server', 'kvreview.py'), ADJ = path.join(ROOT, 'server', 'kvadjust.py');
@@ -131,7 +132,7 @@ export async function kvEdit(b, { call = runClaudeCode, signal = null, log = () 
   try {
     const src = path.join(dir, `src.${m[1] === 'jpeg' ? 'jpg' : m[1]}`); writeFileSync(src, Buffer.from(m[2], 'base64'));
     let srcPng = src;
-    if (m[1] !== 'png') { srcPng = path.join(dir, 'src.png'); await run('sips', ['-s', 'format', 'png', src, '--out', srcPng], { signal }); }
+    if (m[1] !== 'png') { srcPng = path.join(dir, 'src.png'); await (IS_WIN ? run(PYTHON, ['-c', 'import sys;from PIL import Image;Image.open(sys.argv[1]).save(sys.argv[2])', src, srcPng], { signal }) : run('sips', ['-s', 'format', 'png', src, '--out', srcPng], { signal })); }
     const srcS = await small(srcPng, signal), img = f => ({ dataUrl: dataUrlOf(f) });
     const ask = async (prompt, files, model = KV_EDIT_MODEL, effort = 'low') => { const r = await call(prompt, { images: files.map(img), imageMode: 'stream', tools: false, model, effort, system: SYSTEM, timeoutMs: 180_000, signal }); return { j: parseJson(r.text), model: r.model }; };
     const plan = await ask(planPrompt(b), [srcS]); log('plan', plan.j);
@@ -144,7 +145,7 @@ export async function kvEdit(b, { call = runClaudeCode, signal = null, log = () 
       const re = async why => { const nx = await ask(`${planPrompt(b)}\n\n앞 누끼 시도(옵션 ${JSON.stringify(params)})의 결과: «${why}». cutout 옵션을 바꿔 다시 고른다(skipedge 는 주인공이 실제로 닿는 변만, T 조정, rect 좁히기).`, [srcS]); log('replan', nx.j); return stepsOf(nx.j).find(x => x.do === 'cutout')?.params ?? null; };
       for (let i = 0; i < KV_EDIT_TRIES; i++) {
         const out = path.join(dir, `cut${i}.png`), prev = path.join(dir, `prev${i}.png`);
-        const r = await run('python3', [CUT, cur, out, '--preview', prev, ...cutArgs(params)], { signal });
+        const r = await run(PYTHON, [CUT, cur, out, '--preview', prev, ...cutArgs(params)], { signal });
         if (r.code !== 0 || !existsSync(prev)) {   // 도구가 전경을 못 찾음 등 — 다음 옵션은 Claude 가 출력 문장을 보고 고른다
           const why = r.out.trim().split('\n').pop()?.slice(0, 160) ?? `종료 ${r.code}`; tries.push({ params, ok: false, why });
           if (i === KV_EDIT_TRIES - 1 || !(params = await re(why))) break; continue;
@@ -155,7 +156,7 @@ export async function kvEdit(b, { call = runClaudeCode, signal = null, log = () 
           const why = Number.isFinite(fg) ? (fg > 95 ? `바탕이 거의 안 지워짐(남은 면적 ${fg}%)` : `주인공까지 거의 다 지워짐(남은 면적 ${fg}%)`) : '결과 면적을 못 읽음';
           tries.push({ params, ok: false, why }); if (i === KV_EDIT_TRIES - 1 || !(params = await re(why))) break; continue;
         }
-        const cmp = path.join(dir, `cmp${i}.png`); await run('python3', [CMP, cur, out, cmp], { signal, timeoutMs: 60_000 });
+        const cmp = path.join(dir, `cmp${i}.png`); await run(PYTHON, [CMP, cur, out, cmp], { signal, timeoutMs: 60_000 });
         const rv = await ask(reviewPrompt({ instr: b.instr, params, out: r.out, fg }), [existsSync(cmp) ? cmp : await small(prev, signal)], KV_REVIEW_MODEL, 'high'); log('review', rv.j);
         const items = Array.isArray(rv.j.items) ? rv.j.items : [], lost = items.filter(x => x?.state === 'lost' || x?.state === 'left');
         const score = Math.max(0, Math.min(lost.length ? 2 : 5, +rv.j.score || (rv.j.ok ? 4 : 2)));   // 잃은·남은 부분이 있으면 점수가 높아도 2
@@ -175,7 +176,7 @@ export async function kvEdit(b, { call = runClaudeCode, signal = null, log = () 
         cur = r.file; changed = true; score = r.score; notes.push(r.why);
       } else if (st.do === 'adjust') {
         const args = adjustArgs(st.params); if (!args.length) continue;
-        const out = path.join(dir, `adj${notes.length}.png`), r = await run('python3', [ADJ, cur, out, ...args], { signal });
+        const out = path.join(dir, `adj${notes.length}.png`), r = await run(PYTHON, [ADJ, cur, out, ...args], { signal });
         if (r.code !== 0 || !existsSync(out)) return { image: null, note: `보정 실패: ${r.out.trim().split('\n').pop()?.slice(0, 120)}`, tries, model };
         cur = out; changed = true; notes.push('보정');
       } else if (st.do === 'region' && b.kind !== 'logo') { region = regionOf(st.region); if (region) notes.push('보여 줄 영역'); }

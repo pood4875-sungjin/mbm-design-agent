@@ -1,6 +1,6 @@
 {
  "note": "규칙 장부 — 한 규칙 = 한 줄. 사람용은 history/규칙장부.md(scripts/rules-ledger.mjs --md 로 표를 다시 만든다). 규칙을 넣거나 바꾸면 여기 한 줄 추가·수정 + 히스토리 기록.",
- "updated": "2026-11-10",
+ "updated": "2026-12-08",
  "rules": [
   {
    "status": "active",
@@ -3040,8 +3040,8 @@
   {
    "id": "place-recommended-margin",
    "category": "배치·비중",
-   "rule": "매체가 안전영역을 숫자로 정하지 않은 규격은 글자·로고를 가장자리에서 짧은 변의 4% 이상 띄운다(권장 여백, 경고 수준).",
-   "value": "≥ 짧은 변 × 4%(편집기 safeRect 와 같은 값)",
+   "rule": "매체가 안전영역을 숫자로 정하지 않은 규격은 글자·로고를 가장자리에서 짧은 변의 7% 이상 띄운다(권장 여백, 경고 수준). 12-10 4% → 7%: 공식 구글 예시 실측 최소.",
+   "value": "≥ 짧은 변 × 7%(공식 구글 예시: 580 왼 30·아래 28 /400 · 970 아래 35~49 /250 · 300×600 왼 32 /300). 편집기 끌기 한계(safeRect)는 4% 그대로",
    "where": "core/guidecheck.js:316",
    "where_also": [
     "core/editlayout.js:85"
@@ -3054,6 +3054,23 @@
    "since": "2026-10-14",
    "round": 49,
    "source": "history/2026-10-14_가이드_배치_규칙.md"
+  },
+  {
+   "id": "place-v-balance",
+   "category": "배치·비중",
+   "rule": "폭이 높이의 2.5배 이상인 규격(가로 띠·가로형)은 글자 덩어리 아래 여백이 위 여백의 80% 이상이다. 기본안 틀(mold)이 실측 「메인 top」부터 쌓아 줄이 늘면 바닥에 붙던 것을, 아래가 위보다 좁으면 위아래가 같아지도록 덩어리째 올린다(매체 안전영역·로고 아래 4% 를 먼저 지킨다). 사람이 글자를 옮겼거나 세로 기준을 고른 안은 손대지 않는다.",
+   "value": "아래 ≥ 위 × 0.8 (자동 배치는 위 = 아래로 맞춤)",
+   "where": "core/guidecheck.js place.vBalance",
+   "where_also": [
+    "core/renderers/ad.js templateMold.vBalance"
+   ],
+   "scope": "all",
+   "status": "active",
+   "evidence": [
+    "12-10 사용자: 「기본안은 이렇게 여백 없게 생성되는건 조정하는 규칙없나요?」(에너지 케이스 가로 띠 — 메인 2줄 + 정보 2줄, 「모집직무」가 바닥에 붙음). 룰베이스 r1 970×250 9 KV 위 72·아래 10px, 930×180 위 42·아래 16px → 고친 뒤 43/40 · 30/30"
+   ],
+   "since": "2026-12-10",
+   "source": "history/2026-12-09_AI자동검수_8~10회차.md"
   },
   {
    "scope": "all",
@@ -3119,7 +3136,7 @@
    "value": "낱말 ≤ 6자: 「/」 뒤 U+2060 · 7~8자: 메인 칸 폭 ÷ 메인 px < 7.5 이면 U+200B, 아니면 U+2060",
    "where": "core/renderers/ad.js:1338",
    "evidence": [
-    "10-14 t1014 동서식품 자소설 160×600 「대졸 / 신입/경력사 / 원 채용」(규칙 slash-split-word 와 짝)"
+    "10-14 t1014 식품 케이스 자소설 160×600 「대졸 / 신입/경력사 / 원 채용」(규칙 slash-split-word 와 짝)"
    ]
   },
   {
@@ -3137,7 +3154,7 @@
     "core/canon.js:100"
    ],
    "evidence": [
-    "10-14 t1014 동서식품 #FFC000: 디자이너 9/9 크림 지면 + 노랑 띠 · 우리 인스타 올리브 #6B5300",
+    "10-14 t1014 식품 케이스 #FFC000: 디자이너 9/9 크림 지면 + 노랑 띠 · 우리 인스타 올리브 #6B5300",
     "10-14 t1014 바이오노트 #F67E06 인스타 V2: 디자이너 밝은 회색 · 우리 갈색"
    ]
   },
@@ -3166,7 +3183,7 @@
    "id": "logo-emblem-keep",
    "category": "로고",
    "rule": "로고를 흰/검정 단색으로 바꿀 때 왼쪽 색 심볼(속에 흰 무늬가 있는 엠블럼)은 원색 그대로 두고 글자만 단색으로. 단색이 심볼 속 무늬를 지워 흰 덩어리(●)가 됐다.",
-   "value": "심볼 = 빈 열로 떨어진 맨 왼쪽 덩어리 · 폭/높이 0.6~1.8 · 높이 ≥ 로고 50% · 밝은 무늬 15~75% · 색 면 ≥ 20% → 같은 상자에 원색·단색 두 장, mask 로 가름(px 높이 로고 칸만)",
+   "value": "심볼 = 빈 열로 떨어진 맨 왼쪽 덩어리 · 폭/높이 0.6~1.8 · 높이 ≥ 로고 50% · 밝은 무늬 6~75%(12-07 15% → 6% · 시안 틀 로고 칸에도) · 색 면 ≥ 20% → 같은 상자에 원색·단색 두 장, mask 로 가름(px 높이 로고 칸만)",
    "where": "core/logo.js:115",
    "where_also": [
     "core/renderers/ad.js:689",
@@ -3232,7 +3249,7 @@
     "core/guidecheck.js:114"
    ],
    "evidence": [
-    "10-14 t1014 동서식품(모델 전신 사진 → 인물 누끼): 디자이너 9/9 머리~허리 · 우리 전신이 작게",
+    "10-14 t1014 식품 케이스(모델 전신 사진 → 인물 누끼): 디자이너 9/9 머리~허리 · 우리 전신이 작게",
     "10-14 t1014 바이오노트 개 누끼: 디자이너 인스타 V1 머리~가슴",
     "조정(10-14 r51→): 폭 1.05배는 인스타 정사각에서 상세가 어깨 위로 겹침(desk-03-cut·hdot-speaker-b 28~29%) → 0.8 · 지면 0.6 은 NAP 320×480 빈 띠 29% → 0.7 · 상자 아랫변이 지면 안이면 녹임(카카오·에브리타임 뚝 끊김 회귀)",
     "조정: 비율 상한 0.65 → 0.6 — 이미 허리 위인 연사(hdot-speaker-b 0.62)와 세로로 긴 3D 사물(desk-03-cut 0.63)까지 상반신으로 잘랐다(가이드 대조표 ✗)"
@@ -3283,7 +3300,7 @@
    "value": "countChars 전에 [\\u2060\\u200B\\u00AD] 제거",
    "where": "core/adfields.js:36",
    "evidence": [
-    "10-14 t1014 동서식품 「대졸 신입/​경력사원 채용」 13자가 14자로 세어져 알바몬·NAP 비즈보드·리멤버 PC 4규격 차단(13·24자 상한), GS에너지 2026 에브리타임 카드 1규격"
+    "10-14 t1014 식품 케이스 「대졸 신입/​경력사원 채용」 13자가 14자로 세어져 알바몬·NAP 비즈보드·리멤버 PC 4규격 차단(13·24자 상한), GS에너지 2026 에브리타임 카드 1규격"
    ]
   },
   {
@@ -4285,7 +4302,7 @@
    "value": "CANON.cutFade.keep .4 · insetFixed true · 표시 data-fade-budget=\"L39→32,T45→32\"",
    "where": "core/renderers/ad.js (cutFade 끝 예산 단계) · core/canon.js cutFade",
    "evidence": [
-    "10-21 사용자 「너무 조금 보여… 좌, 하단을 보이는 게 낫지 않나」 — 자소설 PC팝업 550×400 틀 그림 칸 249×183 에 방 사진(동서식품): 왼쪽 39~50 + 오른쪽 42~53 + 아래 55% 가 색 차(meltNeed)로 다 늘어나 그림 가운데 조각만 남았다. pin-32·pin-27 로 재현",
+    "10-21 사용자 「너무 조금 보여… 좌, 하단을 보이는 게 낫지 않나」 — 자소설 PC팝업 550×400 틀 그림 칸 249×183 에 방 사진(식품 케이스): 왼쪽 39~50 + 오른쪽 42~53 + 아래 55% 가 색 차(meltNeed)로 다 늘어나 그림 가운데 조각만 남았다. pin-32·pin-27 로 재현",
     "고친 뒤 pin-32: L39·R42·B55·T45 → L32·R28·B28·T32 · pin-27: L50·R53·B55 → L32·R28·B28. 테스트 539(cut-fade 예산 1건 추가), meltFix 구글 580·인스타 1080 55% 단언 그대로"
    ],
    "since": "2026-10-21",
@@ -4664,7 +4681,7 @@
    "value": "CANON.kvRegion.margin .04 · 표시 data-kv-region · rules kvRegion",
    "where": "core/renderers/ad.js regionFit · app/kvfocus.js",
    "evidence": [
-    "11-02 사용자 「위치에 따라 뭐 보여지는 게 다른가? 기능 이상한데 반영도 안 되고, 차라리 누르면 영역 지정을 내가 할 수 있게」. 점 찍기는 덮어 자르는 경로만 읽어 누끼 동서식품은 44규격 중 35규격이 그대로였다",
+    "11-02 사용자 「위치에 따라 뭐 보여지는 게 다른가? 기능 이상한데 반영도 안 되고, 차라리 누르면 영역 지정을 내가 할 수 있게」. 점 찍기는 덮어 자르는 경로만 읽어 누끼 식품 케이스은 44규격 중 35규격이 그대로였다",
     "고친 뒤 3케이스 × 44규격 안 바뀜 0, 영역 95% 미만은 구글 300×600 등 소수만"
    ],
    "since": "2026-11-02",
@@ -4848,6 +4865,12 @@
     {"id": "tower-1110", "category": "배치·비중", "scope": "세로 띠", "status": "active", "rule": "세로 띠(120×600) 그림 칸 높이 50%, 글자는 로고 바로 아래", "value": "layouts tower objectH .5", "where": "core/layouts.js", "where_also": ["core/renderers/ad.js"], "evidence": ["11-10 검수표 11 「텅 비어 보여」"], "since": "2026-11-10", "round": null, "source": "history/2026-11-10_밤샘루프_검수.md"},
     {"id": "splash-mold-1110", "category": "매체 규정", "scope": "알바몬 스플래시", "status": "active", "rule": "알바몬 M 스플래시 = 가이드 틀(위 240 안 가운데 대문구 88 · 88 띄고 오브젝트 칸). 바탕 있는 그림이면 로고가 오브젝트 칸으로", "value": "mold logoToImageWhenNoKv", "where": "core/media/albamon.json", "where_also": ["core/renderers/ad.js"], "evidence": ["잡코리아x알바몬 제작가이드 p.23~27"], "since": "2026-11-10", "round": null, "source": "history/2026-11-10_밤샘루프_검수.md"},
     {"id": "locked-media-1110", "category": "매체 규정", "scope": "잠긴 매체", "status": "active", "rule": "자소설·리멤버·카카오·블라인드·캐치·에브리타임·잡다·NAP 틀에는 11-10 이후 틀 고침을 걸지 않는다", "value": "CANON.lockedMedia", "where": "core/canon.js", "where_also": ["core/renderers/ad.js"], "evidence": ["사용자 「공식 템플릿이면 건들지 말고 자유인 것만」"], "since": "2026-11-10", "round": null, "source": "history/2026-11-10_밤샘루프_검수.md"},
-    {"id": "variant-copy-1110", "category": "배치·비중", "scope": "추가 시안", "status": "active", "rule": "시안끼리 타이틀 문구가 같아야 한다(다르면 버림). 라벨 열 틀은 오른쪽 정렬 시안 없음. 시안 틀 로고 가로 ≤ 타이틀 × 2.4", "value": "variantCandidates · ad-template", "where": "core/variants.js", "where_also": ["core/renderers/ad-template.js"], "evidence": ["11-10 사용자 「A 에서 연도 빠짐」"], "since": "2026-11-10", "round": null, "source": "history/2026-11-10_밤샘루프_검수.md"}
+    {"id": "variant-copy-1110", "category": "배치·비중", "scope": "추가 시안", "status": "active", "rule": "시안끼리 타이틀 문구가 같아야 한다(다르면 버림). 라벨 열 틀은 오른쪽 정렬 시안 없음. 시안 틀 로고 가로 ≤ 타이틀 × 2.4", "value": "variantCandidates · ad-template", "where": "core/variants.js", "where_also": ["core/renderers/ad-template.js"], "evidence": ["11-10 사용자 「A 에서 연도 빠짐」"], "since": "2026-11-10", "round": null, "source": "history/2026-11-10_밤샘루프_검수.md"},
+  {"id": "focus-salience-core", "category": "유형 판정", "scope": "바탕 있는 일러스트·3D", "status": "single-evidence", "rule": "주인공 상자가 그림 폭 95% 이상·넓이 50% 이상으로 잡히면(그라데이션 바탕이 줄 양끝 색과 멀어 바탕을 못 가름) 대비 지도(폭 30% 반경으로 흐린 그림과의 차이 상위 10%, 5px 미만 선은 깎음)의 무게 중심 ± 1.5σ 상자로 주인공을 다시 잡는다(focus.core). 상자가 그림 45% 를 넘거나 속살이 0.5% 미만이면 원래 상자", "value": "palette.js salienceCore · focus.core true", "where": "core/palette.js", "evidence": ["12-07 누리테크 데모 KV(파랑 그라데이션 + 3D api 원판 + 궤도 선): focus w 1 · h 0.78 → w 0.51 · h 0.34 — 구글 580×400·인스타 1080 에서 원판이 아래 가장자리에 반쯤 잘리던 것"], "since": "2026-12-07", "round": null, "source": "history/2026-12-07_생성품질_로고심볼·KV주인공·작은규격로고.md"},
+  {"id": "kv-crop-core-visible", "category": "자르기·블리드", "scope": "focus.core 사물", "status": "single-evidence", "rule": "대비 지도로 찾은 사물 주인공(focus.core)은 주인공 당김(subjectCrop)에서 캐릭터처럼 90% 이상 보이게 — 60% 면 원판 아래가 반쯤 잘린다", "value": "CANON.kvCrop.minVisibleCharacter 0.9 (focus.core)", "where": "core/field.js", "evidence": ["12-07 누리테크 인스타 1080: 원판 아래 40% 잘림 → 거의 온전히"], "since": "2026-12-07", "round": null, "source": "history/2026-12-07_생성품질_로고심볼·KV주인공·작은규격로고.md"},
+  {"id": "logo-floor-mid", "category": "로고", "scope": "all", "status": "single-evidence", "rule": "가로 로고(가로:세로 2.5~4, 심볼 + 글자)는 덩어리형 높이 하한(짧은 변 5%)에 더해 보이는 폭 ≥ min(캔버스 폭 10%, 캔버스 높이 13% × 비율) — 띠 규격에서 짧은 변 5%(930×180 = 9px)로는 안 보였다. 공식 틀·큰 캔버스 틀 칸(블라인드 게시글 220×44)은 그대로", "value": "CANON.logoFloor { midAr 2.5, midW 0.10, midH 0.13 }", "where": "core/renderers/ad.js", "where_also": ["core/canon.js"], "evidence": ["12-07 누리테크 로고 3.3:1 — 구글 930×180 칸 67×12 → 78×24, 970×250 96×19 → 97×30"], "since": "2026-12-07", "round": null, "source": "history/2026-12-07_생성품질_로고심볼·KV주인공·작은규격로고.md"},
+  {"id": "kakao-adlabel-logo-contrast", "category": "로고", "scope": "kakao", "status": "single-evidence", "rule": "카카오 비즈보드 썸네일형 광고주체 로고(썸네일 왼쪽 위 8·8, 120×46)는 원본이 기본이되, 그림 왼쪽 위 사분면 색과 로고 실측 색의 대비 3:1 미만 몫이 30% 이상이면 단색(어두운 그림 → 흰색, 밝은 그림 → 검정)으로 — 심볼은 원색 유지", "value": "대비 3:1 · 몫 30%(logoLowOnLight 와 같은 값)", "where": "core/renderers/ad.js", "evidence": ["12-08 누리테크 남색 글자 로고가 파랑 3D 그림(#215AD0) 위에서 묻힘(대비 ~2.4)"], "since": "2026-12-08", "round": null, "source": "history/2026-12-07_생성품질_로고심볼·KV주인공·작은규격로고.md"},
+  {"id": "free-measure-text-ink", "category": "게이트", "scope": "ai", "status": "single-evidence", "rule": "AI 자유 안 게이트의 글자 상자는 글자 노드 상자들의 합으로 잰다 — 요소 전체 range 는 inline-block 라벨의 줄 상자(line-height)까지 잡아 정보 행 간격을 0px 로 잘못 쟀다", "value": "measureFree ink = 글자 노드 getClientRects 합", "where": "scripts/lib/freedesign-renderer.mjs", "evidence": ["12-08 rq5 한림 자소설 PC 메인 9안 전부 「date→detail 0px」 반려 — 실제 8.5px"], "since": "2026-12-08", "round": null, "source": "history/2026-12-07_생성품질_로고심볼·KV주인공·작은규격로고.md"},
+  {"id": "band-lift-subject", "category": "키비주얼 배치", "scope": "all", "status": "single-evidence", "rule": "시안 틀 아래 띠(cover)에서 주인공 아래가 잘리면(그림 지면·일러스트·3D, 사진 제외) 띠를 위로 늘린다 — 주인공 윗변은 글자 바닥 + 3% 아래, 아랫변은 지면 바닥 - 3% 위. 띠 윗변 = 글자 바닥 - 6%, 녹임은 띠 윗변 → 주인공 윗변(글자 뒤에 다른 사물이 비치지 않게). 주인공이 글자 아래 남은 높이에 다 안 들어가면 지금보다 8%p 이상 더 보일 때만", "value": "글자 간격 3% · 바닥 3% · 띠 윗변 글자 바닥 -6% · 최소 이득 0.08", "where": "core/renderers/ad.js", "evidence": ["12-08 사용자 「글자 뒤로 올려」 — 누리테크 인스타 1080 원판 보임 73% → 100%, 자소설 달력 164×233 원판 또렷. 구글 580×400 은 원판(241px)이 글자 아래 높이(133px)보다 커서 그대로"], "since": "2026-12-08", "round": null, "source": "history/2026-12-07_생성품질_로고심볼·KV주인공·작은규격로고.md"}
   ]
 }

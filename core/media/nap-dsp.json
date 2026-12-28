@@ -130,36 +130,48 @@
             "colorDark": "#FFFFFF",
             "source": "figma:sZMBhkuLMEiyMLPPpGxvC1 NAP-DSP 페이지 64:1706 — HS화성 디자이너 샘플 77:497 (사용자 결정 10-15 밤 「NAP 기준 무조건 이거로 — 폰트 스타일부터 패딩까지」; 공식 템플릿 64:1717 은 참고만) → 사용자 수정본 10-16 피그마 133:44 섹션 「NAP DSP (나스미디어) · 4규격(수정)」 135:1211 프레임 135:1213",
             "note": "바탕 #F3F3F3 · 메인 A2Z Bold 17 자간 -2% 행간 140%(23.8) (12,12.7) 211 1줄 — 글 덩어리 세로 가운데(글리프 중심 24.5 = 지면 25) · 회사명(HS화성) 빨강 #D6061C + 나머지 네이비 #01193D · 로고 (274.4,6) 37.6×6 오른쪽 위(오른 패딩 8) · 그림 AI 이미지 (245.5,10) 48×37 + 네이비 사선 띠(Polygon 83%, 미구현) 오른쪽",
-            "x": 12,
-            "w": 222,
+            "x": 17,
+            "w": 196,
             "rows": {
               "main": {
-                "y": 20,
-                "px": 16,
-                "pitch": 20.8,
+                "y": 9,
+                "px": 14,
+                "pitch": 18.2,
                 "weight": 700,
                 "lines": 1,
-                "x": 12,
-                "w": 218,
-                "pxMin": 12
+                "x": 17,
+                "w": 196,
+                "pxMin": 11
+              },
+              "detail": {
+                "y": 30,
+                "px": 9,
+                "pitch": 11.7,
+                "weight": 500,
+                "labelWeight": 700,
+                "lines": 1,
+                "x": 17,
+                "w": 196,
+                "items": [
+                  "접수기간"
+                ],
+                "chipLabel": {
+                  "mode": "inline",
+                  "h": 9,
+                  "px": 6,
+                  "padX": 3,
+                  "radius": 2,
+                  "weight": 700,
+                  "valueGap": 4
+                }
               }
             },
-            "logo": {
-              "x": 12,
-              "y": 10,
-              "w": 41,
-              "h": 8,
-              "align": "left",
-              "valign": "top",
-              "maxArea": 400,
-              "note": "수정본 (12,10) 40.6×8 — 메인 위 왼쪽"
-            },
             "image": {
-              "x": 236,
+              "x": 222,
               "y": 0,
-              "w": 84,
+              "w": 98,
               "h": 50,
-              "note": "수정본 키비주얼 칸 (236,0) 84×50"
+              "fill": "height"
             },
             "fontNote": "10-16 사용자: 폰트 규정 없는 규격은 전부 카카오 빅산스 — HS화성 샘플의 에이투지체는 샘플 서체일 뿐 틀로 쓰지 않는다(글자 크기·굵기·간격은 유지)",
             "lightNote": "10-16 오후: 밝은 지면 강제 해제 — 규정 없으면 공통(KV 색 화사하게 + 흰 글자). HS 샘플의 #F3F3F3 은 샘플 바탕일 뿐",
@@ -180,105 +192,236 @@
               "role": "모집직무"
             },
             "note1202": "12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」: 서브 / 메인 / 상세(라벨 ㅣ 값) — 메인·서브 행간 130% Bold, 상세 160% Medium, 최소 크기(pxMin)만 제한",
-            "types": [
-              {
-                "id": "A",
-                "name": "로고 + 메인",
-                "rows": {
-                  "main": {
-                    "y": 20,
-                    "px": 16,
-                    "pitch": 20.8,
-                    "weight": 700,
-                    "lines": 1,
-                    "x": 12,
-                    "w": 218,
-                    "pxMin": 12
-                  }
-                },
-                "logo": {
+            "before1210": {
+              "x": 12,
+              "w": 222,
+              "rows": {
+                "main": {
+                  "y": 20,
+                  "px": 16,
+                  "pitch": 20.8,
+                  "weight": 700,
+                  "lines": 1,
                   "x": 12,
-                  "y": 10,
-                  "w": 41,
-                  "h": 8,
-                  "align": "left",
-                  "valign": "top",
-                  "maxArea": 400
+                  "w": 218,
+                  "pxMin": 12
                 }
               },
+              "logo": {
+                "x": 12,
+                "y": 10,
+                "w": 41,
+                "h": 8,
+                "align": "left",
+                "valign": "top",
+                "maxArea": 400,
+                "note": "수정본 (12,10) 40.6×8 — 메인 위 왼쪽"
+              },
+              "image": {
+                "x": 236,
+                "y": 0,
+                "w": 84,
+                "h": 50,
+                "note": "수정본 키비주얼 칸 (236,0) 84×50"
+              },
+              "types": [
+                {
+                  "id": "A",
+                  "name": "로고 + 메인",
+                  "rows": {
+                    "main": {
+                      "y": 20,
+                      "px": 16,
+                      "pitch": 20.8,
+                      "weight": 700,
+                      "lines": 1,
+                      "x": 12,
+                      "w": 218,
+                      "pxMin": 12
+                    }
+                  },
+                  "logo": {
+                    "x": 12,
+                    "y": 10,
+                    "w": 41,
+                    "h": 8,
+                    "align": "left",
+                    "valign": "top",
+                    "maxArea": 400
+                  }
+                },
+                {
+                  "id": "B",
+                  "name": "메인 + 상세 + 로고",
+                  "rows": {
+                    "main": {
+                      "y": 8,
+                      "px": 16,
+                      "pitch": 20.8,
+                      "weight": 700,
+                      "lines": 1,
+                      "x": 12,
+                      "w": 170,
+                      "pxMin": 12
+                    },
+                    "detail": {
+                      "y": 30,
+                      "afterMain": 22,
+                      "px": 10,
+                      "pitch": 13.0,
+                      "weight": 500,
+                      "labelWeight": 500,
+                      "labelSep": " ㅣ",
+                      "lines": 1,
+                      "x": 12,
+                      "w": 218,
+                      "items": [
+                        "접수기간"
+                      ]
+                    }
+                  },
+                  "logo": {
+                    "x": 186,
+                    "y": 9,
+                    "w": 44,
+                    "h": 8,
+                    "align": "right",
+                    "valign": "top",
+                    "maxArea": 400
+                  }
+                },
+                {
+                  "id": "C",
+                  "name": "메인 2줄 + 상세",
+                  "rows": {
+                    "main": {
+                      "y": 3,
+                      "px": 13,
+                      "pitch": 16.9,
+                      "weight": 700,
+                      "lines": 2,
+                      "x": 12,
+                      "w": 218,
+                      "pxMin": 12
+                    },
+                    "detail": {
+                      "y": 37,
+                      "afterMain": 17.4,
+                      "px": 10,
+                      "pitch": 13.0,
+                      "weight": 500,
+                      "labelWeight": 500,
+                      "labelSep": " ㅣ",
+                      "lines": 1,
+                      "x": 12,
+                      "w": 218,
+                      "items": [
+                        "접수기간"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "types": [
               {
-                "id": "B",
-                "name": "메인 + 상세 + 로고",
+                "id": "O",
+                "name": "메인 1줄",
+                "mainLines": 1,
                 "rows": {
                   "main": {
-                    "y": 8,
-                    "px": 16,
-                    "pitch": 20.8,
+                    "y": 9,
+                    "px": 14,
+                    "pitch": 18.2,
                     "weight": 700,
                     "lines": 1,
-                    "x": 12,
-                    "w": 170,
-                    "pxMin": 12
+                    "x": 17,
+                    "w": 196,
+                    "pxMin": 11
                   },
                   "detail": {
                     "y": 30,
-                    "afterMain": 22,
-                    "px": 10,
-                    "pitch": 13.0,
+                    "px": 9,
+                    "pitch": 11.7,
                     "weight": 500,
-                    "labelWeight": 500,
-                    "labelSep": " ㅣ",
+                    "labelWeight": 700,
                     "lines": 1,
-                    "x": 12,
-                    "w": 218,
+                    "x": 17,
+                    "w": 196,
                     "items": [
                       "접수기간"
-                    ]
+                    ],
+                    "chipLabel": {
+                      "mode": "inline",
+                      "h": 9,
+                      "px": 6,
+                      "padX": 3,
+                      "radius": 2,
+                      "weight": 700,
+                      "valueGap": 4
+                    }
                   }
                 },
-                "logo": {
-                  "x": 186,
-                  "y": 9,
-                  "w": 44,
-                  "h": 8,
-                  "align": "right",
-                  "valign": "top",
-                  "maxArea": 400
-                }
+                "image": {
+                  "x": 222,
+                  "y": 0,
+                  "w": 98,
+                  "h": 50,
+                  "fill": "height"
+                },
+                "measure": "메인 글자 y11~24(14px) x17 · 칩 (18,31) 18×8 + 날짜 9px 같은 줄 · 이미지 칸 x222~320 전체 높이 · 로고 칸 없음"
               },
               {
-                "id": "C",
-                "name": "메인 2줄 + 상세",
+                "id": "T",
+                "name": "메인 2줄",
+                "mainLines": 2,
                 "rows": {
                   "main": {
                     "y": 3,
-                    "px": 13,
-                    "pitch": 16.9,
+                    "px": 12,
+                    "pitch": 15.6,
                     "weight": 700,
                     "lines": 2,
-                    "x": 12,
-                    "w": 218,
-                    "pxMin": 12
+                    "x": 17,
+                    "w": 196,
+                    "pxMin": 10
                   },
                   "detail": {
-                    "y": 37,
-                    "afterMain": 17.4,
-                    "px": 10,
-                    "pitch": 13.0,
+                    "y": 36,
+                    "px": 9,
+                    "pitch": 11.7,
                     "weight": 500,
-                    "labelWeight": 500,
-                    "labelSep": " ㅣ",
+                    "labelWeight": 700,
                     "lines": 1,
-                    "x": 12,
-                    "w": 218,
+                    "x": 17,
+                    "w": 196,
                     "items": [
                       "접수기간"
-                    ]
+                    ],
+                    "chipLabel": {
+                      "mode": "inline",
+                      "h": 9,
+                      "px": 6,
+                      "padX": 3,
+                      "radius": 2,
+                      "weight": 700,
+                      "valueGap": 4
+                    }
                   }
-                }
+                },
+                "image": {
+                  "x": 222,
+                  "y": 0,
+                  "w": 98,
+                  "h": 50,
+                  "fill": "height"
+                },
+                "measure": "그림엔 1줄형만 — 2줄은 320×100 2줄형 비율로 줄여 50px 안에(메인 12px 2줄 y3~34 · 칩 줄 y36~47)"
               }
             ],
-            "typesNote": "12-02 노션 「[NAPDSP] 기본 설정」 유형 3가지 — 앱 요소 패널 「유형」에서 소재별로 고른다"
+            "typeAuto": true,
+            "typesNote": "12-10 노션 새 가이드 기본값 — 메인 줄 수로 유형을 저절로 고른다(typeAuto, core/renderers/ad.js moldTypeAuto). 앱 「유형」에서 고르면 그 유형. 옛 유형(A·B·C)은 before1210 · 유형 id 는 한 글자(core/style.js moldType 검사): O = 메인 1줄 · T = 2줄 · H = 3줄",
+            "source1210": "12-10 노션 「[NAPDSP] 새 가이드라인 기본값」(추가요청 12.03, s6_nap.png · s7_nap.png) — 그림 실측(화면 캡처 배율 0.559: 320 → 179px, 2배로 키워 읽음, ±2px)"
           }
         }
       },
@@ -286,11 +429,12 @@
         {
           "field": "메인문구",
           "maxChars": null,
-          "lines": 1,
+          "lines": 2,
           "note": "템플릿 라벨 '(최대 12글자)'(text 102:92) — 라벨이 숨김(hidden) 상태. 자리표시 '일이삼사오육칠팔구십일이'(12자, text 100:35). 공백 포함 여부 표기 없음. 실제 예시 안랩 '2026년 9월 신입/경력 채용'(공백 포함 15자), HS화성 'HS화성 경력사원 현장별 채용'(공백 포함 16자)은 12자를 넘음.",
           "source": "figma:NAPDSP01(소재 제작 규정/제작가이드&예시) text 102:92 / 100:35",
           "confidence": "확인필요",
-          "maxCharsBefore1202": 12
+          "maxCharsBefore1202": 12,
+          "linesBefore1210": 1
         }
       ],
       "logo": {
@@ -410,52 +554,57 @@
             "colorDark": "#FFFFFF",
             "source": "figma:sZMBhkuLMEiyMLPPpGxvC1 NAP-DSP 페이지 64:1706 — HS화성 디자이너 샘플 77:518 (사용자 결정 10-15 밤 「NAP 기준 무조건 이거로 — 폰트 스타일부터 패딩까지」; 공식 템플릿 64:1727 은 참고만) → 사용자 수정본 10-16 피그마 133:44 섹션 「NAP DSP (나스미디어) · 4규격(수정)」 135:1211 프레임 135:1229",
             "note": "메인 A2Z Bold 19 자간 -2% 행간 120%(22.8) (15,13) 168 2줄(회사명 줄 빨강 / 나머지 네이비) · 날짜 알약 (15,64.2) 138×24 네이비 radius 200 안쪽 8 · 글자 Bold 10 흰색 — 메인+알약 덩어리 세로 가운데(13~88.2 중심 50.6) · 로고 (258,10) 52×8.3 오른쪽 위(오른 패딩 10) · 그림 (214.6,23.4) 87×67 + 사선 띠(미구현)",
-            "x": 16,
-            "w": 175,
+            "x": 19,
+            "w": 181,
             "rows": {
               "main": {
-                "y": 22,
-                "px": 20,
-                "pitch": 26.0,
+                "y": 30,
+                "px": 14,
+                "pitch": 17,
                 "weight": 700,
                 "lines": 2,
-                "x": 16,
-                "w": 180,
-                "pxMin": 16
+                "x": 19,
+                "w": 181,
+                "pxMin": 11
               },
               "detail": {
-                "y": 76,
-                "afterMain": 28,
-                "px": 12,
-                "pitch": 19.2,
+                "y": 73,
+                "px": 11,
+                "pitch": 13,
                 "weight": 500,
-                "labelWeight": 500,
-                "labelSep": " ㅣ",
+                "labelWeight": 700,
                 "lines": 1,
-                "x": 16,
-                "w": 180,
+                "x": 19,
+                "w": 181,
                 "items": [
                   "접수기간"
-                ]
+                ],
+                "chipLabel": {
+                  "mode": "inline",
+                  "h": 13,
+                  "px": 9,
+                  "padX": 5,
+                  "radius": 3,
+                  "weight": 700,
+                  "valueGap": 6
+                }
               }
             },
             "logo": {
-              "x": 16,
-              "y": 10,
-              "w": 45,
+              "x": 19,
+              "y": 13,
+              "w": 181,
               "h": 9,
               "align": "left",
               "valign": "top",
-              "maxArea": 650,
-              "note": "수정본 (16,15) 44.6×8.8 — 메인 위 왼쪽"
+              "maxArea": 650
             },
             "image": {
               "x": 200,
               "y": 0,
               "w": 120,
               "h": 100,
-              "fill": "height",
-              "note": "12-02 이미지 채우기 축 — 가로형 배너는 세로(높이) 기준, 세로형은 가로(폭) 기준으로 꽉"
+              "fill": "height"
             },
             "fontNote": "10-16 사용자: 폰트 규정 없는 규격은 전부 카카오 빅산스 — HS화성 샘플의 에이투지체는 샘플 서체일 뿐 틀로 쓰지 않는다(글자 크기·굵기·간격은 유지)",
             "lightNote": "10-16 오후: 밝은 지면 강제 해제 — 규정 없으면 공통(KV 색 화사하게 + 흰 글자). HS 샘플의 #F3F3F3 은 샘플 바탕일 뿐",
@@ -483,140 +632,305 @@
               "role": "모집직무"
             },
             "note1202": "12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」: 서브 / 메인 / 상세(라벨 ㅣ 값) — 메인·서브 행간 130% Bold, 상세 160% Medium, 최소 크기(pxMin)만 제한",
+            "before1210": {
+              "x": 16,
+              "w": 175,
+              "rows": {
+                "main": {
+                  "y": 22,
+                  "px": 20,
+                  "pitch": 26.0,
+                  "weight": 700,
+                  "lines": 2,
+                  "x": 16,
+                  "w": 180,
+                  "pxMin": 16
+                },
+                "detail": {
+                  "y": 76,
+                  "afterMain": 28,
+                  "px": 12,
+                  "pitch": 19.2,
+                  "weight": 500,
+                  "labelWeight": 500,
+                  "labelSep": " ㅣ",
+                  "lines": 1,
+                  "x": 16,
+                  "w": 180,
+                  "items": [
+                    "접수기간"
+                  ]
+                }
+              },
+              "logo": {
+                "x": 16,
+                "y": 10,
+                "w": 45,
+                "h": 9,
+                "align": "left",
+                "valign": "top",
+                "maxArea": 650,
+                "note": "수정본 (16,15) 44.6×8.8 — 메인 위 왼쪽"
+              },
+              "image": {
+                "x": 200,
+                "y": 0,
+                "w": 120,
+                "h": 100,
+                "fill": "height",
+                "note": "12-02 이미지 채우기 축 — 가로형 배너는 세로(높이) 기준, 세로형은 가로(폭) 기준으로 꽉"
+              },
+              "types": [
+                {
+                  "id": "A",
+                  "name": "로고 + 메인 2줄 + 상세",
+                  "rows": {
+                    "main": {
+                      "y": 22,
+                      "px": 20,
+                      "pitch": 26.0,
+                      "weight": 700,
+                      "lines": 2,
+                      "x": 16,
+                      "w": 180,
+                      "pxMin": 16
+                    },
+                    "detail": {
+                      "y": 76,
+                      "afterMain": 28,
+                      "px": 12,
+                      "pitch": 19.2,
+                      "weight": 500,
+                      "labelWeight": 500,
+                      "labelSep": " ㅣ",
+                      "lines": 1,
+                      "x": 16,
+                      "w": 180,
+                      "items": [
+                        "접수기간"
+                      ]
+                    }
+                  },
+                  "logo": {
+                    "x": 16,
+                    "y": 10,
+                    "w": 45,
+                    "h": 9,
+                    "align": "left",
+                    "valign": "top",
+                    "maxArea": 650
+                  }
+                },
+                {
+                  "id": "B",
+                  "name": "서브 + 메인 + 상세 + 로고",
+                  "rows": {
+                    "sub": {
+                      "y": 8,
+                      "px": 16,
+                      "pitch": 20.8,
+                      "weight": 700,
+                      "lines": 1,
+                      "x": 16,
+                      "w": 180,
+                      "pxMin": 12
+                    },
+                    "main": {
+                      "y": 30,
+                      "px": 20,
+                      "pitch": 26.0,
+                      "weight": 700,
+                      "lines": 1,
+                      "x": 16,
+                      "w": 180,
+                      "pxMin": 16
+                    },
+                    "detail": {
+                      "y": 60,
+                      "afterMain": 30,
+                      "px": 12,
+                      "pitch": 19.2,
+                      "weight": 500,
+                      "labelWeight": 500,
+                      "labelSep": " ㅣ",
+                      "lines": 2,
+                      "x": 16,
+                      "w": 180,
+                      "items": [
+                        "접수기간",
+                        "모집직무"
+                      ]
+                    }
+                  },
+                  "logo": {
+                    "x": 258,
+                    "y": 8,
+                    "w": 52,
+                    "h": 10,
+                    "align": "right",
+                    "valign": "top",
+                    "maxArea": 650
+                  }
+                },
+                {
+                  "id": "C",
+                  "name": "메인 + 상세 + 로고",
+                  "rows": {
+                    "main": {
+                      "y": 12,
+                      "px": 20,
+                      "pitch": 26.0,
+                      "weight": 700,
+                      "lines": 2,
+                      "x": 16,
+                      "w": 180,
+                      "pxMin": 16
+                    },
+                    "detail": {
+                      "y": 68,
+                      "afterMain": 30,
+                      "px": 12,
+                      "pitch": 19.2,
+                      "weight": 500,
+                      "labelWeight": 500,
+                      "labelSep": " ㅣ",
+                      "lines": 1,
+                      "x": 16,
+                      "w": 180,
+                      "items": [
+                        "접수기간"
+                      ]
+                    }
+                  },
+                  "logo": {
+                    "x": 258,
+                    "y": 8,
+                    "w": 52,
+                    "h": 10,
+                    "align": "right",
+                    "valign": "top",
+                    "maxArea": 650
+                  }
+                }
+              ]
+            },
             "types": [
               {
-                "id": "A",
-                "name": "로고 + 메인 2줄 + 상세",
+                "id": "T",
+                "name": "메인 2줄",
+                "mainLines": 2,
                 "rows": {
                   "main": {
-                    "y": 22,
-                    "px": 20,
-                    "pitch": 26.0,
+                    "y": 30,
+                    "px": 14,
+                    "pitch": 17,
                     "weight": 700,
                     "lines": 2,
-                    "x": 16,
-                    "w": 180,
-                    "pxMin": 16
+                    "x": 19,
+                    "w": 181,
+                    "pxMin": 11
                   },
                   "detail": {
-                    "y": 76,
-                    "afterMain": 28,
-                    "px": 12,
-                    "pitch": 19.2,
+                    "y": 73,
+                    "px": 11,
+                    "pitch": 13,
                     "weight": 500,
-                    "labelWeight": 500,
-                    "labelSep": " ㅣ",
+                    "labelWeight": 700,
                     "lines": 1,
-                    "x": 16,
-                    "w": 180,
+                    "x": 19,
+                    "w": 181,
                     "items": [
                       "접수기간"
-                    ]
+                    ],
+                    "chipLabel": {
+                      "mode": "inline",
+                      "h": 13,
+                      "px": 9,
+                      "padX": 5,
+                      "radius": 3,
+                      "weight": 700,
+                      "valueGap": 6
+                    }
                   }
                 },
                 "logo": {
-                  "x": 16,
-                  "y": 10,
-                  "w": 45,
+                  "x": 19,
+                  "y": 13,
+                  "w": 181,
                   "h": 9,
                   "align": "left",
                   "valign": "top",
                   "maxArea": 650
-                }
-              },
-              {
-                "id": "B",
-                "name": "서브 + 메인 + 상세 + 로고",
-                "rows": {
-                  "sub": {
-                    "y": 8,
-                    "px": 16,
-                    "pitch": 20.8,
-                    "weight": 700,
-                    "lines": 1,
-                    "x": 16,
-                    "w": 180,
-                    "pxMin": 12
-                  },
-                  "main": {
-                    "y": 30,
-                    "px": 20,
-                    "pitch": 26.0,
-                    "weight": 700,
-                    "lines": 1,
-                    "x": 16,
-                    "w": 180,
-                    "pxMin": 16
-                  },
-                  "detail": {
-                    "y": 60,
-                    "afterMain": 30,
-                    "px": 12,
-                    "pitch": 19.2,
-                    "weight": 500,
-                    "labelWeight": 500,
-                    "labelSep": " ㅣ",
-                    "lines": 2,
-                    "x": 16,
-                    "w": 180,
-                    "items": [
-                      "접수기간",
-                      "모집직무"
-                    ]
-                  }
                 },
-                "logo": {
-                  "x": 258,
-                  "y": 8,
-                  "w": 52,
-                  "h": 10,
-                  "align": "right",
-                  "valign": "top",
-                  "maxArea": 650
-                }
+                "image": {
+                  "x": 200,
+                  "y": 0,
+                  "w": 120,
+                  "h": 100,
+                  "fill": "height"
+                },
+                "measure": "로고 영역 (19,13) 181×9 · 메인 2줄 글자 y31~44 / 48~61(14px, 줄 간격 17) · 칩 (19,73) 47×13 + 날짜 11px 같은 줄 · 이미지 칸 x200 120×100"
               },
               {
-                "id": "C",
-                "name": "메인 + 상세 + 로고",
+                "id": "O",
+                "name": "메인 1줄",
+                "mainLines": 1,
                 "rows": {
                   "main": {
-                    "y": 12,
-                    "px": 20,
-                    "pitch": 26.0,
+                    "y": 42,
+                    "px": 14,
+                    "pitch": 17,
                     "weight": 700,
-                    "lines": 2,
-                    "x": 16,
-                    "w": 180,
-                    "pxMin": 16
+                    "lines": 1,
+                    "x": 19,
+                    "w": 181,
+                    "pxMin": 11
                   },
                   "detail": {
-                    "y": 68,
-                    "afterMain": 30,
-                    "px": 12,
-                    "pitch": 19.2,
+                    "y": 67,
+                    "px": 11,
+                    "pitch": 13,
                     "weight": 500,
-                    "labelWeight": 500,
-                    "labelSep": " ㅣ",
+                    "labelWeight": 700,
                     "lines": 1,
-                    "x": 16,
-                    "w": 180,
+                    "x": 19,
+                    "w": 181,
                     "items": [
                       "접수기간"
-                    ]
+                    ],
+                    "chipLabel": {
+                      "mode": "inline",
+                      "h": 13,
+                      "px": 9,
+                      "padX": 5,
+                      "radius": 3,
+                      "weight": 700,
+                      "valueGap": 6
+                    }
                   }
                 },
                 "logo": {
-                  "x": 258,
-                  "y": 8,
-                  "w": 52,
-                  "h": 10,
-                  "align": "right",
+                  "x": 19,
+                  "y": 19,
+                  "w": 181,
+                  "h": 13,
+                  "align": "left",
                   "valign": "top",
                   "maxArea": 650
-                }
+                },
+                "image": {
+                  "x": 200,
+                  "y": 0,
+                  "w": 120,
+                  "h": 100,
+                  "fill": "height"
+                },
+                "measure": "로고 영역 (19,19) 181×13 · 메인 1줄 글자 y43~57 · 칩 줄 y68~82 · 이미지 칸 x200 120×100"
               }
             ],
-            "typesNote": "12-02 노션 「[NAPDSP] 기본 설정」 유형 3가지 — 앱 요소 패널 「유형」에서 소재별로 고른다"
+            "typeAuto": true,
+            "typesNote": "12-10 노션 새 가이드 기본값 — 메인 줄 수로 유형을 저절로 고른다(typeAuto, core/renderers/ad.js moldTypeAuto). 앱 「유형」에서 고르면 그 유형. 옛 유형(A·B·C)은 before1210 · 유형 id 는 한 글자(core/style.js moldType 검사): O = 메인 1줄 · T = 2줄 · H = 3줄",
+            "source1210": "12-10 노션 「[NAPDSP] 새 가이드라인 기본값」(추가요청 12.03, s6_nap.png · s7_nap.png) — 그림 실측(화면 캡처 배율 0.559: 320 → 179px, 2배로 키워 읽음, ±2px)"
           }
         }
       },
@@ -753,66 +1067,63 @@
             "colorDark": "#FFFFFF",
             "source": "figma:sZMBhkuLMEiyMLPPpGxvC1 NAP-DSP 페이지 64:1706 — HS화성 디자이너 샘플 77:541 (사용자 결정 10-15 밤 「NAP 기준 무조건 이거로 — 폰트 스타일부터 패딩까지」; 공식 템플릿 64:1742 은 참고만) → 사용자 수정본 10-16 피그마 133:44 섹션 「NAP DSP (나스미디어) · 4규격(수정)」 135:1211 프레임 135:1249",
             "note": "메인 A2Z Bold 27 자간 -2% 행간 120%(32.4) (19,44) 239 2줄(회사명 줄 빨강) · 날짜 알약 (19,117.2) 163×26 네이비 radius 200 안쪽 8 · 글자 Bold 12 흰색 · 모집분야 = 라벨 줄 + 값 줄 Bold 15 행간 18px (19,158.2) 네이비 · 로고 (191,18) 90×14.4 오른쪽 위(오른 패딩 19) · 그림 (162.8,142.3) 127×98 오른쪽 아래 + 사선 띠(미구현)",
-            "x": 19,
-            "w": 239,
+            "x": 20,
+            "w": 260,
             "labels": {
               "role": "모집직무",
               "period": "모집기간"
             },
             "rows": {
-              "sub": {
-                "y": 42,
-                "px": 16,
-                "pitch": 20.8,
-                "weight": 700,
-                "lines": 1,
-                "x": 18,
-                "w": 264,
-                "pxMin": 12
-              },
               "main": {
-                "y": 66.8,
-                "px": 24,
-                "pitch": 31.2,
+                "y": 47,
+                "px": 20,
+                "pitch": 25,
                 "weight": 700,
                 "lines": 2,
-                "x": 18,
-                "w": 264,
-                "pxMin": 20
+                "x": 20,
+                "w": 260,
+                "pxMin": 16
               },
               "detail": {
-                "afterMain": 41.2,
-                "px": 12,
-                "pitch": 19.2,
+                "y": 126,
+                "px": 11,
+                "pitch": 15,
                 "weight": 500,
-                "labelWeight": 500,
-                "labelSep": " ㅣ",
-                "lines": 3,
-                "x": 18,
-                "w": 140,
+                "labelWeight": 700,
+                "lines": 6,
+                "x": 20,
+                "w": 104,
                 "items": [
                   "접수기간",
                   "모집직무"
                 ],
-                "y": 139.2
+                "chipLabel": {
+                  "mode": "row",
+                  "h": 16,
+                  "px": 10,
+                  "padX": 5,
+                  "radius": 3,
+                  "weight": 700,
+                  "gap": 6,
+                  "itemGap": 9
+                },
+                "labelRow": true
               }
             },
             "logo": {
-              "x": 205,
-              "y": 18.5,
-              "w": 76,
+              "x": 20,
+              "y": 19,
+              "w": 260,
               "h": 15,
-              "align": "right",
-              "maxArea": 1700,
-              "note": "수정본 (204.9,18.5) 76.1×15",
-              "valign": "top"
+              "align": "left",
+              "valign": "top",
+              "maxArea": 1700
             },
             "image": {
-              "x": 158,
-              "y": 161,
-              "w": 142,
-              "h": 89,
-              "note": "수정본 키비주얼 칸 (158,161) 142×89 — 오른쪽 아래 맞닿음"
+              "x": 124,
+              "y": 107,
+              "w": 176,
+              "h": 143
             },
             "fontNote": "10-16 사용자: 폰트 규정 없는 규격은 전부 카카오 빅산스 — HS화성 샘플의 에이투지체는 샘플 서체일 뿐 틀로 쓰지 않는다(글자 크기·굵기·간격은 유지)",
             "lightNote": "10-16 오후: 밝은 지면 강제 해제 — 규정 없으면 공통(KV 색 화사하게 + 흰 글자). HS 샘플의 #F3F3F3 은 샘플 바탕일 뿐",
@@ -836,7 +1147,187 @@
                 "lines": 1
               }
             },
-            "note1202": "12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」: 서브 / 메인 / 상세(라벨 ㅣ 값) — 메인·서브 행간 130% Bold, 상세 160% Medium, 최소 크기(pxMin)만 제한"
+            "note1202": "12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」: 서브 / 메인 / 상세(라벨 ㅣ 값) — 메인·서브 행간 130% Bold, 상세 160% Medium, 최소 크기(pxMin)만 제한",
+            "before1210": {
+              "x": 19,
+              "w": 239,
+              "rows": {
+                "sub": {
+                  "y": 42,
+                  "px": 16,
+                  "pitch": 20.8,
+                  "weight": 700,
+                  "lines": 1,
+                  "x": 18,
+                  "w": 264,
+                  "pxMin": 12
+                },
+                "main": {
+                  "y": 66.8,
+                  "px": 24,
+                  "pitch": 31.2,
+                  "weight": 700,
+                  "lines": 2,
+                  "x": 18,
+                  "w": 264,
+                  "pxMin": 20
+                },
+                "detail": {
+                  "afterMain": 41.2,
+                  "px": 12,
+                  "pitch": 19.2,
+                  "weight": 500,
+                  "labelWeight": 500,
+                  "labelSep": " ㅣ",
+                  "lines": 3,
+                  "x": 18,
+                  "w": 140,
+                  "items": [
+                    "접수기간",
+                    "모집직무"
+                  ],
+                  "y": 139.2
+                }
+              },
+              "logo": {
+                "x": 205,
+                "y": 18.5,
+                "w": 76,
+                "h": 15,
+                "align": "right",
+                "maxArea": 1700,
+                "note": "수정본 (204.9,18.5) 76.1×15",
+                "valign": "top"
+              },
+              "image": {
+                "x": 158,
+                "y": 161,
+                "w": 142,
+                "h": 89,
+                "note": "수정본 키비주얼 칸 (158,161) 142×89 — 오른쪽 아래 맞닿음"
+              }
+            },
+            "types": [
+              {
+                "id": "T",
+                "name": "메인 2줄",
+                "mainLines": 2,
+                "rows": {
+                  "main": {
+                    "y": 47,
+                    "px": 20,
+                    "pitch": 25,
+                    "weight": 700,
+                    "lines": 2,
+                    "x": 20,
+                    "w": 260,
+                    "pxMin": 16
+                  },
+                  "detail": {
+                    "y": 126,
+                    "px": 11,
+                    "pitch": 15,
+                    "weight": 500,
+                    "labelWeight": 700,
+                    "lines": 6,
+                    "x": 20,
+                    "w": 104,
+                    "items": [
+                      "접수기간",
+                      "모집직무"
+                    ],
+                    "chipLabel": {
+                      "mode": "row",
+                      "h": 16,
+                      "px": 10,
+                      "padX": 5,
+                      "radius": 3,
+                      "weight": 700,
+                      "gap": 6,
+                      "itemGap": 9
+                    },
+                    "labelRow": true
+                  }
+                },
+                "logo": {
+                  "x": 20,
+                  "y": 19,
+                  "w": 260,
+                  "h": 15,
+                  "align": "left",
+                  "valign": "top",
+                  "maxArea": 1700
+                },
+                "image": {
+                  "x": 124,
+                  "y": 107,
+                  "w": 176,
+                  "h": 143
+                },
+                "measure": "로고 영역 (20,19) 260×15 메인 위 전폭 · 메인 2줄 글자 y48~68 / 73~93(20px, 25) · 칩 (20,126) 59×16 → 날짜 y149~161(11px) → 칩 y172 → 직무 2줄 y197~224 · 이미지 칸 (124,107) 176×143 오른쪽 아래 맞닿음"
+              },
+              {
+                "id": "H",
+                "name": "메인 3줄",
+                "mainLines": 3,
+                "rows": {
+                  "main": {
+                    "y": 24,
+                    "px": 20,
+                    "pitch": 25,
+                    "weight": 700,
+                    "lines": 3,
+                    "x": 20,
+                    "w": 178,
+                    "pxMin": 16
+                  },
+                  "detail": {
+                    "y": 126,
+                    "px": 11,
+                    "pitch": 15,
+                    "weight": 500,
+                    "labelWeight": 700,
+                    "lines": 6,
+                    "x": 20,
+                    "w": 104,
+                    "items": [
+                      "접수기간",
+                      "모집직무"
+                    ],
+                    "chipLabel": {
+                      "mode": "row",
+                      "h": 16,
+                      "px": 10,
+                      "padX": 5,
+                      "radius": 3,
+                      "weight": 700,
+                      "gap": 6,
+                      "itemGap": 9
+                    },
+                    "labelRow": true
+                  }
+                },
+                "logo": {
+                  "x": 200,
+                  "y": 20,
+                  "w": 80,
+                  "h": 15,
+                  "align": "right",
+                  "valign": "top",
+                  "maxArea": 1200
+                },
+                "image": {
+                  "x": 124,
+                  "y": 107,
+                  "w": 176,
+                  "h": 143
+                },
+                "measure": "로고 영역 오른쪽 위 (200,20) 80×15 · 메인 3줄 글자 y25~95(20px, 25) 폭 ~190 · 칩·날짜·직무·이미지 칸은 2줄형과 같은 자리"
+              }
+            ],
+            "typeAuto": true,
+            "typesNote": "12-10 노션 새 가이드 기본값 — 메인 줄 수로 유형을 저절로 고른다(typeAuto, core/renderers/ad.js moldTypeAuto). 앱 「유형」에서 고르면 그 유형. 옛 유형(A·B·C)은 before1210 · 유형 id 는 한 글자(core/style.js moldType 검사): O = 메인 1줄 · T = 2줄 · H = 3줄",
+            "source1210": "12-10 노션 「[NAPDSP] 새 가이드라인 기본값」(추가요청 12.03, s6_nap.png · s7_nap.png) — 그림 실측(화면 캡처 배율 0.559: 320 → 179px, 2배로 키워 읽음, ±2px)"
           }
         }
       },
@@ -844,11 +1335,12 @@
         {
           "field": "메인문구",
           "maxChars": null,
-          "lines": 2,
+          "lines": 3,
           "note": "'최대 N글자' 라벨 없음 — 자리표시 '일이삼사오육칠팔구십 일이삼사오육칠팔구십'(10자×2줄, text 102:51)에서 읽은 값",
           "source": "figma:NAPDSP01(소재 제작 규정/제작가이드&예시) text 102:51",
           "confidence": "확인필요",
-          "maxCharsBefore1202": 10
+          "maxCharsBefore1202": 10,
+          "linesBefore1210": 2
         },
         {
           "field": "서브문구",
@@ -1000,72 +1492,74 @@
             "colorDark": "#FFFFFF",
             "source": "figma:sZMBhkuLMEiyMLPPpGxvC1 NAP-DSP 페이지 64:1706 — HS화성 디자이너 샘플 77:567 (사용자 결정 10-15 밤 「NAP 기준 무조건 이거로 — 폰트 스타일부터 패딩까지」; 공식 템플릿 64:1756 은 참고만) → 사용자 수정본 10-16 피그마 133:44 섹션 「NAP DSP (나스미디어) · 4규격(수정)」 135:1211 프레임 135:1269",
             "note": "가운데 정렬 · 메인 A2Z Bold 38 자간 -2% 행간 120%(45.6) (67,55) 186 3줄(회사명 줄 빨강) 가운데 · 날짜 알약 (80,203.2) 163×26 가운데 · 모집분야 라벨 줄 + 값 줄 Bold 20 행간 27px (83,242) 가운데 · 로고 (212,18) 95×15.2 오른쪽 위(오른 패딩 13) · 그림 (57.3,308.6) 197×152 하단 + 전폭 사선 띠 y268~(미구현)",
-            "x": 5,
-            "w": 310,
-            "align": "center",
+            "x": 28,
+            "w": 264,
             "labels": {
               "role": "모집직무",
               "period": "모집기간"
             },
             "rows": {
               "sub": {
-                "y": 56,
-                "px": 20,
-                "pitch": 26.0,
+                "y": 24,
+                "px": 13,
+                "pitch": 17,
                 "weight": 700,
                 "lines": 1,
-                "x": 24,
-                "w": 272,
-                "pxMin": 20,
-                "align": "center"
+                "x": 28,
+                "w": 176,
+                "pxMin": 11
               },
               "main": {
-                "y": 87.0,
-                "px": 32,
-                "pitch": 41.6,
+                "y": 50,
+                "px": 27,
+                "pitch": 35,
                 "weight": 700,
                 "lines": 2,
-                "x": 24,
-                "w": 272,
-                "pxMin": 24,
-                "align": "center"
+                "x": 28,
+                "w": 264,
+                "pxMin": 20
               },
               "detail": {
-                "afterMain": 55.6,
-                "px": 16,
-                "pitch": 25.6,
+                "y": 150,
+                "px": 14,
+                "pitch": 21,
                 "weight": 500,
-                "labelWeight": 500,
-                "labelSep": " ㅣ",
-                "lines": 3,
-                "x": 24,
-                "w": 272,
+                "labelWeight": 700,
+                "lines": 6,
+                "x": 28,
+                "w": 264,
                 "items": [
                   "접수기간",
                   "모집직무"
                 ],
-                "pxMin": 14,
-                "align": "center",
-                "y": 184.2
+                "chipLabel": {
+                  "mode": "row",
+                  "h": 19,
+                  "px": 12,
+                  "padX": 6,
+                  "radius": 3,
+                  "weight": 700,
+                  "gap": 9,
+                  "itemGap": 13
+                },
+                "labelRow": true
               }
             },
             "logo": {
-              "x": 221,
-              "y": 18,
-              "w": 86,
-              "h": 17,
+              "x": 210,
+              "y": 25,
+              "w": 80,
+              "h": 16,
               "align": "right",
-              "maxArea": 1900,
-              "note": "수정본 (220.8,18) 86.2×17",
-              "valign": "top"
+              "valign": "top",
+              "maxArea": 1300
             },
             "image": {
               "x": 0,
-              "y": 290,
+              "y": 295,
               "w": 320,
-              "h": 190,
-              "fill": "width",
-              "note": "12-02 이미지 채우기 축 — 가로형 배너는 세로(높이) 기준, 세로형은 가로(폭) 기준으로 꽉"
+              "h": 185,
+              "fill": "width"
             },
             "fontNote": "10-16 사용자: 폰트 규정 없는 규격은 전부 카카오 빅산스 — HS화성 샘플의 에이투지체는 샘플 서체일 뿐 틀로 쓰지 않는다(글자 크기·굵기·간격은 유지)",
             "lightNote": "10-16 오후: 밝은 지면 강제 해제 — 규정 없으면 공통(KV 색 화사하게 + 흰 글자). HS 샘플의 #F3F3F3 은 샘플 바탕일 뿐",
@@ -1095,7 +1589,214 @@
                 "lines": 3
               }
             },
-            "note1202": "12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」: 서브 / 메인 / 상세(라벨 ㅣ 값) — 메인·서브 행간 130% Bold, 상세 160% Medium, 최소 크기(pxMin)만 제한"
+            "note1202": "12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」: 서브 / 메인 / 상세(라벨 ㅣ 값) — 메인·서브 행간 130% Bold, 상세 160% Medium, 최소 크기(pxMin)만 제한",
+            "before1210": {
+              "x": 5,
+              "w": 310,
+              "rows": {
+                "sub": {
+                  "y": 56,
+                  "px": 20,
+                  "pitch": 26.0,
+                  "weight": 700,
+                  "lines": 1,
+                  "x": 24,
+                  "w": 272,
+                  "pxMin": 20,
+                  "align": "center"
+                },
+                "main": {
+                  "y": 87.0,
+                  "px": 32,
+                  "pitch": 41.6,
+                  "weight": 700,
+                  "lines": 2,
+                  "x": 24,
+                  "w": 272,
+                  "pxMin": 24,
+                  "align": "center"
+                },
+                "detail": {
+                  "afterMain": 55.6,
+                  "px": 16,
+                  "pitch": 25.6,
+                  "weight": 500,
+                  "labelWeight": 500,
+                  "labelSep": " ㅣ",
+                  "lines": 3,
+                  "x": 24,
+                  "w": 272,
+                  "items": [
+                    "접수기간",
+                    "모집직무"
+                  ],
+                  "pxMin": 14,
+                  "align": "center",
+                  "y": 184.2
+                }
+              },
+              "logo": {
+                "x": 221,
+                "y": 18,
+                "w": 86,
+                "h": 17,
+                "align": "right",
+                "maxArea": 1900,
+                "note": "수정본 (220.8,18) 86.2×17",
+                "valign": "top"
+              },
+              "image": {
+                "x": 0,
+                "y": 290,
+                "w": 320,
+                "h": 190,
+                "fill": "width",
+                "note": "12-02 이미지 채우기 축 — 가로형 배너는 세로(높이) 기준, 세로형은 가로(폭) 기준으로 꽉"
+              },
+              "align": "center"
+            },
+            "types": [
+              {
+                "id": "T",
+                "name": "메인 2줄",
+                "mainLines": 2,
+                "rows": {
+                  "sub": {
+                    "y": 24,
+                    "px": 13,
+                    "pitch": 17,
+                    "weight": 700,
+                    "lines": 1,
+                    "x": 28,
+                    "w": 176,
+                    "pxMin": 11
+                  },
+                  "main": {
+                    "y": 50,
+                    "px": 27,
+                    "pitch": 35,
+                    "weight": 700,
+                    "lines": 2,
+                    "x": 28,
+                    "w": 264,
+                    "pxMin": 20
+                  },
+                  "detail": {
+                    "y": 150,
+                    "px": 14,
+                    "pitch": 21,
+                    "weight": 500,
+                    "labelWeight": 700,
+                    "lines": 6,
+                    "x": 28,
+                    "w": 264,
+                    "items": [
+                      "접수기간",
+                      "모집직무"
+                    ],
+                    "chipLabel": {
+                      "mode": "row",
+                      "h": 19,
+                      "px": 12,
+                      "padX": 6,
+                      "radius": 3,
+                      "weight": 700,
+                      "gap": 9,
+                      "itemGap": 13
+                    },
+                    "labelRow": true
+                  }
+                },
+                "logo": {
+                  "x": 210,
+                  "y": 25,
+                  "w": 80,
+                  "h": 16,
+                  "align": "right",
+                  "valign": "top",
+                  "maxArea": 1300
+                },
+                "image": {
+                  "x": 0,
+                  "y": 295,
+                  "w": 320,
+                  "h": 185,
+                  "fill": "width"
+                },
+                "measure": "서브 (28,25) 13px 1줄 · 로고 영역 (210,25) 80×16 · 메인 2줄 글자 y52~75 / 87~110(27px, 35) · 칩 (28,150) 65×19 → 날짜 y181~196(14px) → 칩 y212 → 직무 2줄 y244~280 · 이미지 아래 띠 (0,295) 320×185"
+              },
+              {
+                "id": "H",
+                "name": "메인 3줄",
+                "mainLines": 3,
+                "rows": {
+                  "sub": {
+                    "y": 24,
+                    "px": 13,
+                    "pitch": 17,
+                    "weight": 700,
+                    "lines": 1,
+                    "x": 28,
+                    "w": 176,
+                    "pxMin": 11
+                  },
+                  "main": {
+                    "y": 50,
+                    "px": 27,
+                    "pitch": 35,
+                    "weight": 700,
+                    "lines": 3,
+                    "x": 28,
+                    "w": 264,
+                    "pxMin": 20
+                  },
+                  "detail": {
+                    "y": 320,
+                    "px": 14,
+                    "pitch": 21,
+                    "weight": 500,
+                    "labelWeight": 700,
+                    "lines": 6,
+                    "x": 28,
+                    "w": 264,
+                    "items": [
+                      "접수기간",
+                      "모집직무"
+                    ],
+                    "chipLabel": {
+                      "mode": "row",
+                      "h": 19,
+                      "px": 12,
+                      "padX": 6,
+                      "radius": 3,
+                      "weight": 700,
+                      "gap": 9,
+                      "itemGap": 13
+                    },
+                    "labelRow": true
+                  }
+                },
+                "logo": {
+                  "x": 210,
+                  "y": 25,
+                  "w": 80,
+                  "h": 16,
+                  "align": "right",
+                  "valign": "top",
+                  "maxArea": 1300
+                },
+                "image": {
+                  "x": 45,
+                  "y": 173,
+                  "w": 275,
+                  "h": 140
+                },
+                "measure": "메인 3줄 y52~145 · 이미지 가운데 (45,173) 275×161 오른쪽 맞닿음 — 그림의 첫 칩(y320)이 이미지 아래 끝(y334)과 겹쳐 보여 이미지 높이를 140(→ y313)으로 줄임 · 칩 (28,320) → 날짜 y351 → 칩 y384 → 직무 y415~451"
+              }
+            ],
+            "typeAuto": true,
+            "typesNote": "12-10 노션 새 가이드 기본값 — 메인 줄 수로 유형을 저절로 고른다(typeAuto, core/renderers/ad.js moldTypeAuto). 앱 「유형」에서 고르면 그 유형. 옛 유형(A·B·C)은 before1210 · 유형 id 는 한 글자(core/style.js moldType 검사): O = 메인 1줄 · T = 2줄 · H = 3줄",
+            "source1210": "12-10 노션 「[NAPDSP] 새 가이드라인 기본값」(추가요청 12.03, s6_nap.png · s7_nap.png) — 그림 실측(화면 캡처 배율 0.559: 320 → 179px, 2배로 키워 읽음, ±2px)"
           }
         }
       },
@@ -1415,25 +2116,6 @@
                 },
                 "note": "둘째 줄 글감 = 접수기간 날짜만, 라벨 없이(보드 샘플 12/12)",
                 "colorNote": "11-10 사용자 「960×300 유지, 스타일만」 — 나스미디어 가이드 템플릿(컨시어지 피그마 64:1781, 202603 판 1029×258) + 대원제약·HS화성 샘플(64:2159·64:2158) 스타일을 옮김 — 서브 #777777. 서브 글감은 날짜 그대로(피그마 샘플은 채용 문구·날짜 없음 — 날짜 필수 원칙으로 유지)"
-              },
-              "adTag": {
-                "gap": 16,
-                "h": 30,
-                "px": 24,
-                "weight": 400,
-                "color": "#555555",
-                "gapX": 5,
-                "text": "nap dsp 광고입니다",
-                "pill": {
-                  "w": 48,
-                  "radius": 15,
-                  "bg": "#D9D9D9",
-                  "color": "#FFFFFF",
-                  "px": 20,
-                  "weight": 700,
-                  "text": "AD"
-                },
-                "note": "11-10 사용자 「960×300 유지, 스타일만」 — 나스미디어 가이드 템플릿(컨시어지 피그마 64:1781, 202603 판 1029×258) + 대원제약·HS화성 샘플(64:2159·64:2158) 스타일을 옮김 — 셋째 줄 「AD」 알약(48×30, #D9D9D9, Bold 20 흰 글자) + 「nap dsp 광고입니다」 Regular 24 #555, 알약 뒤 5px. 서브 아래 16px"
               }
             },
             "image": {
@@ -1486,7 +2168,28 @@
                 ]
               }
             },
-            "note1202kakao": "12-02 노션 「[NAPDSP] 기본 설정」 「비즈보드 = 카카오 가이드와 동일」: 글자색을 카카오 960×300 공식(메인 #191919 · 서브 #696969)으로. 자리·크기는 원래 같고, NAP 광고 표기(adTag)·로고 칸은 NAP 규정이라 그대로"
+            "note1202kakao": "12-02 노션 「[NAPDSP] 기본 설정」 「비즈보드 = 카카오 가이드와 동일」: 글자색을 카카오 960×300 공식(메인 #191919 · 서브 #696969)으로. 자리·크기는 원래 같고, 로고 칸은 NAP 규정이라 그대로(광고 표기 adTag 는 12-10 제거)",
+            "adTagRemoved1210": {
+              "gap": 16,
+              "h": 30,
+              "px": 24,
+              "weight": 400,
+              "color": "#555555",
+              "gapX": 5,
+              "text": "nap dsp 광고입니다",
+              "pill": {
+                "w": 48,
+                "radius": 15,
+                "bg": "#D9D9D9",
+                "color": "#FFFFFF",
+                "px": 20,
+                "weight": 700,
+                "text": "AD"
+              },
+              "note": "11-10 사용자 「960×300 유지, 스타일만」 — 나스미디어 가이드 템플릿(컨시어지 피그마 64:1781, 202603 판 1029×258) + 대원제약·HS화성 샘플(64:2159·64:2158) 스타일을 옮김 — 셋째 줄 「AD」 알약(48×30, #D9D9D9, Bold 20 흰 글자) + 「nap dsp 광고입니다」 Regular 24 #555, 알약 뒤 5px. 서브 아래 16px"
+            },
+            "vCenter": true,
+            "adTagNote1210": "12-10 노션 「[NAPDSP] 비즈보드 하단 AD 알약 + 「nap dsp 광고입니다」 제거」(6_napdsp_ad.png): 셋째 줄 매체 표기를 지웠다(옛 값 adTagRemoved1210). 남는 세로 공간은 글 덩어리 세로 가운데(vCenter — 메인·서브 줄 수에 따라 덩어리째)로 메운다"
           }
         },
         "source2": "노션 컨시어지 11/11 「[카카오] 비즈보드 SVG 가이드 오류」·「비즈보드 가이드 추가」 — 카카오 제작 가이드 이미지(오브젝트형 좌우 43px · 썸네일형 글자 쪽 43px / 그림 쪽 39px · 썸네일 안 광고주체 120×46 @8,8)"

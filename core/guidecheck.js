@@ -53,7 +53,7 @@ const textOffPx = C => { const p = manualOf(C, 'text'); return p ? { x: Math.rou
 const shiftBox = (b, dx, dy) => b && { x: b.x + dx, y: b.y + dy, w: b.w, h: b.h };
 const unionBox = list => { const bs = list.filter(b => b && b.w > 0.5 && b.h > 0.5); if (!bs.length) return null; const x0 = Math.min(...bs.map(b => b.x)), y0 = Math.min(...bs.map(b => b.y)), x1 = Math.max(...bs.map(b => b.x + b.w)), y1 = Math.max(...bs.map(b => b.y + b.h)); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
 export const textBlockOf = C => unionBox(textsOf(C).map(t => t.ink));
-export const PLACE_TOL = { hull: 0.35, zone: 0.04, zonePx: 8, align: 0.015, alignPx: 6, drift: 0.06, margin: 0.04 };
+export const PLACE_TOL = { hull: 0.35, zone: 0.04, zonePx: 8, align: 0.015, alignPx: 6, drift: 0.06, margin: 0.07, vBal: 0.8 };   // 12-10 margin 4% → 7%: 공식 구글 예시 실측 최소(580 왼 30·아래 28 /400 ≈ 7~7.5% · 970 아래 35 /250 = 14% · 300×600 왼 32 /300 ≈ 11%) — 4%(250px 에 10px)는 바닥에 붙어도 통과했다
 const tolOf = (C, k, kPx) => ({ x: Math.max(kPx, C.spec.w * k), y: Math.max(kPx, C.spec.h * k) });
 // 자동 글자 칸(직접 수정 전) — 네모 목록(글자 요소 하나하나가 그중 하나 안에 들면 칸 안)
 //   열·띠: 글자 열([data-text-col] 실측, 메인·서브가 열보다 넓게 쓰면 그 폭까지)
@@ -327,13 +327,19 @@ export const RULES = [
       const dx = (b.x + b.w / 2) - (auto.x + auto.w / 2), dy = (b.y + b.h / 2) - (auto.y + auto.h / 2);
       const same = want.h === now.h && want.v === now.v; const near = Math.abs(dx) <= t.x && Math.abs(dy) <= t.y;
       return { expect: `로고 자리: ${cornerKo(want)}`, actual: `${cornerKo(now)}${(dx || dy) ? ` (자동에서 ${Math.round(dx)}·${Math.round(dy)}px)` : ''}`, ok: same && near, note: !same && !p ? '자동 배치의 로고가 정한 모서리와 다름(규칙 과제)' : (same && !near) ? '같은 모서리지만 자동 자리에서 멀어짐' : '' }; } },
-  { id: 'place.recommendedMargin', group: '배치', name: '권장 여백(매체 안전영역이 없는 규격)', source: 'core/editlayout.js safeRect — 짧은 변 × 4%', level: 'warn',
-    text: '매체가 안전영역을 숫자로 정하지 않은 규격은 글자·로고를 가장자리에서 짧은 변의 4% 이상 띄운다(권장 여백)',
+  { id: 'place.recommendedMargin', group: '배치', name: '권장 여백(매체 안전영역이 없는 규격)', source: 'core/guidecheck.js PLACE_TOL.margin — 짧은 변 × 7%(공식 구글 예시 실측 최소, 12-10)', level: 'warn',
+    text: '매체가 안전영역을 숫자로 정하지 않은 규격은 글자·로고를 가장자리에서 짧은 변의 7% 이상 띄운다(권장 여백 — 공식 구글 예시 실측 최소)',
     when: C => !safeRect({ w: C.spec.w, h: C.spec.h, rules: C.rules }).stated && !C.m?.ad?.['data-logo-only'] && (textsOf(C).length > 0 || !!C.m?.logo?.box),
     eval: C => { const W = C.spec.w, H = C.spec.h, fb = Math.round(Math.min(W, H) * PLACE_TOL.margin); const items = [['글자', textBlockOf(C)], ['로고', (C.trace?.logo?.asObject ? null : C.m?.logo?.box) ?? null]].filter(([, b]) => b);
       const E = { left: '왼', top: '위', right: '오른', bottom: '아래' }; const bad = []; const acts = [];
       for (const [k, b] of items) { const d = { left: b.x, top: b.y, right: W - (b.x + b.w), bottom: H - (b.y + b.h) }; const mn = Object.entries(d).reduce((a, x) => x[1] < a[1] ? x : a); acts.push(`${k} ${E[mn[0]]} ${Math.round(mn[1])}px`); for (const [e, v] of Object.entries(d)) if (v < fb - 1) bad.push(`${k} ${E[e]} ${Math.round(v)}px`); }
-      return { expect: `권장 여백 ≥ ${fb}px(짧은 변 4%)`, actual: acts.join(' · '), ok: !bad.length, note: bad.length ? `권장 여백보다 가까움: ${bad.join(', ')}` : '' }; } },
+      return { expect: `권장 여백 ≥ ${fb}px(짧은 변 ${Math.round(PLACE_TOL.margin * 100)}%)`, actual: acts.join(' · '), ok: !bad.length, note: bad.length ? `권장 여백보다 가까움: ${bad.join(', ')}` : '' }; } },
+  { id: 'place.vBalance', group: '배치', name: '위아래 여백 균형(가로로 긴 규격)', source: 'core/guidecheck.js PLACE_TOL.vBal · core/renderers/ad.js templateMold.vBalance(12-10)', level: 'warn',
+    text: '폭이 높이의 2.5배 이상인 규격은 글자 덩어리 아래 여백이 위 여백의 80% 이상이다(위는 넓은데 마지막 줄이 바닥에 붙지 않게 — 12-10 GS 가로 띠). 사람이 글자를 옮겼거나 세로 기준을 고른 안은 보지 않는다',
+    when: C => C.spec.w / C.spec.h >= 2.5 && !C.m?.ad?.['data-logo-only'] && textsOf(C).length > 0 && !manualOf(C, 'text') && !C.trace?.edit?.textAnchor,
+    eval: C => { const H = C.spec.h, b = textBlockOf(C); if (!b) return { expect: '-', actual: '-', ok: true };
+      const top = Math.round(b.y), bot = Math.round(H - (b.y + b.h)), ok = bot >= top * PLACE_TOL.vBal - 2;
+      return { expect: `아래 ≥ 위 × ${PLACE_TOL.vBal}`, actual: `위 ${top}px · 아래 ${bot}px`, ok, note: ok ? '' : `아래 여백이 위보다 좁음(${bot} < ${top}) — 글 덩어리를 올려 위아래를 맞춘다` }; } },
   // ── 검수(adcheck) ──
   { id: 'check.textOverSubject', group: '검수', name: '글자-주인공 겹침', source: 'core/adcheck.js',
     text: '글자 상자가 주인공 위로 15% 넘게 올라가지 않는다(캐릭터·인물은 0)',
@@ -366,7 +372,8 @@ export const RULES = [
 // docs/jasoseol-mold.md 의 틀 수치(글자 칸 x · 줄 y · 크기 · 굵기 · 로고 칸 · 그림 칸, 서브 1·2줄 × 메인 줄 수 조합)를 core/media/*.json mold 에서 읽어 실측(guidemeasure texts.box·fs·fw·logo.box·objects)과 ±2px 로 견준다.
 // level 'block' — 틀 규격(mold 있는 규격)에서 어긋나면 core/gate.js 승인을 막는다(장부 mold-measured-gate).
 export const MOLD_TOL = 2;
-const moldOf = C => C.rules?.safeArea?.measuredFromTemplate?.mold ?? null;
+// 12-28: 틀 유형(mold.types — NAP O/T/H · 에브리타임 커뮤니티보드 A~D)을 고른·자동으로 잡은 소재는 그 유형의 행·로고·그림 칸으로 견준다(core/renderers/ad.js mold 와 같은 합침, 렌더 기록 trace.moldType.id)
+const moldOf = C => { const M = C.rules?.safeArea?.measuredFromTemplate?.mold ?? null; const id = C.trace?.moldType?.id; const t = id && M?.types?.find(x => x.id === id); return t ? { ...M, rows: t.rows, logo: t.logo ?? undefined, ...(t.image ? { image: t.image } : {}), ...(t.over ?? {}) } : M; };
 // 템플릿 프레임이 캔버스와 다른 배율이면(자소설 PC달력 328×466 → 164×233) 그 비율(core/renderers/ad.js templateScale 과 같은 식)
 const moldK = C => { const src = `${C.rules?.safeArea?.measuredFromTemplate?.frame ?? ''} ${C.rules?.fontSizes?.unit ?? ''}`; const m = src.match(/(\d{2,4})\s*[×x*]\s*(\d{2,4})/); if (!m) return 1; const fw = Number(m[1]); return fw > 0 && fw !== C.spec.w ? C.spec.w / fw : 1; };
 const moldText = (C, role) => textsOf(C).find(t => t.role === role && t.box) ?? null;
@@ -423,8 +430,41 @@ const moldBoxRules = [
       const okText = band && lastText != null ? vis.y >= lastText - MOLD_TOL : true;
       return { expect: band ? `위 경계 y ≥ ${num(top, 0)} · 글자 마지막 줄(${lastText == null ? '—' : num(lastText, 0)}) 아래` : col ? `오른 경계 x ≤ ${num(right, 0)}` : `칸 (${num(left, 0)},${num(top, 0)}) ${num(I.w * k, 0)}×${num(I.h * k, 0)}`, actual: `보이는 그림 (${num(vis.x, 0)},${num(vis.y, 0)}) ${num(vis.w, 0)}×${num(vis.h, 0)}`, ok: okTop && okRight && okLeft && okText, note: !okTop ? '그림이 칸 위로 올라옴' : !okText ? '그림이 글자 마지막 줄을 침범' : (!okRight || !okLeft) ? '그림이 칸 옆으로 나감' : '' }; } },
 ];
+// 썸네일형 판정 — 렌더 추적(gate·rules)과, 재었으면 보이는 그림 상자(objects[0].clip)가 썸네일 칸 안인지(±2px)
+export function thumbOnlyEval(C) {
+  const g = C.trace?.gate ?? {}, R = C.trace?.rules ?? [];
+  const forms = [];
+  if (g.photoFull || g.textureFull || g.frameFull || g.roomFull || g.moldNoSlot || g.template === false) forms.push('풀이미지(지면 전체)');
+  if (R.includes('templateMold.cutoutZone')) forms.push('오브젝트형 칸');
+  const I = moldOf(C)?.image, k = moldK(C), vis = obj0(C)?.clip ?? null;
+  let outside = false;
+  if (I && vis) { const x0 = I.x * k, y0 = I.y * k, x1 = (I.x + I.w) * k, y1 = (I.y + I.h) * k; outside = vis.x < x0 - MOLD_TOL || vis.y < y0 - MOLD_TOL || vis.x + vis.w > x1 + MOLD_TOL || vis.y + vis.h > y1 + MOLD_TOL; if (outside && !manualOf(C, 'kv')) forms.push('그림이 썸네일 칸 밖'); else outside = false; }
+  return { expect: `썸네일형만${I ? ` · 칸 (${num(I.x * k, 0)},${num(I.y * k, 0)}) ${num(I.w * k, 0)}×${num(I.h * k, 0)}` : ''}`, actual: forms.length ? forms.join(' · ') : '썸네일 칸', ok: forms.length === 0, note: forms.length ? '풀이미지·오브젝트형은 이 상품에서 쓸 수 없다(12-10 리멤버 가이드)' : '' };
+}
 export const MOLD_RULES = [...moldRoleRules, ...moldBoxRules];
 RULES.push(...MOLD_RULES);
+// 틀 실측 18규칙(MOLD_RULES — 자소설 승인 게이트)과 따로 센다 — 이미지 형태 규칙
+  // 12-10 노션 「[리멤버] 공고 상세 배너 가이드 업데이트」: 썸네일형만 되는 틀(mold.thumbOnly — 공고 상세 상단·사이드)에서 풀이미지(지면 전체)·오브젝트형(누끼 칸)으로 그려지면 ✗
+export const THUMB_ONLY_RULE = { id: 'mold.thumbOnly', group: '틀', name: '썸네일형만(이미지 형태)', source: 'media.mold.thumbOnly', level: 'block',
+    text: '이 상품은 이미지 형태가 썸네일형만 된다 — 그림은 틀 썸네일 칸 안, 풀이미지(지면 전체)·오브젝트형 칸 금지',
+    when: C => isMold(C) && !!moldOf(C)?.thumbOnly && !!C.trace?.gate?.hasKv && !C.trace?.gate?.logoOnly,
+    eval: C => thumbOnlyEval(C) };
+RULES.push(THUMB_ONLY_RULE);
+// 12-10 노션 「[공통] 텍스트 박스 자동 크기」: 고정 가이드가 아닌 소재는 글상자가 글을 자르지 않고 늘어난다 — 대신 다른 글자와 겹치거나 소재 밖으로 넘치면 「확인 필요」(✗, 승인은 안 막음)
+export const fixedTextGuideC = C => isMold(C) && !!(C.mr?.fonts?.required || C.rules?.fonts?.required || CANON.lockedMedia.includes(C.spec?.medium) || CANON.lockedMedia.some(x => String(C.spec?.id ?? '').startsWith(x + '-')));
+export function textBoxOverflow(C, tol = 1.5) {
+  const W = C.spec.w, H = C.spec.h, T = textsOf(C).filter(t => t.ink && t.ink.w > 0.5 && t.ink.h > 0.5);
+  const out = T.filter(t => t.ink.x < -tol || t.ink.y < -tol || t.ink.x + t.ink.w > W + tol || t.ink.y + t.ink.h > H + tol).map(t => `${t.role} 소재 밖`);
+  for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) {
+    const a = T[i].ink, b = T[j].ink; const ow = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), oh = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    if (ow > tol && oh > tol) out.push(`${T[i].role}↔${T[j].role} 겹침`);
+  }
+  return out;
+}
+RULES.push({ id: 'text.boxOverflow', group: '검수', name: '글상자 겹침·넘침(확인 필요)', source: 'core/renderers/ad.js autoTextBoxes · 12-10 노션 텍스트 박스 자동 크기', level: 'warn',
+  text: '글상자는 글 길이·줄바꿈만큼 늘어나 글자를 자르지 않는다 — 다른 글자와 겹치거나 소재 밖으로 나가면 확인 필요',
+  when: C => !fixedTextGuideC(C) && textsOf(C).some(t => t.ink),
+  eval: C => { const hits = textBoxOverflow(C); return { expect: '겹침·넘침 없음', actual: hits.length ? hits.join(' · ') : '없음', ok: hits.length === 0, note: hits.length ? '확인 필요 — 글은 다 보이게 두었다' : '' }; } });
 // 승인 게이트용 — 틀 규칙(level block) 중 ✗ 인 줄
 // 틀 ✗ 로 승인을 막는 매체 — Notion 컨시어지 2026-10-28 #9(자소설 규정 미준수 승인 통과). 다른 틀 매체(구글·리멤버 등)는 경고까지만(긴 기업명 줄임이 곧 차단이 되지 않게)
 export const MOLD_BLOCK_MEDIA = new Set(['jasoseol']);
@@ -452,7 +492,8 @@ export const RULES_JSON_MAP = {
   'logoCap': ['logo-cap'], 'logo.tone': ['logo-mono', 'logo-clash', 'logo-tile'], 'wideLogo': ['wide-logo'], 'guide.logo.h': ['logo-google'],
   'check.textOverSubject': ['check-text-over-subject'], 'check.emptyBand': ['check-empty-band'], 'check.logoCovered': ['check-logo-covered'], 'check.hardCut': ['check-hard-cut'], 'check.textClipped': ['check-text-clipped'], 'check.chipOverflow': ['check-pill-overflow'], 'maxUpscale': ['max-upscale'],
   ...Object.fromEntries(['sub', 'main', 'detail', 'date'].flatMap(r => [[`mold.${r}.y`, ['mold-text-rows', 'mold-measured-gate']], [`mold.${r}.x`, ['mold-text-rows', 'mold-measured-gate']], [`mold.${r}.px`, ['mold-text-rows', 'mold-measured-gate']], [`mold.${r}.weight`, ['mold-text-rows', 'mold-measured-gate']]])), 'mold.logo.box': ['mold-logo-box', 'mold-measured-gate'], 'mold.image.box': ['mold-image-box', 'mold-measured-gate'],
-  'place.textZone': ['place-text-zone'], 'place.textAlign': ['place-text-align'], 'place.logoSlot': ['place-logo-slot'], 'place.manualDrift': ['place-manual-drift'], 'place.recommendedMargin': ['place-recommended-margin'],
+  'mold.thumbOnly': ['mold-thumb-only'], 'text.boxOverflow': ['text-box-auto'],
+  'place.textZone': ['place-text-zone'], 'place.textAlign': ['place-text-align'], 'place.logoSlot': ['place-logo-slot'], 'place.manualDrift': ['place-manual-drift'], 'place.recommendedMargin': ['place-recommended-margin'], 'place.vBalance': ['place-v-balance'],
 };
 // rules.json(규칙 장부)이 있으면 짝지은 항목의 rule·value 로 가이드 문장을, where 로 출처를 덮는다. 모양이 달라도(배열·{rules:[]}·{id: text}) 깨지지 않게 느슨히 읽는다
 export function applyRulesJson(rules, json, map = RULES_JSON_MAP) {

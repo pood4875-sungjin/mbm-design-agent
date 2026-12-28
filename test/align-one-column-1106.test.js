@@ -14,15 +14,15 @@ const style = normalizeStyle({ colors: ['#1428A0'], keyVisual: PNG, kvMeta: CROW
 const trace = html => JSON.parse(html.match(/data-trace="([^"]*)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
 const boxOf = (html, field) => { const m = new RegExp(`<div data-field="${field}"[^>]*style="([^"]*)"`).exec(html); if (!m) return null; const g = k => +(new RegExp(`${k}:(-?[\\d.]+)px`).exec(m[1])?.[1] ?? NaN); return { left: g('left'), width: g('width'), align: /text-align:(\w+)/.exec(m[1])?.[1] ?? null, justify: /justify-content:([\w-]+)/.exec(m[1])?.[1] ?? null }; };
 
-test('에브리타임 홈카드(행 칸 없는 틀): 가운데 정렬이면 「모집분야」 칩 가운데가 글자 열 가운데와 같다 · 오른쪽이면 칩 오른끝 = 열 오른끝', () => {
+// 12-28 노션 검수 「[에브리타임] 소재 가이드 업데이트」: 홈 카드 새 가이드에 「모집분야」 칩이 없어졌다(행마다 칸 x·폭이 있는 틀) — 칩 대신 상세 행이 메인과 같은 열·같은 정렬인지 본다
+test('에브리타임 홈카드: 정렬 프리셋이면 메인·상세가 같은 열(left·width 동일)에 같은 정렬', () => {
   for (const ta of ['center', 'right']) {
     const html = renderArtifact('everytime-home-card-image', ctx, { ...style, textAlign: ta });
     assert.ok(trace(html).rules.includes('templateMold.alignOneColumn'), ta);
-    const main = boxOf(html, 'main'), chip = boxOf(html, 'chip');
-    assert.ok(main && chip, '메인·칩');
-    assert.equal(main.align, ta);
-    if (ta === 'center') assert.ok(Math.abs((chip.left + chip.width / 2) - (main.left + main.width / 2)) <= 1, `칩 가운데 ${chip.left + chip.width / 2} vs 열 ${main.left + main.width / 2}`);
-    else assert.ok(Math.abs((chip.left + chip.width) - (main.left + main.width)) <= 1, '칩 오른끝 = 열 오른끝');
+    const main = boxOf(html, 'main'), det = boxOf(html, 'detail');
+    assert.ok(main && det, '메인·상세');
+    assert.equal(main.align, ta); assert.equal(det.align, ta);
+    assert.equal(main.left, det.left); assert.equal(main.width, det.width);
   }
 });
 

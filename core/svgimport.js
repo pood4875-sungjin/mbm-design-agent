@@ -211,3 +211,13 @@ export function readSvgAd(svg, entries) {
     .join('\n');
   return { size, texts, roles, images, kv: kv?.href ?? null, logo: logo?.href ?? null, outlined, spec, brief };
 }
+
+// 12-28 노션 「SVG 불러오기 — 인식 실패/미지원 처리」: SVG 가 아니거나(확장자·형식) 깨졌으면(크기를 못 읽음) 이유를 말하고 멈춘다
+export function svgFileProblem(name, type, text) {
+  const ext = (String(name ?? '').match(/\.([a-z0-9]+)$/i) ?? [])[1]?.toLowerCase() ?? '';
+  if (ext !== 'svg' && type !== 'image/svg+xml') return `SVG 파일만 불러올 수 있어요 — 「${name}」은 ${ext ? ext.toUpperCase() + ' ' : ''}파일이에요`;
+  if (text == null) return null;
+  if (!/<svg[\s>]/i.test(text)) return `「${name}」은 SVG 내용이 아니거나 손상된 파일이에요`;
+  if (!/<\/svg>\s*$/i.test(text.trim())) return `「${name}」이 중간에 끊긴 SVG예요(손상) — 다시 내보내 주세요`;
+  return null;
+}

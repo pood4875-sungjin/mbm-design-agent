@@ -142,7 +142,8 @@ test('the date is plain text — no outlined pill, no widened tracking', () => {
     const html = renderAd(ctx, style, specs[id]);
     assert.doesNotMatch(html, /data-field="date"[^>]*border-radius/, `${id}: 날짜에 테두리 알약을 두르지 않는다`);
     // 자간은 메인(28px 이상)만 좁힌다(CANON tracking −2.5% — Figma 9월 공채 typo A3). 날짜·서브·상세는 건드리지 않는다
-    assert.doesNotMatch(html.replace(/<div data-field="main"[^>]*>/g, ''), /letter-spacing/, `${id}: 메인 밖 글자의 자간을 건드리지 않는다`);
+    // 12-28 노션 검수: 카카오 비즈보드 960×300 상세(서브 줄)는 피그마 가이드 자간 −0.1%(-0.001em) — 가이드 값만 허용
+    assert.doesNotMatch(html.replace(/<div data-field="main"[^>]*>/g, '').replace(/letter-spacing:-0\.001em;/g, ''), /letter-spacing/, `${id}: 메인 밖 글자의 자간을 건드리지 않는다`);
   }
 });
 
@@ -152,7 +153,8 @@ test('a light-field medium (자소설 9/13 밝은 단색) paints a light backgro
   // 순백이 아니라 브랜드색 파스텔 틴트(현대케피코 라벤더 블루) — 위가 조금 진하고 아래가 옅다
   // 10-15 템플릿 틀(templateMold): 자소설 PC팝업은 세아제강 샘플 28:124 이 틀 — 밝은 틴트 지면(단색 또는 위가 조금 진한 그라데이션) + 샘플 글자색 #555555(브랜드색 메인 아님)
   assert.match(html.split('>')[0], /background:(linear-gradient\((?:180|135)deg,#[C-F][0-9A-F]{5} 0%,#[D-F][0-9A-F]{5} 100%\)|#[C-F][0-9A-F]{5});/i);
-  assert.match(html, /data-field="main"[^>]*color:#555555/, '틀 글자색은 샘플 실측(세아제강 #555555) — 밝은 지면에서 브랜드색으로 바꾸지 않는다(10-15)');
+  // 12-28 노션 검수 「[자소설닷컴] 기본(자동) 글자색」: #555555 → #000000
+  assert.match(html, /data-field="main"[^>]*color:#000000/, '틀 글자색(12-28 #000000) — 밝은 지면에서 브랜드색으로 바꾸지 않는다(10-15)');
 });
 
 test('every shape is left-aligned like the references; the logo floats top-right (tall) or top-centre (tower)', () => {

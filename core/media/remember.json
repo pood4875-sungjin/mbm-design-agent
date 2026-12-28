@@ -674,7 +674,7 @@
         "png"
       ],
       "maxKB": 600,
-      "background": "Figma 템플릿은 썸네일형만(이미지 영역 988×240, 410:3). PDF p.21 상품 개요 '이미지 형태: 썸네일 형'. 단 PDF p.22에는 오브젝트형(880×192)·풀이미지형(2240×240) 제작 가이드도 기재. 썸네일형은 이미지 위 그라데이션 배경 배치 필수. 사용 불가 배경색 #FFFFFF·#000000·#FF5414·#F7F7F0·#E8E7E0 (배너 글자색·리멤버 브랜드 컬러 유사색). 흰 글씨=분홍 영역, 검정 글씨=파랑 영역 권장 (pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.8)",
+      "background": "썸네일형만 가능(12-10 노션 가이드 업데이트 — PC 는 메인 중간 배너 썸네일형과 같은 규격: 이미지 988×240 + 그라데이션 배경 필수). 이전 기재: PDF p.22 오브젝트형(880×192)·풀이미지형(2240×240) — 이제 쓰지 않음. 사용 불가 배경색 #FFFFFF·#000000·#FF5414·#F7F7F0·#E8E7E0 (배너 글자색·리멤버 브랜드 컬러 유사색). 흰 글씨=분홍 영역, 검정 글씨=파랑 영역 권장 (pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.8)",
       "safeArea": {
         "note": "텍스트 영역 996×96 (PDF p.22). Figma 텍스트 가이드 996×96 (410:5). 이 배너의 PSD는 zip에 없음.",
         "top": null,
@@ -682,18 +682,18 @@
         "bottom": null,
         "left": null,
         "textArea": {
-          "x": null,
-          "y": null,
-          "w": 996,
-          "h": 96,
-          "source": "pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.22 / figma:리멤버02(제작가이드&예시) 410:5"
+          "x": 54,
+          "y": 46,
+          "w": 999,
+          "h": 100,
+          "source": "12-10 노션 — 메인 중간 배너 PC 와 같은 규격(psd:리멤버_메인중간배너_PC.psd 가이드)"
         },
         "imageAreas": {
           "썸네일형": {
             "w": 988,
             "h": 240
           },
-          "source": "figma:리멤버02(제작가이드&예시) 410:3 / pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.22"
+          "source": "12-10 노션 — 메인 중간 배너 PC 썸네일형과 같은 규격 / figma:리멤버02 410:3"
         },
         "measuredFromTemplate": {
           "mold": {
@@ -735,19 +735,15 @@
               "y": 0,
               "w": 988,
               "h": 240,
-              "note": "썸네일형 칸(템플릿은 썸네일형만)"
+              "note": "썸네일형 칸 — 메인 중간 배너 PC 썸네일형과 같은 규격(12-10 노션)"
             },
             "docSection": "⑤",
             "widthNote": "글자 칸 폭 w = 매체 텍스트 영역(PDF·PSD textArea) — 넘치면 줄 수 한도(max-height)로 잘리고 매체 규정 lint(scripts/cases-lint.mjs 글자수·줄 수)가 잡는다",
-            "imageCutout": {
-              "x": 1303,
-              "y": 24,
-              "w": 880,
-              "h": 192,
-              "fit": "contain",
-              "anchor": "center",
-              "note": "오브젝트형 칸 — 누끼(투명 PNG) 키비주얼일 때 썸네일 칸 대신 이 칸에 통째로(contain, 가운데, 블리드 없음). 11-02 담당자 「누끼 입력 시 그라데이션 썸네일이 아니라 오브젝트형 영역에」. PDF p.22 오브젝트형 880×192 — 메인 중간 배너와 같은 자리(PSD 없음)"
-            }
+            "thumbOnly": true,
+            "imageForms": [
+              "썸네일형"
+            ],
+            "thumbOnlyNote": "12-10 노션 「[리멤버] 공고 상세 배너 가이드 업데이트」: 이미지 형태는 썸네일 형만 — 풀이미지·오브젝트형 칸 없음. 누끼·확장 이미지·「전체에 깔기」도 썸네일 칸 안(core/renderers/ad.js templateMold.thumbOnly, 검수 core/guidecheck.js mold.thumbOnly)"
           }
         }
       },
@@ -813,7 +809,10 @@
           "note": "디자이너 샘플 프레임의 글자 역할(share = 그 역할이 있는 프레임 비율)·줄 수·fontSize(px, 규격 캔버스 기준)·굵기 중앙값. 규정이 정하지 않은 역할·크기만 렌더러가 쓴다(scripts/figma/spec-apply.py)",
           "confidence": "확인필요"
         }
-      }
+      },
+      "imageForms": [
+        "썸네일형"
+      ]
     },
     {
       "id": "remember-job-top-mo",
@@ -826,7 +825,7 @@
         "png"
       ],
       "maxKB": 600,
-      "background": "Figma 템플릿: 이미지 영역 460×276 (410:11). PDF p.23: 썸네일형 460×276(그라데이션 필수) / 오브젝트형 412×252 / 풀이미지형 1125×276. 사용 불가 배경색 #FFFFFF·#000000·#FF5414·#F7F7F0·#E8E7E0 (배너 글자색·리멤버 브랜드 컬러 유사색). 흰 글씨=분홍 영역, 검정 글씨=파랑 영역 권장 (pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.8)",
+      "background": "썸네일형만 가능(12-10 노션 가이드 업데이트 — Mobile 은 공고 상세 사이드 배너와 같은 규격: 이미지 460×276 + 그라데이션 배경 필수). 이전 기재: PDF p.23 오브젝트형 412×252 / 풀이미지형 1125×276 — 이제 쓰지 않음. 사용 불가 배경색 #FFFFFF·#000000·#FF5414·#F7F7F0·#E8E7E0 (배너 글자색·리멤버 브랜드 컬러 유사색). 흰 글씨=분홍 영역, 검정 글씨=파랑 영역 권장 (pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.8)",
       "safeArea": {
         "note": "텍스트 영역 513×124 (PDF p.23, Figma 텍스트 가이드 영역 410:13). PSD 없음.",
         "top": null,
@@ -834,26 +833,18 @@
         "bottom": null,
         "left": null,
         "textArea": {
-          "x": null,
-          "y": null,
-          "w": 513,
-          "h": 124,
-          "source": "pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.23 / figma:리멤버02(제작가이드&예시) 410:13"
+          "x": 48,
+          "y": 74,
+          "w": 517,
+          "h": 128,
+          "source": "12-10 노션 — 공고 상세 사이드 배너(MO)와 같은 규격 / psd:리멤버_공고상세사이드배너_MobileAPP.psd"
         },
         "imageAreas": {
           "썸네일형": {
             "w": 460,
             "h": 276
           },
-          "오브젝트형": {
-            "w": 412,
-            "h": 252
-          },
-          "풀이미지형": {
-            "w": 1125,
-            "h": 276
-          },
-          "source": "pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.23"
+          "source": "pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.27"
         },
         "measuredFromTemplate": {
           "mold": {
@@ -884,32 +875,28 @@
             },
             "docSection": "⑥",
             "widthNote": "글자 칸 폭 w = 매체 텍스트 영역(PDF·PSD textArea) — 넘치면 줄 수 한도(max-height)로 잘리고 매체 규정 lint(scripts/cases-lint.mjs 글자수·줄 수)가 잡는다",
-            "imageCutout": {
-              "x": 689,
-              "y": 12,
-              "w": 412,
-              "h": 252,
-              "fit": "contain",
-              "anchor": "center",
-              "note": "오브젝트형 칸 — 누끼(투명 PNG) 키비주얼일 때 썸네일 칸 대신 이 칸에 통째로(contain, 가운데, 블리드 없음). 11-02 담당자 「누끼 입력 시 그라데이션 썸네일이 아니라 오브젝트형 영역에」. PDF p.23 오브젝트형 412×252 — 썸네일 칸(665,0 460×276) 가운데(위치 자료 없음)"
-            }
+            "thumbOnly": true,
+            "imageForms": [
+              "썸네일형"
+            ],
+            "thumbOnlyNote": "12-10 노션 「[리멤버] 공고 상세 배너 가이드 업데이트」: 이미지 형태는 썸네일 형만 — 풀이미지·오브젝트형 칸 없음. 누끼·확장 이미지·「전체에 깔기」도 썸네일 칸 안(core/renderers/ad.js templateMold.thumbOnly, 검수 core/guidecheck.js mold.thumbOnly) · Mobile 은 공고 상세 사이드 배너(MO)와 같은 규격"
           }
         }
       },
       "textLimits": [
         {
           "field": "메인 문구 1",
-          "maxChars": 12,
+          "maxChars": 10,
           "lines": 1,
-          "original": "12자 이하 (공백포함)",
-          "note": "PDF p.24: MO 메인 카피 '24자 이내 권장', PC와 동일한 문구, Pretendard Semibold 12pt",
-          "source": "figma:리멤버01 글자수 정리표 이미지(노드 19:151 784×661로 추정, 보드 캡처 remember01.png 확대 판독) / pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.24"
+          "original": "10자 이하 (공백포함)",
+          "note": "PDF p.28: MO 메인 카피 '18자 이내 권장', PC와 동일한 문구, Pretendard Semibold 12pt",
+          "source": "figma:리멤버01 글자수 정리표 이미지(노드 19:151 784×661로 추정, 보드 캡처 remember01.png 확대 판독) / pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.28"
         },
         {
           "field": "메인 문구 2",
-          "maxChars": 12,
+          "maxChars": 8,
           "lines": 1,
-          "original": "12자 이하 (공백포함)",
+          "original": "8자 이하 (공백포함)",
           "note": "",
           "source": "figma:리멤버01 글자수 정리표 이미지(노드 19:151 784×661로 추정, 보드 캡처 remember01.png 확대 판독)"
         }
@@ -929,7 +916,10 @@
       "source": "figma:리멤버02(제작가이드&예시) frame 408:48071, 414:32 / pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.21,23,24",
       "confidence": "확정",
       "note": "PSD 템플릿 없음",
-      "sampleText": {
+      "imageForms": [
+        "썸네일형"
+      ],
+      "sampleTextBefore1210": {
         "measuredFromSamples": {
           "n": 1,
           "roles": {
@@ -953,7 +943,8 @@
           "note": "디자이너 샘플 프레임의 글자 역할(share = 그 역할이 있는 프레임 비율)·줄 수·fontSize(px, 규격 캔버스 기준)·굵기 중앙값. 규정이 정하지 않은 역할·크기만 렌더러가 쓴다(scripts/figma/spec-apply.py)",
           "confidence": "확인필요"
         }
-      }
+      },
+      "sampleTextNote1210": "12-10 노션: Mobile 은 공고 상세 사이드 배너(MO)와 같은 규격 — 사이드 MO 처럼 샘플 실측(sampleText)을 쓰지 않는다(있으면 메인이 513 칸을 넘어 한 줄로 그려졌다)"
     },
     {
       "id": "remember-job-side-pc",
@@ -1015,7 +1006,12 @@
               "note": "썸네일형 칸(규정 썸네일형만)"
             },
             "docSection": "⑦",
-            "widthNote": "글자 칸 폭 w = 매체 텍스트 영역(PDF·PSD textArea) — 넘치면 줄 수 한도(max-height)로 잘리고 매체 규정 lint(scripts/cases-lint.mjs 글자수·줄 수)가 잡는다"
+            "widthNote": "글자 칸 폭 w = 매체 텍스트 영역(PDF·PSD textArea) — 넘치면 줄 수 한도(max-height)로 잘리고 매체 규정 lint(scripts/cases-lint.mjs 글자수·줄 수)가 잡는다",
+            "thumbOnly": true,
+            "imageForms": [
+              "썸네일형"
+            ],
+            "thumbOnlyNote": "12-10 노션 「[리멤버] 공고 상세 배너 가이드 업데이트」: 이미지 형태는 썸네일 형만 — 풀이미지·오브젝트형 칸 없음. 누끼·확장 이미지·「전체에 깔기」도 썸네일 칸 안(core/renderers/ad.js templateMold.thumbOnly, 검수 core/guidecheck.js mold.thumbOnly)"
           }
         }
       },
@@ -1057,7 +1053,10 @@
       ],
       "source": "figma:리멤버02(제작가이드&예시) frame 408:48068 / pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.26~28 / psd:리멤버_공고상세사이드배너_PC.psd",
       "confidence": "확정",
-      "note": ""
+      "note": "",
+      "imageForms": [
+        "썸네일형"
+      ]
     },
     {
       "id": "remember-job-side-mo",
@@ -1119,7 +1118,12 @@
               "note": "썸네일형 칸"
             },
             "docSection": "⑧",
-            "widthNote": "글자 칸 폭 w = 매체 텍스트 영역(PDF·PSD textArea) — 넘치면 줄 수 한도(max-height)로 잘리고 매체 규정 lint(scripts/cases-lint.mjs 글자수·줄 수)가 잡는다"
+            "widthNote": "글자 칸 폭 w = 매체 텍스트 영역(PDF·PSD textArea) — 넘치면 줄 수 한도(max-height)로 잘리고 매체 규정 lint(scripts/cases-lint.mjs 글자수·줄 수)가 잡는다",
+            "thumbOnly": true,
+            "imageForms": [
+              "썸네일형"
+            ],
+            "thumbOnlyNote": "12-10 노션 「[리멤버] 공고 상세 배너 가이드 업데이트」: 이미지 형태는 썸네일 형만 — 풀이미지·오브젝트형 칸 없음. 누끼·확장 이미지·「전체에 깔기」도 썸네일 칸 안(core/renderers/ad.js templateMold.thumbOnly, 검수 core/guidecheck.js mold.thumbOnly)"
           }
         }
       },
@@ -1161,7 +1165,10 @@
       ],
       "source": "figma:리멤버02(제작가이드&예시) frame 408:48069 / pdf:리멤버 배너 상품 제작 가이드_ver.2408.pdf p.26~28 / psd:리멤버_공고상세사이드배너_MobileAPP.psd",
       "confidence": "확정",
-      "note": "zip에 '-복구됨' 사본 PSD도 있음(동일 1125×276)"
+      "note": "zip에 '-복구됨' 사본 PSD도 있음(동일 1125×276)",
+      "imageForms": [
+        "썸네일형"
+      ]
     }
   ],
   "rejections": [

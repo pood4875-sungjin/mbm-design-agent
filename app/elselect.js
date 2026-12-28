@@ -5,7 +5,7 @@
 //   끄는 동안은 campaign 을 안 고친다(E.live) — 놓을 때 E.commit 한 번이 되돌리기 한 걸음.
 
 import { normLayout, invertBox, applyBox, anchorOf, outOfBounds, snapDelta, clampScale } from '../core/editlayout.js';
-import { elementId, elementName, withElementEdit, lineId } from '../core/elementedit.js';
+import { elementId, elementName, withElementEdit, lineId, partId } from '../core/elementedit.js';
 import { CANON } from '../core/canon.js';
 
 // 11-15 노션 [06]: 매체 가이드상 문구 위치가 고정된 규격 — 글자 요소는 끌기·화살표·X/Y 로 못 옮긴다(내용·서식은 그대로). 목록은 core/canon.js textPosLock 한 곳
@@ -54,6 +54,8 @@ export function listElements(doc) {
     out.push({ id, kind: 'text', role, el, box });
     // 12-07 사용자 「(상세) 각각 한 줄 한 줄 해야 하지 않을까」 — 여러 줄 상세는 줄마다 고를 수 있게(id detail~0 …, core/elementedit.js lineTags 와 같은 규칙)
     if (LINE_ROLES.has(role)) domLines(el).forEach((ln, i) => { const b = rel(ln, base); if (b.w >= 1 && b.h >= 1) out.push({ id: lineId(id, i), kind: 'text', role, el: ln, box: b, line: i, parent: id }); });
+    // 12-10 노션 「상세 라벨·내용 따로」: 렌더러가 단 조각(data-part=label|value, data-row) — 가장 작은 상자라 누르면 조각이 먼저 잡힌다(Esc = 상세 전체). 모양·옮기기만, 크기는 상세째로
+    el.querySelectorAll('[data-part]').forEach(pe => { const b = rel(pe, base), row = +pe.dataset.row || 0; if (b.w >= 1 && b.h >= 1) out.push({ id: partId(id, pe.dataset.part, row), kind: 'text', role, el: pe, box: b, part: pe.dataset.part, row, parent: id }); });
   }
   const logoImg = root.querySelector('[data-logo]');
   if (logoImg) { const box = rel(logoImg, base); if (box.w >= 1) out.push({ id: 'logo', kind: 'logo', role: 'logo', el: logoImg, box }); }
@@ -110,10 +112,18 @@ export function createElementSelect(E) {
     return { p, nb: applyBox(st.base, p, st.W, st.H) };
   }
   // 모서리 끌기: 반대쪽 모서리를 붙박고 비율대로 — 그 상자가 되도록 이동량을 되짚는다(원점 ox·oy 와 무관)
-  function resized(a, it, st, corner, dX, dY) {
+  // 12-10 노션 「[추가희망] 이미지 중앙 기준 크기 조절」: Alt(⌥)를 누른 채 모서리를 끌면 가운데를 붙박고 양쪽이 대칭으로 커지고 줄어든다(피그마와 같다)
+  function resized(a, it, st, corner, dX, dY, fromCenter = false) {
     const b = st.box, fx = corner[1] === 'r' ? b.x : b.x + b.w, fy = corner[0] === 'b' ? b.y : b.y + b.h;
     const px = (corner[1] === 'r' ? b.x + b.w : b.x) + dX, py = (corner[0] === 'b' ? b.y + b.h : b.y) + dY;
-    const k0 = Math.max(Math.abs(px - fx) / Math.max(1, b.w), Math.abs(py - fy) / Math.max(1, b.h));
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const k0 = fromCenter ? Math.max(Math.abs(px - cx) / Math.max(0.5, b.w / 2), Math.abs(py - cy) / Math.max(0.5, b.h / 2)) : Math.max(Math.abs(px - fx) / Math.max(1, b.w), Math.abs(py - fy) / Math.max(1, b.h));
+    if (st.mode === 'text' && fromCenter && !st.posLock) {   // 글상자: 폭·높이가 양쪽으로 같은 만큼
+      const L = corner[1] === 'l', T = corner[0] === 't';
+      const w = Math.max(8, Math.round(b.w + 2 * (L ? -dX : dX))), h = Math.max(st.minH ?? 1, Math.round(b.h + 2 * (T ? -dY : dY)));
+      const ddx = (b.w - w) / 2, ddy = (b.h - h) / 2;
+      return { p: { dx: st.cur.dx + ddx, dy: st.cur.dy + ddy, bw: w, bh: h }, nb: { x: b.x + ddx, y: b.y + ddy, w, h } };
+    }
     if (st.mode === 'text') {   // 12-07 사용자 「줄이고 늘리는 게 그 박스 영역을 조절하는 거여야 — 피그마랑 같게」: 글자 크기는 그대로, 글상자 폭·높이만(높이는 글이 넘치면 글 높이까지 hug)
       const L = corner[1] === 'l', T = corner[0] === 't', lock = st.posLock;
       const w = Math.max(8, Math.round(b.w + (L && !lock ? -dX : L ? 0 : dX))), h = Math.max(st.minH ?? 1, Math.round(b.h + (T && !lock ? -dY : T ? 0 : dY)));
@@ -121,7 +131,7 @@ export function createElementSelect(E) {
       return { p: { dx: st.cur.dx + ddx, dy: st.cur.dy + ddy, bw: w, bh: h }, nb: { x: b.x + ddx, y: b.y + ddy, w, h } };
     }
     const cs = st.cur?.scale ?? 1, s = clampScale(cs * Math.max(0.05, k0)), k = s / cs, w = b.w * k, h = b.h * k;
-    const nb = { x: corner[1] === 'r' ? fx : fx - w, y: corner[0] === 'b' ? fy : fy - h, w, h };
+    const nb = fromCenter ? { x: cx - w / 2, y: cy - h / 2, w, h } : { x: corner[1] === 'r' ? fx : fx - w, y: corner[0] === 'b' ? fy : fy - h, w, h };
     const ox = st.anchor.ox, oy = st.anchor.oy, O = { x: ox * st.W, y: oy * st.H };
     return { p: { dx: (nb.x - O.x - (st.base.x - O.x) * s) / st.W, dy: (nb.y - O.y - (st.base.y - O.y) * s) / st.H, scale: s, ox, oy }, nb };
   }
@@ -257,7 +267,7 @@ export function createElementSelect(E) {
       const st = { ...xform(a, it), spec: E.specOf(a) };
       const corner = e.target.dataset?.c ?? null, z = E.zoom() * ds, x0 = e.clientX, y0 = e.clientY;
       if (corner && st.mode === 'text') { st.posLock = textPosLocked(st.spec); st.minH = naturalH(it.el) ?? 1; }
-      const isLine = it.line != null;   // 12-07 줄(상세 한 줄)은 모양만 — 옮기기·크기는 그 줄이 든 요소째로
+      const isLine = it.line != null || (!!corner && it.part != null);   // 조각(라벨·내용)도 크기는 상세째로   // 12-07 줄(상세 한 줄)은 모양만 — 옮기기·크기는 그 줄이 든 요소째로
       const locked = isLine || (!corner && it.kind === 'text' && textPosLocked(E.specOf(a)));   // 위치 고정 규격 글자 — 끌어도 안 움직이고 안내만(모서리 = 크기는 크기 잠금이 따로)
       let last = null, movedAny = false, dragged = false, told = false;
       try { btn.setPointerCapture(e.pointerId); } catch {}
@@ -269,7 +279,7 @@ export function createElementSelect(E) {
         if (locked) { if (!told) { told = true; if (isLine) E.lineNote?.(); else E.posLockNote?.(); } return; }
         movedAny = true;
         if (corner) {
-          const q = resized(a, it, st, corner, dX, dY); last = q;
+          const q = resized(a, it, st, corner, dX, dY, ev.altKey); last = q;
           if (st.mode === 'text') { place(btn, q.nb, ds); E.live(a, previewOf(a, it, st, q)); return; }
           place(btn, q.nb, ds); btn.classList.toggle('oob', !!checkBad(it, st, q.nb, q.p)); E.live(a, previewOf(a, it, st, q));
         } else {

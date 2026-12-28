@@ -91,8 +91,9 @@ export function createAgentChat(deps) {
     let planSay = '', cancelled = false;
     try {
       let plan;
-      const clear = role && (r.scope === 'all' || cur?.a);
-      if (clear) plan = [{ targets: r.scope === 'all' ? 'all' : [cur.a], role, action: r.action, instr: r.instr, text: r.text, elId: !r.role && cur?.elId ? cur.elId : null }];
+      const clear = !r.needPlan && role && (r.scope === 'all' || cur?.a);
+      if (r.action === 'swap') plan = [{ targets: 'all', role: null, action: 'swap', from: r.from, text: r.text, instr: r.instr }];   // 12-28 문구 일부 바꾸기 = 그 글이 있는 모든 소재
+      else if (clear) plan = [{ targets: r.scope === 'all' ? 'all' : [cur.a], role, action: r.action, instr: r.instr, text: r.text, elId: !r.role && cur?.elId ? cur.elId : null }];
       else {
         const h = await deps.health?.();
         if (!h?.server || !h?.agentPlan) { out.fails.push(role ? '먼저 캔버스에서 고칠 소재를 골라 주세요.' : '어느 요소를 고칠까요? 캔버스에서 글자나 그림을 고르거나 「메인 문구 …」처럼 말해 주세요. (Claude 가 연결된 로컬 앱이면 알아서 판단해요)'); plan = []; }
@@ -128,16 +129,19 @@ export function createAgentChat(deps) {
 
   // 단계 하나 — { targets: 'all'|[소재], role, action, instr, text, elId? } → { done, steps, line, metas, fail, cancelled }
   async function runStep(st, { signal, setMsg }) {
+    if (st.action === 'swap') return swapStep(st);
     const arts = st.targets === 'all' ? deps.arts().filter(a => pickElement(deps.ids(a), st.role)) : st.targets;
     const idOf = a => st.elId && deps.current()?.a === a ? st.elId : pickElement(deps.ids(a), st.role);
     const name = elementName(st.role);
     if (!arts.length) return { fail: `${josa(name, '이가')} 있는 소재를 찾지 못했어요` };
     const where = arts.length > 1 ? `소재 ${arts.length}개의` : `${deps.label(arts[0])}의`;
     if (st.action === 'replace') {
-      const a = arts[0], id = idOf(a); if (!id) return { fail: `이 소재에는 ${josa(name, '이가')} 없어요` };
-      const ok = deps.replaceText(a, id, st.text);
-      return ok ? { done: true, steps: 1, touched: [{ key: deps.keyOf(a), id }], line: `${deps.label(a)}의 ${josa(elementName(id), '을를')} 「${st.text}」${/[가-힣]$/.test(st.text) ? josa(st.text, '으로로').slice(st.text.length) : '(으)로'} 바꿨어요.`, metas: arts.length > 1 ? ['글자 내용은 소재 하나만 바꿔요'] : [] }
-        : { fail: `${josa(elementName(id), '은는')} 대화로 글자를 바꿀 수 없어요 — 왼쪽 매체 패널에서 고쳐 주세요` };
+      // 12-28 노션 「에이전트 오류」(문구 수정이 소재 하나에만) — 대상 소재 모두에 같은 문구를 넣는다
+      const ro = s => `「${s}」${/[가-힣]$/.test(s) ? josa(s, '으로로').slice(s.length) : '(으)로'}`;
+      let n = 0, lastId = null; const touched = [];
+      for (const a of arts) { const id = idOf(a); if (!id) continue; if (deps.replaceText(a, id, st.text)) { n++; lastId = id; touched.push({ key: deps.keyOf(a), id }); } }
+      if (!n) { const id = idOf(arts[0]); return { fail: id ? `${josa(elementName(id), '은는')} 대화로 글자를 바꿀 수 없어요 — 왼쪽 매체 패널에서 고쳐 주세요` : `이 소재에는 ${josa(name, '이가')} 없어요` }; }
+      return { done: true, steps: n, touched, line: `${n > 1 ? `소재 ${n}개의` : `${deps.label(arts.find(a => touched[0].key === deps.keyOf(a)))}의`} ${josa(elementName(lastId), '을를')} ${ro(st.text)} 바꿨어요.` };
     }
     if (st.action === 'omit') {
       let n = 0; const touched = []; for (const a of arts) { const id = idOf(a); if (id && deps.omit(a, id)) { n++; touched.push({ key: deps.keyOf(a), id: null }); } }   // 뺀 요소는 상자가 없어 소재 전체를 표시
@@ -164,6 +168,24 @@ export function createAgentChat(deps) {
     if (!done) return { fail: blocked ? `그대로 뒀어요 — ${blocked}. 다른 줄을 줄이거나(「상세 조금 작게」) 덜 키워 볼까요?` : `${arts.length > 1 ? '' : `${deps.label(arts[0])} — `}${firstFail?.msg ?? '바꿀 게 없어요'}` };
     return { done: true, steps, touched, line: `${done > 1 || arts.length > 1 ? `소재 ${done}개의` : `${deps.label(arts[0])}의`} ${josa(name, '을를')} 고쳤어요 (${st.instr}).`,
       metas: [okFirst?.msg, moved ? `겹치지 않게 ${moved.join('·')}을(를) 아래로 옮겼어요` : '', blocked && arts.length > 1 ? '겹침 때문에 일부는 되돌렸어요' : '', skipped ? `규정 등으로 못 바꾼 소재 ${skipped}개는 그대로예요` : '', stoppedAi ? 'AI 수정은 소재 하나씩 해요 — 나머지는 그대로예요' : ''].filter(Boolean) };
+  }
+
+  // 12-28 문구 일부 바꾸기 — 「from」이 들어 있는 글자 요소마다 그 부분만 바꾼다(고른 것과 상관없이 모든 소재). 모양은 건드리지 않는다
+  //   「2025년도」처럼 말했는데 소재엔 「2025년」만 있으면 끝의 「도」를 떼고 다시 찾는다
+  function swapStep(st) {
+    const arts = st.targets === 'all' || !st.targets ? deps.arts() : st.targets;
+    const tries = [[st.from, st.text]];
+    if (/도$/.test(st.from)) tries.push([st.from.slice(0, -1), st.text.replace(/도(?=\s|$)/, '')]);
+    for (const [from, to] of tries) {
+      let n = 0; const touched = [], arts1 = new Set();
+      for (const a of arts) for (const e of deps.elements(a)) {
+        if (!e.text || !e.text.includes(from) || String(e.id).includes(':') || /~\d/.test(String(e.id))) continue;   // 조각·줄은 건너뛴다(부모 요소에서 바꾼다)
+        if (st.role && String(e.id).split('#')[0] !== st.role) continue;
+        if (deps.replaceText(a, e.id, e.text.split(from).join(to))) { n++; arts1.add(a); touched.push({ key: deps.keyOf(a), id: e.id }); }
+      }
+      if (n) return { done: true, steps: n, touched, line: `「${from}」${josa(from, '을를').slice(from.length)} 「${to}」${/[가-힣]$/.test(to) ? josa(to, '으로로').slice(to.length) : '(으)로'} 바꿨어요 — 소재 ${arts1.size}개 · 글자 ${n}곳.` };
+    }
+    return { fail: `「${st.from}」${josa(st.from, '이가').slice(st.from.length)} 들어 있는 글자를 찾지 못했어요` };
   }
 
   // ── 이벤트 ──

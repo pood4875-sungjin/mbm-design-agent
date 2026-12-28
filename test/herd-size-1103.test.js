@@ -52,7 +52,8 @@ test('가로형 떼 누끼는 시안 틀에서 글자 아래 높이를 다 쓴�
     for (const f of familiesFor(specs[id], herd)) {
       const html = renderArtifact(id, ctx, { ...style, ...familyStyle(f) }, {}); if (!html) continue;
       const tr = JSON.parse(html.match(/data-trace="([^"]*)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
-      const m = (html.match(/<div data-object="1"[^>]*>/)?.[0] ?? '').match(/\) (-?\d+)px (-?\d+)px\/(\d+)px (\d+)px no-repeat/); if (!m) continue;
+      // 12-10: 누끼 층은 그림 크기 상자(left·top·width·height)로 그린다 — 옮기기·크기 조절이 되게(core/renderers/ad-template.js)
+      const m = (html.match(/<div data-object="1"[^>]*>/)?.[0] ?? '').match(/left:(-?\d+)px;top:(-?\d+)px;width:(\d+)px;height:(\d+)px;background:url\('[^']*'\) 0px 0px\/100% 100% no-repeat/); if (!m) continue;
       const [x, y, w, h] = m.slice(1).map(Number); drawn++;
       assert.ok(w <= W * 1.12 + 1 && x >= -W * 0.12 - 1 && x + w <= W * 1.12 + 1, `${id} ${f.id}: 블리드 12% 초과 ${x},${w}`);
       assert.ok(y + h <= H + 1, `${id} ${f.id}: 떼는 아래를 자르지 않는다`);

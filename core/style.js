@@ -69,6 +69,7 @@ export function normalizeStyle(input = {}) {
     ...(normKvFade(input.kvFade) ? { kvFade: normKvFade(input.kvFade) } : {}),
     // 12-02 노션 NAPDSP 「320x50·320x100 유형 3가지」: 틀 유형(mold.types 의 id — A·B·C). 소재별 개별값으로 쓴다. 없으면 키를 두지 않는다
     ...(/^[A-Z]$/.test(String(input.moldType ?? '')) ? { moldType: input.moldType } : {}),
+    ...(input.detailParts === true ? { detailParts: true } : {}),   // 12-10 상세 라벨·값 따로 고르기 — 화면(app)이 켜면 렌더러가 data-part 조각 표시를 단다
     // 오브젝트 누끼(선택) — 투명 PNG 필수 자리·상자 자리에만 쓰는 두 번째 그림. 키비주얼은 배경 노릇을 그대로 한다(2026-10-06)
     object: input.object ?? null,
     objectMeta: input.objectMeta ?? null,

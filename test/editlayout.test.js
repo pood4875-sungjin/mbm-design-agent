@@ -185,9 +185,10 @@ test('autoLabel: 인스펙터 「자동: …」 문구', () => {
   assert.equal(autoLabel('scrim', { scrim: null }), '없음');
 });
 
-test('가이드 검수: core/guidecheck.js 와 scripts/guide-rules.mjs 는 같은 판정(같은 객체), 규칙 67(10-14 가이드 배치 place.* 5 + 10-28 틀 실측 mold.* 18) + 사람 8', () => {
+test('가이드 검수: core/guidecheck.js 와 scripts/guide-rules.mjs 는 같은 판정(같은 객체), 규칙 68(10-14 가이드 배치 place.* 5 + 12-10 위아래 균형 place.vBalance 1 + 10-28 틀 실측 mold.* 18) + 사람 8', () => {
   assert.equal(GR.RULES, GC.RULES); assert.equal(GR.evaluate, GC.evaluate); assert.equal(GR.HUMAN_RULES, GC.HUMAN_RULES);
-  assert.equal(GC.RULES.length, 67); assert.equal(GC.MOLD_RULES.length, 18); assert.equal(GC.HUMAN_RULES.length, 8);
+  assert.equal(GC.RULES.length, 70);   // 12-10 +2: mold.thumbOnly(리멤버 공고 상세 썸네일형만) · text.boxOverflow(글상자 자동 크기 확인 필요)
+  assert.equal(GC.MOLD_RULES.length, 18); assert.equal(GC.HUMAN_RULES.length, 8);
 });
 
 test('가이드 검수: 생성 파일 rules-data.js 를 입힌 문장 = 디스크 rules.json 을 입힌 문장(앱과 guide-trace 가 같은 말)', () => {

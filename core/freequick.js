@@ -533,6 +533,38 @@ export function stripLogoPlate(html) {
   if (!wraps) return { html: h, removed: 0 };
   return { html: h.slice(0, pm.index) + h.slice(pm.index + pm[0].length), removed: 1 };
 }
+// ── 로고 후광 걷기(12-08 AI 품질 rq6 — 어두운 그림 8안 모두 「왜 로고 이렇게 배경 이상하게 넣음」: 어두운 로고를 띄우려고 로고 뒤에 흰 원형 그라데이션을 깔았다).
+//   로고 상자를 덮는 장식 div(data-* 없음) 중 radial-gradient 첫 색이 불투명(알파 ≥ 0.6)한 것 = 판과 같다 → 지운다. 은은한 색 번짐(알파 < 0.6)은 둔다.
+//   지운 뒤 로고가 묻히면 게이트 자동 고침(fixLogoMono)이 흰/검정 단색으로 바꾼다.
+export function stripLogoGlow(html) {
+  const h = String(html ?? ''); const m = /<img\b[^>]*data-logo="1"[^>]*>/i.exec(h); if (!m) return { html: h, removed: 0 };
+  const ls = styleOf(m[0]); const lx = pxOf(ls, 'left'), ly = pxOf(ls, 'top'), lw = pxOf(ls, 'width'), lh = pxOf(ls, 'height');
+  if ([lx, ly, lw, lh].some(v => v == null)) return { html: h, removed: 0 };
+  const E = edits(h); let removed = 0;
+  for (const d of h.matchAll(/<div\b([^>]*)><\/div>/gi)) {
+    if (/data-(field|object|kv|logo)/i.test(d[1])) continue;
+    const st = styleOf(d[0]); const bg = /radial-gradient\(([^;]*)/i.exec(st); if (!bg) continue;
+    const x = pxOf(st, 'left'), y = pxOf(st, 'top'), w = pxOf(st, 'width'), ht = pxOf(st, 'height'); if ([x, y, w, ht].some(v => v == null)) continue;
+    if (!(x <= lx + 1 && y <= ly + 1 && x + w >= lx + lw - 1 && y + ht >= ly + lh - 1)) continue;
+    const c = /(rgba?\([^)]*\)|#[0-9a-f]{3,8}\b)/i.exec(bg[1]); if (!c) continue;
+    const a = /^rgba\(/i.test(c[1]) ? Number(c[1].replace(/\)$/, '').split(',')[3] ?? 1) : /^#[0-9a-f]{8}$/i.test(c[1]) ? parseInt(c[1].slice(7), 16) / 255 : 1;
+    if (!(a >= 0.6)) continue;
+    E.replace(d.index, d[0], ''); removed++;
+  }
+  // 12-09 rq7: 루트 background 의 radial-gradient 층으로 로고 뒤에 흰 타원을 깔았다(team 970×250) — 중심이 로고 상자 근처이고 첫 색이 불투명한 층을 뺀다
+  { const rm = /^\s*<div\b[^>]*>/i.exec(h); const rst = rm ? styleOf(rm[0]) : ''; const bgv = getDecl(rst, 'background');
+    if (bgv && /radial-gradient/i.test(bgv)) {
+      const layers = []; let dep = 0, cur = ''; for (const ch of bgv) { if (ch === '(') dep++; if (ch === ')') dep--; if (ch === ',' && dep === 0) { layers.push(cur); cur = ''; } else cur += ch; } layers.push(cur);
+      const keep = layers.filter(L => { const r = /^\s*radial-gradient\(([\s\S]*)\)\s*$/i.exec(L); if (!r) return true;
+        const at = /at\s+(-?[\d.]+)px\s+(-?[\d.]+)px/i.exec(r[1]); if (!at) return true; const cx = Number(at[1]), cy = Number(at[2]);
+        const near = cx >= lx - lw * 0.5 && cx <= lx + lw * 1.5 && cy >= ly - lh && cy <= ly + lh * 2; if (!near) return true;
+        const c = /(rgba?\([^)]*\)|#[0-9a-f]{3,8}\b)/i.exec(r[1].replace(/^[^,]*,/, '')); if (!c) return true;
+        const a = /^rgba\(/i.test(c[1]) ? Number(c[1].replace(/\)$/, '').split(',')[3] ?? 1) : /^#[0-9a-f]{8}$/i.test(c[1]) ? parseInt(c[1].slice(7), 16) / 255 : 1;
+        return !(a >= 0.6); });
+      if (keep.length && keep.length < layers.length) { E.replace(rm.index, rm[0], withStyle(rm[0], setDecl(rst, 'background', keep.join(',').trim()))); removed++; }
+    } }
+  return { html: removed ? E.apply() : h, removed };
+}
 // ── 정보 블록 행 당기기(11-20 AI 품질 rq3 — 사용자 「접수기간·모집직무 너무 떨어져 있음」 7건: 프롬프트는 피치 1.7배인데 모델은 2.3배로 둔다).
 //   같은 열(left 같음)에 세로로 쌓인 date·detail·notice 를 위 행 기준 피치 = (줄 수−1)×line-height + 글자 1.7배로 당긴다(AI 하한 0.15em — core/typoaudit AI_TYPO_RULE).
 //   한 행 가로 배치(top 같음)·top 없는 행·자동 줄바꿈(nowrap 아님) 행 아래는 건드리지 않는다. 더 벌어진 경우만 당기고 벌리지는 않는다.
@@ -564,9 +596,27 @@ export function stripInfoBars(html) {
   const rows = [...h.matchAll(/<([a-z0-9]+)\b[^>]*data-field="(date|detail|notice)"[^>]*>/gi)].map(m => ({ index: m.index, tag: m[0], st: styleOf(m[0]) })).map(r => ({ ...r, top: pxOf(r.st, 'top') }));
   const oneRow = rows.length >= 2 && rows.every(r => r.top != null && Math.abs(r.top - rows[0].top) < 6);
   const E = edits(h); let removed = 0;
-  if (!oneRow) for (const r of rows) {
-    if (!/border-left\s*:\s*(?!none|0)/i.test(r.st)) continue;
-    E.replace(r.index, r.tag, withStyle(r.tag, setDecl(setDecl(r.st, 'border-left', null), 'padding-left', null))); removed++;
+  for (const r of rows) {   // 12-09 rq7: 가로 1행 구분선(border-left)도 선이다 — 「뜬금없는 라인」(rq6) · 가로 1행은 간격만 남긴다(padding-left 유지)
+    if (!/border-(left|right)\s*:\s*(?!none|0)/i.test(r.st)) continue;
+    let st = setDecl(setDecl(r.st, 'border-left', null), 'border-right', null); if (!oneRow) st = setDecl(st, 'padding-left', null);
+    E.replace(r.index, r.tag, withStyle(r.tag, st)); removed++;
+  }
+  // 12-09 rq7: 행 안 값 span 에 border-left(라벨 | 값) — 3안이 이렇게 선을 그었다. 선만 지우고 간격(padding)은 둔다
+  for (const f of h.matchAll(/<([a-z0-9]+)\b[^>]*data-field="(?:date|detail|notice)"[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    const inner = f.index + f[0].indexOf('>') + 1;
+    for (const c of f[2].matchAll(/<(span|b|i|em|strong|div)\b[^>]*>/gi)) {
+      const st = styleOf(c[0]); if (!/border-(left|right)\s*:\s*(?!none|0)/i.test(st)) continue;
+      E.replace(inner + c.index, c[0], withStyle(c[0], setDecl(setDecl(st, 'border-left', null), 'border-right', null))); removed++;
+    }
+  }
+  // 12-08 rq6: 행 안에 빈 인라인 막대(<i style="display:inline-block;width:2px;height:12px;background:…"></i>)로 세로 줄을 그린 안 — 「앞에 라인 둔 거 이상함」
+  for (const f of h.matchAll(/<([a-z0-9]+)\b[^>]*data-field="(?:date|detail|notice)"[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    const inner = f.index + f[0].indexOf('>') + 1;
+    for (const b of f[2].matchAll(/<(i|span|b|em)\b[^>]*><\/\1>/gi)) {
+      const st = styleOf(b[0]); if (!/background/i.test(st)) continue;
+      const w = pxOf(st, 'width'), ht = pxOf(st, 'height');
+      if (w != null && ht != null && w <= 4 && ht >= 8) { E.replace(inner + b.index, b[0], ''); removed++; }
+    }
   }
   for (const m of h.matchAll(/<div\b([^>]*)><\/div>/gi)) {
     if (/data-(field|object|kv|logo)/i.test(m[1])) continue;

@@ -416,6 +416,10 @@ export function withAiShapes(html, style, spec) {
   const divs = S.map((sh, i) => `<div data-ai-shape="${i}" aria-hidden="true" style="position:absolute;left:${r1(sh.x * W)}px;top:${r1(sh.y * H)}px;width:${r1(sh.w * W)}px;height:${r1(sh.h * H)}px;background:${sh.color};opacity:${sh.opacity};border-radius:${sh.kind === 'rect' ? '0' : sh.kind === 'pill' ? '9999px' : '50%'};${sh.blur ? `filter:blur(${r1(sh.blur * m)}px);` : ''}pointer-events:none"></div>`).join('');
   return html.replace(/(<div data-ad="1"[^>]*>)/, `$1${divs}`);
 }
+// 12-10 노션 「[공통] 상세문구 라벨과 내용 분리 편집」(s8_label.png 3번 라벨 · 4번 내용): 상세 행의 라벨·값 조각 표시 — data-field 가 아니라 data-part 라서
+//   실측(guidemeasure·adcheck — [data-field] 하나 = 글자 요소 하나)은 그대로다. data-row = 상세 안 행 번호(0부터), data-row-label = 입력 행 이름(접수기간·모집직무·추가 행 라벨 — 화면이 입력 칸과 잇는 열쇠).
+//   요소 id 는 core/elementedit.js partId: detail:label:0 · detail:value:0 (상세가 여럿이면 detail#1:label:0)
+export const detailPartAttr = (kind, i, d) => ` data-part="${kind}" data-row="${i}" data-row-label="${esc(String(d?.label ?? ''))}"`;
 // 규격 모양에 맞는 키비주얼 고르기(N4): 가로로 긴 지면(폭/높이 ≥ 1.6)은 가로형, 세로로 긴 지면(≤ .8)은 세로형, 없으면 기본. 그림 바꿈과 함께 AI 조각은 쓰지 않는다(다른 그림의 판단이라)
 export function pickKvVariant(style, spec) {
   const V = style?.kvVariants; if (!V || !(spec?.w > 0 && spec?.h > 0)) return style;
@@ -430,7 +434,12 @@ export function pickKvVariant(style, spec) {
 //   texts 는 Claude 가 그 캠페인에 쓴 글자(같은 캠페인에선 그대로), 다른 캠페인의 「내 자유 시안」은 texts 가 없어 문구 사다리 첫 값으로 채운다
 export function freeTextsOf(ctx) {
   const L = copyLadder(ctx), first = k => L[k]?.[0] ?? '';
-  return { main: first('main'), sub: first('sub'), date: first('date'), notice: first('notice'), detail: (L.details ?? []).map(d => `${d.label} ${d.value}`).join(' · ') };
+  // 12-10 사용자 「내용도 지금 중복인데 … 라벨이 있을거면 둘다 있던지」(GS 인스타 1080): 상세 줄에 일정 행(접수기간 = date 와 같은 값)이 또 들어가 날짜 두 번 + date 만 라벨 없음.
+  //   일정 행은 date 한 곳에만(라벨 붙여), 상세는 나머지 행 — 정보 줄 라벨을 모두 같은 모양으로
+  const date = first('date'), dets = L.details ?? [], same = d => !!date && (String(d.value).includes(date) || date.includes(String(d.value)));
+  const dl = dets.find(same), rest = dets.filter(d => !same(d));
+  const main = first('main'), sub0 = first('sub'), sub = sub0 && main.replace(/\s+/g, '').includes(sub0.replace(/\s+/g, '')) ? '' : sub0;   // 회사명이 메인에 있으면 서브로 또 쓰지 않는다
+  return { main, sub, date: date && dl?.label && rest.length ? `${dl.label} ${date}` : date, notice: first('notice'), detail: rest.map(d => `${d.label} ${d.value}`).join(' · ') };
 }
 export function renderAd(ctx, style, spec) {
   if (style?.free?.tpl) {
@@ -440,7 +449,29 @@ export function renderAd(ctx, style, spec) {
   }
   style = applyLogoKv(style, spec);   // 11-17 노션 N2: 비즈보드에서 「이미지 대신 로고 사용」을 켜면 그림 계열을 걷고 로고가 그림 칸에(흰 로고 썸네일형 · 그 밖 오브젝트형)
   style = pickKvVariant(style, spec);
-  return withKvFade(withBgImage(withAiShapes(renderAdInner(ctx, style, spec), style, spec), style, spec), style);
+  return autoTextBoxes(withKvFade(withBgImage(withAiShapes(renderAdInner(ctx, style, spec), style, spec), style, spec), style), spec);
+}
+// 12-10 노션 「[공통] 텍스트 박스 자동 크기」(추가요청 12.09): 크기가 정해진 매체 가이드 소재(잠긴 틀 — 자소설·리멤버·카카오·NAP 등 공식 템플릿)가 아니면
+//   글상자가 글을 자르지 않는다 — 줄 수 상한(max-height·line-clamp)·넘침 숨김·말줄임(…)을 풀어 글 높이만큼 늘어나고(적은 Enter 그대로), 한 줄로 두던 글(날짜·알약)은
+//   소재 폭까지만 늘고 넘으면 줄바꿈. 다른 요소와 겹치거나 소재 밖으로 나가면 그대로 보이고 검수(core/guidecheck.js text.boxOverflow)가 「확인 필요」로 잡는다.
+//   고정 가이드 소재는 예전 그대로(박스 고정 · 넘친 글자만 생략). 루트에 data-text-box="auto"|"fixed" — 화면(app/elselect.js)이 글상자 모드를 읽는 자리
+export const fixedTextGuide = spec => { const m = spec?.rules?.safeArea?.measuredFromTemplate?.mold; if (!m) return false; const mr = spec.mediumRules ?? {}; return !!(mr.fonts?.required || spec.rules?.fonts?.required || CANON.lockedMedia.includes(spec.medium) || CANON.lockedMedia.some(x => String(spec.id ?? '').startsWith(x + '-'))); };
+// 기존 선언은 그대로 두고 뒤에 덮어쓴다(같은 속성은 뒤가 이긴다) — 그림이 안 넘칠 땐 예전과 같고, 줄 상한 값(-webkit-line-clamp:N · max-height)은 기록(검사·테스트)으로 남는다
+const UNCLIP_CSS = 'max-height:none;-webkit-line-clamp:unset;overflow:visible;text-overflow:clip';
+export function autoTextBoxes(html, spec) {
+  if (!html || typeof html !== 'string') return html;
+  const fixed = fixedTextGuide(spec);
+  let out = html.replace(/(<div data-ad="1"[^>]*?)(\s*\/?>)/, (m, a, b) => `${a} data-text-box="${fixed ? 'fixed' : 'auto'}"${b}`);
+  if (fixed) return out;
+  const W = spec?.w ?? null;
+  return out.replace(/<(div|span)\sdata-field="([^"]+)"([^>]*?)\sstyle="([^"]*)"/g, (m, tag, role, mid, css) => {
+    if (role === 'cta' || /data-chip="1"/.test(mid)) return m;
+    const clip = /(^|;)\s*(max-height|-webkit-line-clamp|overflow|text-overflow)\s*:/.test(css), one = /(^|;)\s*white-space\s*:\s*nowrap/.test(css);
+    if (!clip && !one) return m;
+    // 한 줄 글(nowrap): 칸(max-width:100%) 대신 소재 폭까지 늘고, 넘는 줄만 줄바꿈
+    const c = `${css.replace(/;\s*$/, '')};${clip ? UNCLIP_CSS : ''}${one && W ? `${clip ? ';' : ''}white-space:normal;width:max-content;max-width:${W}px` : ''}`.replace(/;;+/g, ';');
+    return `<${tag} data-field="${role}"${mid} style="${c}" data-autosize="1"`;
+  });
 }
 // 11-25 노션 「[공통] 이미지 그라데이션 조정 기능 추가」: 키비주얼(data-object) 가장자리 녹임 마스크의 길이를 변마다 사용자 %로 —
 //   50 = 규칙이 정한 그대로, 0 = 그 변 녹임 없음(그림 원형), 100 = 두 배(칸 끝까지 상한). 마스크 그라데이션의 정지점 %를 그 배율로 늘이고 줄인다.
@@ -639,7 +670,7 @@ function aiBoxRender(ctx, style, spec) {
   const dbg = typeof process !== 'undefined' && process.env?.AI_BOX_DEBUG ? [] : null;
   // 부분 판정(핵심 상자 모드): 얼굴(40% 넉넉히)·보존 요소 하나하나가 통째로 보이거나 통째로 빠져야 하고, 하나 이상 보여야 하며, 보이는 것만 글자와 안 겹치면 된다 — 「왼쪽 사람은 빼고 오른쪽 사람을 크게」
   const clamp01 = b => { const x0 = Math.max(0, b.x), y0 = Math.max(0, b.y), x1 = Math.min(1, b.x + b.w), y1 = Math.min(1, b.y + b.h); return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) }; };   // 그림 밖으로 나간 몫은 버린다 — 머리가 그림 위 끝에 붙으면 넉넉한 상자가 영영 100% 안 보였다
-  // 얼굴은 위로 얼굴 높이 60%(머리카락·정수리 — 10-22 동서식품 카카오 정수리 잘림), face 표시는 정수리 검사용
+  // 얼굴은 위로 얼굴 높이 60%(머리카락·정수리 — 10-22 식품 케이스 카카오 정수리 잘림), face 표시는 정수리 검사용
   const parts = core ? [...(AIm.faces ?? []).map(b => { const e = Math.max(b.w, b.h) * 0.4; return { ...clamp01({ x: b.x - e, y: b.y - b.h * 0.6, w: b.w + 2 * e, h: b.h * 1.6 + e }), face: true, raw: clamp01(b) }; }), ...(AIm.keep ?? []).map(k => { const c = clamp01(k); return { ...c, person: (AIm.faces ?? []).some(f => { const fx = f.x + f.w / 2, fy = f.y + f.h / 2; return fx >= c.x && fx <= c.x + c.w && fy >= c.y && fy <= c.y + c.h; }) }; })].filter(b => b.w > 0 && b.h > 0) : [];
   const hasFace = parts.some(q => q.face);
   const judgeParts = (html, tag) => {
@@ -662,7 +693,7 @@ function aiBoxRender(ctx, style, spec) {
         if (rr > 0.05 && rr < 0.95) { dbg?.push(`${tag}: 핵심 걸침 ${Math.round(rr * 100)}%`); return null; }
         if (rr >= 0.95) {
           if (q.face) faceShown++;
-          if (q.face && P.y < o.clip.y - 1) { dbg?.push(`${tag}: 정수리 잘림`); return null; }   // 얼굴은 위쪽(정수리) 변이 보여야 — 10-22 동서식품 카카오
+          if (q.face && P.y < o.clip.y - 1) { dbg?.push(`${tag}: 정수리 잘림`); return null; }   // 얼굴은 위쪽(정수리) 변이 보여야 — 10-22 식품 케이스 카카오
           shown++; area += v;
           for (const row of rows) { const ra = row.w * row.h; if (ra > 0 && inter(row, P) / ra > thr) { dbg?.push(`${tag}: 핵심이 글자와 겹침`); return null; } }
           if (logoR && logoR.w > 0) lh = Math.max(lh, inter(P, logoR) / (logoR.w * logoR.h));
@@ -705,7 +736,7 @@ function aiBoxRender(ctx, style, spec) {
   let best = null;
   // 보여 줄 위치 후보 — 기본(핵심·주인공 가운데) + 얼굴·보존 요소마다 + 네 끝 맞춤. 확대 1 · 1.3(사진·배경 그림만)
   const ats = [null, ...parts.map(q => ({ x: Math.min(1, Math.max(0, q.x + q.w / 2)), y: Math.min(1, Math.max(0, q.y + q.h / 2)) })), { x: 0, y: 0.5 }, { x: 1, y: 0.5 }, { x: 0.5, y: 0 }, { x: 0.5, y: 1 }];
-  const zooms = transparent ? [1, 1.5, 2] : [1, 1.3];   // 누끼도 확대(허리에서 끊고 크게 — 10-22 루프 r2 동서식품 전신이 작게). 끊기는 쪽은 지면 가장자리여야(아래 judge)
+  const zooms = transparent ? [1, 1.5, 2] : [1, 1.3];   // 누끼도 확대(허리에서 끊고 크게 — 10-22 루프 r2 식품 케이스 전신이 작게). 끊기는 쪽은 지면 가장자리여야(아래 judge)
   // 경계 맞춤 위치(10-23 r10 팀 사진: 얼굴 높이가 제각각이면 가운데 맞춤 몇 개로는 위 얼굴이 늘 반쯤 걸려 아래 띠 후보가 전부 탈락) —
   //   상자·배율마다 그림이 남는 축에서, 창의 한 끝이 얼굴(머리 여백 포함)·보존 요소 바로 바깥에 오도록 배경 위치를 계산한다(넣는 쪽·빼는 쪽 둘 다)
   const edgeAts = (bx, z) => { if (transparent || !parts.length) return []; const k0 = Math.max(bx.w / IW, bx.h / IH) * z, rx = bx.w / (IW * k0), ry = bx.h / (IH * k0), out = [];
@@ -1131,16 +1162,16 @@ function cutFade(html, style, spec, tr = null) {
   return hit ? out.replace('&quot;rules&quot;:[', '&quot;rules&quot;:[&quot;cutFade&quot;,') : out;
 }
 
-// 서 있는 인물·캐릭터 누끼(전신 — 그림 비율 < CANON bust.maxAr)는 상반신으로(10-14 t1014 동서식품 인물 누끼 디자이너 9/9 머리~허리 · 바이오노트 개 누끼 인스타 V1 머리~가슴).
+// 서 있는 인물·캐릭터 누끼(전신 — 그림 비율 < CANON bust.maxAr)는 상반신으로(10-14 t1014 식품 케이스 인물 누끼 디자이너 9/9 머리~허리 · 바이오노트 개 누끼 인스타 V1 머리~가슴).
 //   상자에 통째로 맞추면(contain) 키에 맞춰 작아져 얼굴이 점만 해진다. 배치는 「위 vis 몫만 있는 그림」으로 잡고(비율·주인공 상자·행 프로필을 그 몫으로),
 //   그린 뒤 그림 상자마다 머리를 위(숨 top)에 붙이고 아래는 상자 밖으로 흘린다. 원본 확대 상한(CANON maxUpscale)은 그대로
 function bustOf(style, spec) {
   const B = CANON.bust; const m = style?.kvMeta;
   if (!B || !style?.keyVisual || !m?.field || objectNeedOf(spec.rules ?? {}, m.field ?? null)) return null;
-  if (style.aiKvBox) return null;   // AI 그림 상자는 확대·위치로 상반신을 직접 정한다 — 상반신 자르기가 측정값을 바꾸면 AI 얼굴 좌표와 어긋나 얼굴이 잘렸다(10-22 동서식품 카카오)
+  if (style.aiKvBox) return null;   // AI 그림 상자는 확대·위치로 상반신을 직접 정한다 — 상반신 자르기가 측정값을 바꾸면 AI 얼굴 좌표와 어긋나 얼굴이 잘렸다(10-22 식품 케이스 카카오)
   const t = kvTypeOf(m), ar = m.ar;
   if (!t || t.id !== 'cutout' || !t.flags.character || t.flags.group || !(ar > 0) || ar >= B.maxAr) return null;
-  if (spec.w / spec.h < (B.minCanvasAr ?? 0)) return null;   // 세로로 긴 지면(300×1050·스토리·세로 띠·320×480 — 폭/높이 < 0.7)은 전신이 자리를 채운다. 상반신이면 빈 띠(10-14 desk-03-cut·hdot-speaker-b 300×1050, 동서식품 NAP 320×480 29%)
+  if (spec.w / spec.h < (B.minCanvasAr ?? 0)) return null;   // 세로로 긴 지면(300×1050·스토리·세로 띠·320×480 — 폭/높이 < 0.7)은 전신이 자리를 채운다. 상반신이면 빈 띠(10-14 desk-03-cut·hdot-speaker-b 300×1050, 식품 케이스 NAP 320×480 29%)
   const v = B.vis, f = m.field, fo = f.focus;
   const focus = fo ? (() => { const top = Math.max(0, fo.y - fo.h / 2), bot = Math.min(v, fo.y + fo.h / 2); return { ...fo, y: Math.round((top + bot) / 2 / v * 100) / 100, h: Math.round((bot - top) / v * 100) / 100 }; })() : fo;
   const rows = f.rows?.length ? f.rows.slice(0, Math.max(1, Math.round(f.rows.length * v))) : f.rows;
@@ -1178,6 +1209,10 @@ function renderAdBase(ctx, style, spec) {
   const { w, h } = spec;
   // 가이드 대조표용 추적(10-12 scripts/guide-trace.mjs): 이 렌더가 내린 결정을 루트 data-trace(JSON)에 적는다 — 그림엔 영향 없음. rules = 걸린 CANON·유형 규칙 이름
   const TR = { v: 1, rules: [] }; LAST_TR = TR;
+  // 12-10 상세 라벨·값 조각 표시(data-part)는 켤 때만(style.detailParts — 화면이 조각을 고를 때). 기본 그림 바이트는 그대로. 틀이 칩 라벨(chipLabel)을 정한 규격은 늘 단다
+  const partsOn = style?.detailParts === true;
+  const PAx = (k, i, d, on = partsOn) => on ? detailPartAttr(k, i, d) : '';
+  const PVx = (i, d, inner, on = partsOn) => on ? `<span${detailPartAttr('value', i, d)}>${inner}</span>` : inner;
   // 편집(10-14 core/editlayout.js) — 프리셋·직접 수정이 하나도 없으면 null 이고 아래 모든 분기가 꺼진다(기본 그림 바이트 동일)
   const ED = editOf(style);
   // 겹침 교정 사다리(10-19 overlapFix, renderAd 가 재렌더 때 넘기는 내부 힌트 — 저장 안 함): textK 글자 배율 · wrap 메인 두 줄 · kvK 키비주얼 배율(편집 「키비주얼 크기」와 같은 자리)
@@ -1293,11 +1328,29 @@ function renderAdBase(ctx, style, spec) {
   const mold0 = (tpl0?.mold?.sideSwap && ED?.kvPlace === 'left') ? swapMoldSide(tpl0.mold, w / (tScale || 1)) : (tpl0?.mold ?? null);
   if (mold0 && mold0 !== tpl0?.mold) fired('templateMold.sideSwap');
   // 12-02 노션 NAPDSP 「320x50·320x100 유형 3가지」: 틀이 유형(mold.types)을 두면 고른 유형(style.moldType, 소재별 개별값)의 행·로고 칸으로. 없으면 첫 유형(= mold.rows)
-  const moldTypePick = mold0?.types?.length ? (mold0.types.find(t => t.id === style.moldType) ?? null) : null;
-  const mold = moldTypePick ? { ...mold0, rows: moldTypePick.rows, logo: moldTypePick.logo ?? undefined, ...(moldTypePick.image ? { image: moldTypePick.image } : {}) } : mold0;
-  if (moldTypePick) { fired('templateMold.type'); }
+  // 12-10 노션 「[NAPDSP] 새 가이드라인 기본값」: 틀이 typeAuto 면 고른 유형이 없을 때 메인 줄 수로 유형을 고른다(띠배너 1줄·2줄 · 전면배너 2줄·3줄) —
+  //   메인 글감(적은 줄바꿈 + 유형 칸 폭에서 접히는 줄)이 들어가는 가장 적은 줄 수 유형, 다 넘치면 가장 많은 줄 유형
+  const moldTypeAuto = (mold0?.types?.length && mold0.typeAuto && !mold0.types.some(t => t.id === style.moldType)) ? (() => {
+    // 12-28 노션 「[에브리타임] 레이아웃 선택」: typeAuto 'detail' 이면 첫 유형의 묶음(group — 그라데이션형)에서 상세 문구(detailRole 줄의 글감)가 있으면 세줄형(detail: true), 없으면 두줄형
+    if (mold0.typeAuto === 'detail') {
+      // 묶음: 첫 유형(그라데이션형). 바탕 있는 그림(사진·일러스트, 질감 제외)은 투명 배경 규격에서 그라데이션형 칸에 못 들어가므로(아래 hasKv) 썸네일 칸 유형(over.thumbOnly)이 있으면 그 묶음
+      const opaqueKv = !!style.keyVisual && (style.kvMeta?.field?.opaque ?? 1) >= 0.5 && (style.kvMeta?.field?.kind ?? null) !== 'texture' && !style.logoKv;
+      const g = (opaqueKv && mold0.types.find(t => t.over?.thumbOnly)?.group) || mold0.types[0].group, om = new Set(String(ctx.core?.omit ?? '').split(',').map(t => t.trim()).filter(Boolean));
+      const has = r => r === 'date' ? !om.has('date') && !!((ladder.date ?? []).some(Boolean) || ctx.core?.deadline) : r === 'detail' ? !om.has('detail') && (ladder.details ?? []).length > 0 : !om.has(r) && (ladder[r] ?? []).some(Boolean);
+      const T = mold0.types.filter(t => t.group === g);
+      const want = T.some(u => u.detail && has(u.detailRole ?? 'detail'));
+      return T.find(t => !!t.detail === want) ?? T[0] ?? null;
+    }
+    const head = String(ctx.core?.headline ?? '').trim() || String(ladder.main?.[0] ?? '').trim(); if (!head) return null;
+    const need = t => { const r = t.rows?.main; if (!r) return 1; const px = r.px * tScale, wd = Math.max(1, (r.w ?? mold0.w ?? w) * tScale); return head.split('\n').reduce((n, ln) => n + Math.max(1, Math.ceil(textWidth(ln.trim()) * px * 1.02 / wd)), 0); };
+    const T = mold0.types.filter(t => t.mainLines).sort((a, b) => a.mainLines - b.mainLines);
+    return T.find(t => need(t) <= t.mainLines) ?? T[T.length - 1] ?? null;
+  })() : null;
+  const moldTypePick = mold0?.types?.length ? (mold0.types.find(t => t.id === style.moldType) ?? moldTypeAuto ?? null) : null;
+  const mold = moldTypePick ? { ...mold0, rows: moldTypePick.rows, logo: moldTypePick.logo ?? undefined, ...(moldTypePick.image ? { image: moldTypePick.image } : {}), ...(moldTypePick.over ?? {}) } : mold0;   // over: 유형별 틀 덮어쓰기(12-28 에브리타임 썸네일형 — kv slot · 공식 칸 · 썸네일 칸만)
+  if (moldTypePick) { fired('templateMold.type'); TR.moldType = { id: moldTypePick.id, name: moldTypePick.name ?? null, auto: moldTypePick === moldTypeAuto && style.moldType !== moldTypePick.id }; if (TR.moldType.auto) fired('templateMold.typeAuto'); }
   // 12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정 — 전체 서브문구 추가」: 틀에 서브 행(note1202)이 있으면 매체 글자 한도에 서브가 없어도 서브 칸을 연다
-  if (mold?.note1202 && mold.rows?.sub && !slots.sub) slots.sub = { lines: mold.rows.sub.lines ?? 1, maxChars: null };
+  if ((mold?.note1202 || mold?.subSlot) && mold.rows?.sub && !slots.sub) slots.sub = { lines: mold.rows.sub.lines ?? 1, maxChars: null };   // subSlot: 12-28 에브리타임 새 가이드(커뮤니티보드·홈 카드 「서브문구」 줄)
   if (mold?.rows) for (const r of ['sub', 'main', 'detail']) { const ln = mold.rows[r]?.lines; if (slots[r] && ln) slots[r] = { ...slots[r], lines: Math.min(slots[r].lines ?? ln, ln) }; }   // 틀의 줄 수가 규정보다 적으면(채용공고 서브 1줄) 틀대로
   if (mold) { if (!mold.rows?.date) delete slots.date; delete slots.label; }   // 틀에는 날짜 줄·라벨 칩이 따로 없다(달력은 마감일 줄이 틀) — 날짜는 상세 첫 항목(「모집일정」)으로(세아제강 28:124·28:333)
   // 틀의 서브는 시즌이 먼저(mold.subPrefer 'season' — 자소설 샘플 4/4 「2026년 하반기」·「2026 상반기」), 시즌이 없으면 기존 사다리(슬로건·회사)
@@ -1463,9 +1516,12 @@ function renderAdBase(ctx, style, spec) {
     return best ? { x: best.x, y: best.y, w: best.w, h: best.h } : null;
   })();
   // 틀 오브젝트형 칸(mold.imageCutout — 리멤버 메인·공고 배너, 11-02 담당자): 누끼 키비주얼이면 썸네일 칸·자유 자리 대신 매체가 정한 오브젝트 영역(844×284 등)에 통째로(contain·가운데·블리드 없음)
-  const moldCutZone = (!!mold?.imageCutout && ((style.kvMeta?.field?.opaque ?? 1) < 0.5 || style.logoKv === 'object') && !kvTypeOf(style.kvMeta)?.flags.frame) ? rect(mold.imageCutout, tScale) : null;   // 11-17 N2: 오브젝트형 로고도 오브젝트 칸(314×300)
+  // 12-10 노션 「[리멤버] 공고 상세 배너 가이드 업데이트」: 썸네일형만 되는 틀(mold.thumbOnly — 공고 상세 상단·사이드)은 누끼·확장 이미지·「전체에 깔기」도 매체 썸네일 칸(mold.image) 안에 — 오브젝트 칸·풀이미지·지면 전체로 가지 않는다
+  const thumbOnly = !!(mold?.thumbOnly && mold.image);
+  if (thumbOnly) { fired('templateMold.thumbOnly'); if (style.kvFullForce || style.kvUse === 'full') { style = { ...style, kvFullForce: false, kvUse: 'auto' }; fired('templateMold.thumbOnly.noFull'); } }
+  const moldCutZone = (!thumbOnly && !!mold?.imageCutout && ((style.kvMeta?.field?.opaque ?? 1) < 0.5 || style.logoKv === 'object') && !kvTypeOf(style.kvMeta)?.flags.frame) ? rect(mold.imageCutout, tScale) : null;   // 11-17 N2: 오브젝트형 로고도 오브젝트 칸(314×300)
   if (moldCutZone) fired('templateMold.cutoutZone');
-  let tImage = moldCutZone ?? (moldFreeKv ? moldFreeRect : rect(mold?.image ?? tpl?.image ?? tpl?.imageMain ?? null, tScale));
+  let tImage = moldCutZone ?? ((moldFreeKv && !thumbOnly) ? moldFreeRect : rect(mold?.image ?? tpl?.image ?? tpl?.imageMain ?? null, tScale));
   // 정렬 프리셋(10-19) — 틀 규격: 글자 칸은 그대로, 그림 칸·로고 칸만 거울(오른쪽: w−x−폭 · 가운데: 가로 가운데). 틀 좌표 데이터는 손대지 않고 렌더 값만(core/alignrule.js alignMoldSlots)
   // 11-09 사용자 기준 「가운데 정렬 안의 키비주얼 — 유형별」: 누끼·오브제는 글자와 함께 가운데(글자 아래 빈 칸에 맞춰, alignMoldSlots cutout),
   //   이미지(사진·바탕 있는 그림)는 칸에 반쪽만 두면 뚝 끊긴다 → 지면 가득(cover) + 글자 쪽 스크림. 애매하면 이미지 쪽
@@ -1491,14 +1547,14 @@ function renderAdBase(ctx, style, spec) {
     const outSafe = r0 && tLogo && r0 !== tLogo && ['top', 'right', 'bottom', 'left'].some(q => typeof sa0[q] === 'number') && (r0.x < (li ?? sa0.left ?? 0) - 2.5 || r0.x + r0.w > w - (li ?? sa0.right ?? 0) + 2.5);
     if (outSafe) { AM.logo = 'keep'; AM.notes.push('logo(옮긴 자리가 안전영역 밖이라 원자리 유지)'); } else tLogo = AM.tLogo;
   }
-  if (TA === 'center' && mold && kvImg0 && !moldCutZone && !spec.flat) { style = { ...style, kvFullForce: true, kvUse: 'full' }; fired('align.centerFull'); if (AM) AM.kv = 'full'; }
+  if (TA === 'center' && mold && kvImg0 && !moldCutZone && !thumbOnly && !spec.flat) { style = { ...style, kvFullForce: true, kvUse: 'full' }; fired('align.centerFull'); if (AM) AM.kv = 'full'; }
   if (style.kvFullForce) tImage = null;   // 규격 비율에 맞춘 확장 이미지 = 풀이미지(pickKvVariant)
   const tText = mold?.x != null ? { x: Math.round(mold.x * tScale), w: Math.round((mold.w ?? (w - mold.x)) * tScale) } : tpl?.textColumn ? { x: Math.round(tpl.textColumn.x * tScale), w: Math.round(tpl.textColumn.w * tScale) } : null;
   const allowLogo = !(rules.logo && rules.logo.count === 0);   // M스탠다드·PC달력배너: 로고 삽입 불가
   // 투명 배경 필수 규격(알바몬 스플래시)에 바탕을 품은 그림을 넣으면 네모가 뜬다 — 누끼만 그린다. 바탕 있는 그림은 이 규격에선 생략(로고·글자만)
   const kvKind = style.kvMeta?.field?.kind ?? null;
   const hasKv = !!style.keyVisual && !spec.flat
-    && !(transparent && (style.kvMeta?.field?.opaque ?? 1) >= 0.5 && !rules.objectBox?.thumbnail)   // 매체가 썸네일 상자를 정한 규격(카카오 썸네일형)은 상자 안에 사진이 들어간다
+    && !(transparent && (style.kvMeta?.field?.opaque ?? 1) >= 0.5 && !rules.objectBox?.thumbnail && !(mold?.thumbOnly && mold.image?.radius != null))   // 매체가 썸네일 상자를 정한 규격(카카오 썸네일형)·틀 유형이 둥근 썸네일 칸(12-28 에브리타임 썸네일형)이면 상자 안에 사진이 들어간다
     && !(rules.objectBox && kvKind === 'texture');                                        // 상자에 그라데이션 조각은 무의미 — 글자만
   // 11-10 밤: 틀이 「그림 못 쓰면 로고를 오브젝트 칸으로」를 정하면(알바몬 스플래시 — 가이드 「오브젝트만 노출·오브젝트 없음 Bad」, 케이스 ② 문구+오브젝트) 로고를 그림 칸 가운데로 내린다
   const moldLogoObj = !!(mold?.logoToImageWhenNoKv && mold.image && !hasKv && tLogo && style.logo);
@@ -1521,7 +1577,7 @@ function renderAdBase(ctx, style, spec) {
   const moldNoSlot = !!(moldFreeKv && !tImage && !moldCutZone && hasKv && !logoOnly && !transparent && (style.kvMeta?.field?.opaque ?? 1) >= 0.5 && style.kvUse !== 'part');
   if (moldNoSlot) fired('templateMold.noSlotFull');
   // 12-02 판정(11-25 「주인공 없는 그림(질감·패턴)을 작은 칸에 담지 않는다 — 정체 모를 사각형」): 틀 매체도 질감은 지면 전체로(그림 칸은 주인공 있는 그림의 자리). 칸이 매체 규정인 것(slotOfficial·자소설)은 그대로
-  const textureFull = hasKv && (!mold || moldNoSlot || (kvKind === 'texture' && !moldCutZone && !mold.slotOfficial && !/^jasoseol-/.test(String(spec.id ?? '')))) && (kvKind === 'texture' || frameFull) && !logoOnly && style.kvUse !== 'part';
+  const textureFull = hasKv && !thumbOnly && (!mold || moldNoSlot || (kvKind === 'texture' && !moldCutZone && !mold.slotOfficial && !/^jasoseol-/.test(String(spec.id ?? '')))) && (kvKind === 'texture' || frameFull) && !logoOnly && style.kvUse !== 'part';
   if (textureFull) { tImage = null; vCenter = true; }
   const hasLogo = !!(style.logo || style.logoLight);
   // 사진 전체형(보드 예시 9/136: 코엑스·원광대병원·호반) — 담당자가 고른 때만. 사진이 지면 전체를 채우고 글자 쪽에서 시작하는 브랜드색 스크림 위에 흰 글자
@@ -2204,12 +2260,14 @@ function renderAdBase(ctx, style, spec) {
   // 태그 쌓기 — 가이드가 칩 문법을 정하지 않은 매체에서 지면이 넉넉하고(S≥420) 상세가 둘 이하면 '알약 라벨 한 줄 + 값 한 줄'(보드 1-884 코엑스 에브리타임 홈 카드).
   // 값이 목록이면 ' ㅣ '로 잇는다("전시/컨벤션 ㅣ 베뉴마케팅 ㅣ DX"). 띠·가로 한 행 흐름·템플릿 칸은 제외
   let stackTags = false;
+  // 12-14 노션 12/10 공통 가이드 「문구 임의 삭제·축약·말줄임 금지」(사용자 「①②③만 고쳐」): 모집직무 「… 등」·짧은 날짜(시작일 빠짐) 대신 상세 글자를 줄여 넣는다. 고정 가이드 매체는 규정대로(예전 그대로)
+  const noCut = !fixedTextGuide(spec);
   if (want.detail) {
     // 메인·서브에 이미 들어 있는 말은 상세로 되풀이하지 않는다("신입/경력" 고용형태는 메인 "신입/경력사원 채용"에 있다 — 보드 예시에 고용형태 줄은 없다)
     const saidIn = v => [copy.main, copy.sub].some(t => String(t ?? '').replace(/\n/g, ' ').includes(String(v)));
     const sqIn = v => [copy.main, copy.sub].some(t => String(t ?? '').replace(/\s+/g, '').includes(String(v).replace(/\s+/g, '')));
     const cands0 = ladder.details.filter(d => !saidIn(d.value) && !(d.dupMain && sqIn(d.value)) && !(want.date && d.label === '접수기간') && !(want.date && sampleText.has(d.value) && d.label === '접수기간'));   // 날짜 줄이 따로 서면(블라인드 4줄) 상세엔 모집직무만
-    stackTags = !guide?.detailLabels && !strip && !(tImage && !cutCorner) && !(useRef && (L.shape === 'wide' || gv?.detailFlow === 'row')) && S >= 420 && cands0.length > 0 && cands0.length <= 3;   // 자소설 템플릿 칸은 제외, 누끼 모서리 상자(합성)는 포함
+    stackTags = !guide?.detailLabels && !strip && !(tImage && !cutCorner) && !(useRef && gv?.detailFlow === 'row') && S >= 420 && cands0.length > 0 && cands0.length <= 3;   // 자소설 템플릿 칸은 제외, 누끼 모서리 상자(합성)는 포함
     const cap = detailSlot.lines ?? guide?.detailRows?.[L.shape] ?? 3;
     // 쌓으면 한도를 넘는데 하나는 들어가면 하나만 쌓는다(코엑스 홈 카드: 상세 2줄에 '모집분야' 하나) — 그때 직무가 먼저. 하나도 못 쌓으면 인라인
     if (stackTags && cands0.length * 2 > cap) {
@@ -2219,7 +2277,7 @@ function renderAdBase(ctx, style, spec) {
       if (cap >= 2) { const head0 = dateFirst ? [...lead('접수기간'), ...lead('모집직무')] : lead('모집직무'); cands0.splice(0, cands0.length, ...head0, ...cands0.filter(d => !head0.includes(d))); }
       else stackTags = false;
     }   // 알약 줄 + 값 줄이 상세 줄 한도를 넘으면 인라인으로(에브리타임 홈 카드 상세 2줄 → 상세 1개만 쌓을 수 있다)   // 구글 템플릿 상세 줄 수: 580 3(+1) · 970 2(+1) · 300×600 5 · 300×1050 7
-    const fit = fs => {
+    const fit = (fs, force = false) => {
       // 매체의 줄당 글자수(자소설 상세 11자)와 실제 칸 폭 중 작은 쪽. 폭 어림은 0.9em/자 — 숫자·괄호가 섞인 줄을 0.98로 세면 한 줄짜리 날짜가 두 줄로 세어지고,
       // 매체 값만 믿으면 이미지 옆 좁은 열(PC팝업 550×400)에서 실제로는 더 많이 접혀 상세 3줄 규정을 넘긴다
       const perLine = Math.min(detailSlot.maxCharsPerLine ?? Infinity, Math.max(6, Math.floor(detailW / (fs * 0.9))));
@@ -2228,7 +2286,7 @@ function renderAdBase(ctx, style, spec) {
       for (const d0 of cands0) {
         // 11-10 밤(새 그림 JEIL × 325): 뱃지 꼴에서 기간 값이 칸보다 길면 「11.12(목) - / 11.25(수) / 18시」로 쪼개졌다 — 한 줄에 드는 짧은 날짜 후보로
         let d = d0;
-        if (stackTags && d0.label === '접수기간' && detailSlot.maxCharsPerLine == null) { const one = v => Math.ceil(textWidth(String(v)) * fs * 1.02 / Math.max(1, detailW)) <= 1; if (!one(d0.value)) { if ((!copy.sub || (core.client && copy.sub === core.client && String(copy.main ?? '').includes(core.client))) && slots.sub && want.sub && !want.date && !mold && !strip) { skipped++; continue; } const alt = (ladder.date ?? []).find(one); if (alt) d = { ...d0, value: alt }; } }   // 밤 23: 서브 자리가 비어 있으면 짧은 「~11/25」 대신 기간을 빼고 서브 자리에 온전한 일정(subAsDate) — 시작일·시각이 사라지지 않게
+        if (stackTags && d0.label === '접수기간' && detailSlot.maxCharsPerLine == null) { const one = v => Math.ceil(textWidth(String(v)) * fs * 1.02 / Math.max(1, detailW)) <= 1; if (!one(d0.value) && !noCut) { if ((!copy.sub || (core.client && copy.sub === core.client && String(copy.main ?? '').includes(core.client))) && slots.sub && want.sub && !want.date && !mold && !strip) { skipped++; continue; } const alt = (ladder.date ?? []).find(one); if (alt) d = { ...d0, value: alt }; } }   // 밤 23: 서브 자리가 비어 있으면 짧은 「~11/25」 대신 기간을 빼고 서브 자리에 온전한 일정(subAsDate) — 시작일·시각이 사라지지 않게
         if (d.extraRow && extraOut) { skipped++; continue; }   // 11-10 추가 행은 뒤에서부터 빠진다 — 앞 행이 안 들어가면 뒤 행도 넣지 않는다(순서 지킴)
         const inline = `${d.label} : ${d.value}`;
         // 넓은 지면은 라벨 뒤에 값이 이어지고 길면 다음 줄로 흐른다(세아제강 "모집직무 : 인사, 연구개발, 전기, / 에너지…"). 좁은 띠는 라벨 줄 + 값 줄(도레이·PT코리아)
@@ -2240,6 +2298,7 @@ function renderAdBase(ctx, style, spec) {
         const valRows = mold ? widthRows(String(d.value)) : (stackTags && detailSlot.maxCharsPerLine == null) ? Math.max(1, Math.ceil(textWidth(valTxt) * fs * 1.02 / Math.max(1, detailW))) : estimateLines(d.value, perLine, counting);
         const needed = useInline ? inlineRows : 1 + valRows;
         if (used + needed > cap) {
+          if (noCut) { if (force && !d.extraRow) { lines.push({ label: d.label, value: d.value, inline: useInline, rows: needed, extraRow: false }); used += needed; continue; } skipped++; if (d.extraRow) extraOut = true; continue; }   // 12-14: 자르지 않는다 — 아래에서 글자를 줄여 다시 맞춘다
           // 11-10 밤(문구 바꿔 보기 — 직무 6개): 모집직무가 안 들어가면 통째로 빼지 않고 짧은 후보(「연구개발, 기술영업 등」)부터 — 덜 중요한 추가 행만 남던 것
           if (d.label === '모집직무' && !d.extraRow) {
             const items0 = String(d.value).split(/\s*,\s*/).filter(Boolean), heads = items0.length > 1 ? null : joinedRoleHeads(d.value);   // 11-17: 붙여 쓴 기호만이면 기호 그대로 앞부분
@@ -2272,6 +2331,13 @@ function renderAdBase(ctx, style, spec) {
       let best = { fs, r };
       while (r.skipped && fs > gMin) { fs = Math.max(gMin, Math.round(fs * 0.9)); r = fit(fs); if (r.skipped < best.r.skipped) best = { fs, r }; }
       ({ fs, r } = r.skipped <= best.r.skipped ? { fs, r } : best);
+      detailFsFit = fs;
+    }
+    // 12-14 공통 가이드 넘침 순서: 줄바꿈 → 간격 → 글자 크기 — 기본 항목이 빠지면 상세 글자를 하한(가이드 최소 · 처음의 80% · 10px)까지 줄여 다시, 그래도 빠지면 줄 한도를 넘겨서라도 넣는다(넘침 표시 TR.detailOverflow)
+    if (noCut && r.lines.length < cands0.filter(d => !d.extraRow).length) {
+      const floor = Math.max(12, gMin ?? 0, Math.round(fs * 0.9));   // 12-14 부작용 정정: 가독 하한 = 매체 최소 · 처음의 90% · 12px — 그 아래로는 줄이지 않고 줄 수를 늘린다(그림이 비켜 선다)
+      while (r.lines.filter(d => !d.extraRow).length < cands0.filter(d => !d.extraRow).length && fs > floor) { fs = Math.max(floor, Math.round(fs * 0.92)); r = fit(fs); }
+      if (r.lines.filter(d => !d.extraRow).length < cands0.filter(d => !d.extraRow).length) { r = fit(fs, true); TR.detailOverflow = true; fired('guide.detailOverflow'); } else fired('guide.detailShrink');
       detailFsFit = fs;
     }
     detailLines.push(...r.lines);
@@ -2311,17 +2377,18 @@ function renderAdBase(ctx, style, spec) {
   const detailGap = z => useRef ? Math.round(gBase(z) * ((subBelow || metaBelow) ? TG.inner : TG.titleSub)) : Math.round(z.cap * 0.9);
   const subGap = z => useRef ? Math.round(gBase(z) * (subAbove ? TG.eyebrow : TG.titleSub)) : Math.round(z.subFs * (subAbove ? 0.55 : 0.5));
   const metaGap = z => useRef ? Math.round(gBase(z) * (subBelow ? TG.inner : TG.titleSub)) : Math.max(8, Math.round(z.smallFs * 0.5));
-  // 가로형은 상세 항목들이 한 행에 이어 흐르므로(일화 970 접수기간·모집부문 한 줄) 항목별 줄 수를 더하지 않고 전체 글자수로 센다
+  // 12-14 노션 12/10 공통 가이드 4-3 「가로형 상세 2단 금지」: 가로형(L.shape wide)이라고 상세를 한 행에 나란히 흘리지 않는다 — 매체 틀 변형이 한 행을 정한 경우(gv.detailFlow 'row', 구글 좌측중앙)만
+  // 한 행 흐름이면 상세 항목들이 한 행에 이어 흐르므로(일화 970 접수기간·모집부문 한 줄) 항목별 줄 수를 더하지 않고 전체 글자수로 센다
   const detailRows = z => {
     const rows = detailLines.reduce((n, d) => n + d.rows, 0);
-    if (!(useRef && (L.shape === 'wide' || gv?.detailFlow === 'row') && detailLines.every(d => d.inline))) return rows;
+    if (!(useRef && gv?.detailFlow === 'row' && detailLines.every(d => d.inline))) return rows;
     const perLine = Math.max(6, Math.floor(detailW / (z.dFs * 0.9)));
     return Math.max(1, Math.min(rows, Math.ceil(detailLines.reduce((n, d) => n + countChars(`${d.label} : ${d.value}`, counting) + 3, 0) / perLine)));
   };
   // 칩 줄 사이 숨 — 칩(알약) 높이가 글줄 높이와 거의 같아 줄 간격 1.45로는 알약끼리 붙는다(10-06 사용자 "태그들이 너무 붙어 있어"). 예시(일화 580·비씨 300×600)는 칩 줄 사이가 글자 높이의 절반쯤
   const chipRowGap = z => (guide?.detailLabels === 'chip' ? Math.round(z.dFs * 0.5) : !mold ? Math.round(z.dFs * (stackTags ? CANON.detailGap.item : CANON.detailGap.itemInline)) : 0);   // 11-10 피드백 10: 자유 레이아웃은 항목 사이를 라벨↔내용보다 조금 넓게
   // 한 행 흐름(구글 970 칩 2개가 한 줄)이면 줄 사이 숨은 높이에 안 들어간다 — 더하면 메인 예산이 줄어 두 줄 시즌이 떨어진다(동부 970 회귀)
-  const rowFlowNow = () => useRef && (L.shape === 'wide' || gv?.detailFlow === 'row') && detailLines.every(d => d.inline);
+  const rowFlowNow = () => useRef && gv?.detailFlow === 'row' && detailLines.every(d => d.inline);
   const detailBlockH = z => {
     const lineH = Math.round(z.dFs * dLine);
     // 태그 쌓기: 항목마다 알약 한 줄(알약 글자 .86 × 줄높이 1.5 + 아래 숨 .5) + 값 줄 — 글줄 수로만 세면 15%쯤 모자라 글자가 눌려 잘린다(인스타 스토리 1080×1920 여우)
@@ -2647,7 +2714,7 @@ function renderAdBase(ctx, style, spec) {
   byWidth('date', z.smallFs, dateW, dateWidth);
   byWidth('extra', z.smallFs, textW * 0.96);
   // 서브가 메인에 이미 다 들어 있는 말이면(고객사명 + 채용) 되풀이하지 않는다 — 다른 말이 있으면 그것을, 없으면 비운다
-  // 시즌 낱말("2026"·"2026년 하반기")만 빼고 전부 메인에 있으면 되풀이다 — "2026 ㈜한독 신입/경력 공채" 서브 vs "㈜한독 신입/경력 공채" 메인(구글 970). 그러면 서브는 시즌만 남긴다(동서식품 "2026년" 아이브로)
+  // 시즌 낱말("2026"·"2026년 하반기")만 빼고 전부 메인에 있으면 되풀이다 — "2026 ㈜한독 신입/경력 공채" 서브 vs "㈜한독 신입/경력 공채" 메인(구글 970). 그러면 서브는 시즌만 남긴다(식품 케이스 "2026년" 아이브로)
   const seasonWord = wd => /^(?:19|20)\d{2}년?$|^(?:상반기|하반기|\d{1,2}기)$/.test(wd);
   const said = t => { const ws = String(t).split(/\s+/).filter(Boolean); const mainTxt = copy.main.replace(/\n/g, ' '); const rest = ws.filter(wd => !seasonWord(wd)); return rest.length > 0 && rest.every(wd => mainTxt.includes(wd)); };
   if (copy.sub && said(copy.sub)) {
@@ -2771,13 +2838,16 @@ function renderAdBase(ctx, style, spec) {
   // 짧은 회사명(12자 이하, 띄어쓰기 있음 — 「MIDAS IT」)은 한 덩어리로 — 줄이 회사명 속에서 바뀌면(MIDAS / IT) 이름이 갈려 읽힌다(10-12 남은 문제: 유리 슬랩 580×400)
   const clientKeep = (() => { const cl = String(core.client ?? '').trim(); return cl && /\s/.test(cl) && [...cl].length <= 12 ? cl : null; })();
   const keepClient = t => clientKeep ? String(t ?? '').split(clientKeep).join(clientKeep.replace(/\s+/g, '\u00A0')) : String(t ?? '');
-  // 빗금 뒤를 붙이는 건 6자까지 — 「신입/경력사원」(7자)을 붙이면 좁은 칸(자소설 160×600 줄당 6자)에서 브라우저가 낱말 속 「경력사|원」을 끊었다(10-14 t1014 동서식품). 사다리(pickInfo pieces)는 빗금 뒤에서 끊는다고 본다
+  // 빗금 뒤를 붙이는 건 6자까지 — 「신입/경력사원」(7자)을 붙이면 좁은 칸(자소설 160×600 줄당 6자)에서 브라우저가 낱말 속 「경력사|원」을 끊었다(10-14 t1014 식품 케이스). 사다리(pickInfo pieces)는 빗금 뒤에서 끊는다고 본다
   //   줄바꿈 자리는 줄이 좁을 때만(한 줄 7.5자 미만 — 메인 칸 폭 ÷ 메인 px) — 넓은 칸에서 열면 균형 줄바꿈이 「대졸 신입/ / 경력사원 채용」처럼 빗금 뒤에서 끊었다(구글 300×600)
   const narrowLine = (textW / Math.max(1, mainFs)) < 7.5;
   // 기업명이 한 줄 폭보다 길면 묶지 않는다 — 묶으면 띄어쓰기에서 못 끊고 「주식회|사」처럼 낱말 속에서 잘린다(11-02 실제 ZIP 현대오일터미널 주식회사)
   // 11-17 노션 재검수: 구분 기호(「 · 」「 / 」「 | 」, 붙여 쓴 긴 나열의 「·」「|」)는 줄 머리에 오지 않게 앞 줄 끝에 붙인다(한국어 조판 줄머리 금칙) — 기호 앞은 붙이고(NBSP·WJ) 뒤에서 줄이 갈린다
   const sepTail = t => String(t).replace(/ ([·∙\/|ㅣ]) /g, '\u00A0$1 ');
-  const nb = (t, orphan = true, lineChars = null) => { const s0 = sepTail((lineChars && clientKeep && [...clientKeep].length > lineChars ? String(t ?? '') : keepClient(t)).replace(/[^\s\u200B]+/g, w => [...w].length > 8 ? w.replace(/(?<=\S)([∙·|])(?=\S)/g, '\u2060$1') : w.replace(/(?<=\S)([∙·])(?=\S)/g, '\u2060$1\u2060').replace(/([\/])(?=\S)/g, ([...w].length > 6 && narrowLine) ? '$1\u200B' : '$1\u2060'))); const s1 = lineChars ? softBreakLong(s0, lineChars) : s0; return orphan && /\S \S/.test(s1) ? glue(s1) : s1; };   // lineChars: 한 줄 글자수 — 넘는 낱말은 음절 덩어리 사이에 줄바꿈 자리(10-28 긴 기업명)
+  // 12-14 부작용 정정(일러스트 케이스 970: 「(QA), 디자인」 외톨이 줄): 고정 가이드 매체가 아니면 ① 낱말에 붙은 괄호(「연구(QA)」) 앞에서 끊지 않고(WJ)
+  //   ② 줄 머리 짧은 괄호 꼬리표(「(경력) 연구」·「(신입) 영업」)는 다음 낱말과 붙여(NBSP) — 줄바꿈이 쉼표·「/」 자리로 앞당겨진다
+  const parenKeep = !fixedTextGuide(spec), pk = t => parenKeep ? String(t ?? '').replace(/(?<=[가-힣A-Za-z])\((?=[^()\s]{1,8}\))/g, '\u2060(')   /* 글자 낱말 뒤 짧은 괄호만(「연구(QA)」) — 날짜 「9.22(월)」는 건드리지 않는다 */.replace(/(^|\s)(\([^()\s]{1,6}\)) (?=\S)/g, '$1$2\u00A0') : t;
+  const nb = (t0, orphan = true, lineChars = null) => { const t = pk(t0); const s0 = sepTail((lineChars && clientKeep && [...clientKeep].length > lineChars ? String(t ?? '') : keepClient(t)).replace(/[^\s\u200B]+/g, w => [...w].length > 8 ? w.replace(/(?<=\S)([∙·|])(?=\S)/g, '\u2060$1') : w.replace(/(?<=\S)([∙·])(?=\S)/g, '\u2060$1\u2060').replace(/([\/])(?=\S)/g, ([...w].length > 6 && narrowLine) ? '$1\u200B' : '$1\u2060'))); const s1 = lineChars ? softBreakLong(s0, lineChars) : s0; return orphan && /\S \S/.test(s1) ? glue(s1) : s1; };   // lineChars: 한 줄 글자수 — 넘는 낱말은 음절 덩어리 사이에 줄바꿈 자리(10-28 긴 기업명)
   // 메인 자간(CANON tracking): 메인 글자 28px 이상이면 −2.5%em. 매체 guide가 0으로 끄면(자소설·에브리타임 템플릿 실측 0%) 없음
   const trackMain = fs => { const tk = guide?.tracking ?? {}; const v = tk.main ?? 0; return v && fs >= (tk.mainMinPx ?? 28) ? `letter-spacing:${v}em;` : ''; };
   // 역할별 굵기(core/canon.js weights · 매체 guide.weights가 이김) — 메인 700 > 아이브로 600 > 슬로건·날짜 500 > 값 400. 어두운 지면 14px 미만은 500 하한(weightOf)
@@ -2787,7 +2857,7 @@ function renderAdBase(ctx, style, spec) {
     `<div data-field="${role}"${sampleAttr(text)} style="flex:none;font-size:${fs}px;line-height:${lh};font-weight:${weight};${role === 'main' ? trackMain(fs) : ''}color:${color};text-align:${align};${WRAP};${clamp(lines)};${extraCss}">${String(text).split('\n').map(t => role === 'main' ? accentMain(esc(nb(t, false, Math.floor(Math.max(textW, mainW ?? 0) / (fs * 0.95))))) : esc(nb(t, true, Math.floor(textW / (fs * 0.95))))).join('<br/>')}</div>`;   // flex:none — 세로 예산이 몇 px 모자라도 글줄이 눌려 잘리지 않는다(인스타 스토리 '잘림' 차단)
   // 날짜·라벨은 꾸미지 않은 한 줄 글자다 — 테두리 알약을 두르지 않는다
   const plain = (role, text, fs) =>
-    `<span data-field="${role}"${sampleAttr(text)} style="display:inline-block;font-size:${fs}px;line-height:${line};font-weight:${fwOf(role === 'date' ? 'date' : 'tag', fs)};color:${subFg};white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis">${esc(text)}</span>`;
+    `<span data-field="${role}"${sampleAttr(text)} style="display:inline-block;font-size:${fs}px;line-height:${line};font-weight:${fwOf(role === 'date' ? 'date' : 'tag', fs)};color:${subFg};white-space:nowrap">${esc(text)}</span>`;   // 12-14 공통 가이드 6-2: 말줄임 금지(넘치면 줄바꿈·간격·글자 크기로)
   const ctaChip = () => `<span data-field="cta" style="display:inline-block;background:${mainFg};color:${fgIsDark ? '#FFFFFF' : p.primary};font-size:${z.ctaFs}px;line-height:${line};font-weight:${fwOf('cta', z.ctaFs)};padding:${Math.round(z.ctaFs * 0.6)}px ${Math.round(z.ctaFs * 1.1)}px;border-radius:6px;white-space:nowrap">${esc(copy.cta)}</span>`;
   // 상세 블록 — 한 요소로 묶어 검사기가 총 글자수·총 줄 수를 본다. 라벨은 굵게, 값은 가늘게(세아제강·한독).
   const lw = fwOf('detailLabel', z.dFs);   // 라벨 700 + 값 400(자소설 3/3) — 예전엔 가로형 레퍼런스(detailLabelBold:false)에서 라벨도 400이라 강약이 없었다
@@ -2842,11 +2912,11 @@ function renderAdBase(ctx, style, spec) {
   const chipCss = `display:inline-block;font-weight:${fwOf('chip', Math.max(8, Math.round(z.dFs * 0.86)))};font-size:${Math.max(8, Math.round(z.dFs * 0.86))}px;line-height:1.5;padding:0 ${Math.round(z.dFs * 0.55)}px;border-radius:${IT?.label && IT.labelShape === 'square' ? Math.max(2, Math.round(Math.max(8, Math.round(z.dFs * 0.86)) * 1.5 * INFO_TAG.squareR)) : 999}px;background:${chipBgCss};color:${chipFg};vertical-align:baseline;white-space:nowrap`;
   // 접수기간 라벨 이름은 매체·틀이 정한다(10-15): 자소설 「모집일정」(PC팝업 28:124·채용공고 28:333), PC메인 「채용일정」(28:1002). 기본 「접수기간」. 내부 키는 그대로 '접수기간'
   const labelOf = l => l === '접수기간' ? (mold?.labels?.period ?? guide?.labels?.period ?? l) : l === '모집직무' ? (mold?.labels?.role ?? l) : l;   // 틀이 라벨 이름을 정하면(NAP HS화성 샘플 「모집분야」 — mold.labels.role, 10-15 밤)
-  const label = d => chip
-    ? `<b data-chip="1" style="${chipCss};margin-right:${Math.round(z.dFs * 0.5)}px${d.inline ? '' : ';margin-bottom:' + Math.round(z.dFs * (stackTags && mold ? 0.5 : CANON.detailGap.label)) + 'px'}">${esc(d.label)}</b>${d.inline ? '' : '<br/>'}`
-    : d.inline ? `<b style="font-weight:${lw}">${esc(labelOf(d.label))}</b> : ` : `<b style="font-weight:${lw};display:block">${esc(labelOf(d.label))}</b>`;
+  const label = (d, i = 0) => chip
+    ? `<b data-chip="1"${PAx('label', i, d)} style="${chipCss};margin-right:${Math.round(z.dFs * 0.5)}px${d.inline ? '' : ';margin-bottom:' + Math.round(z.dFs * (stackTags && mold ? 0.5 : CANON.detailGap.label)) + 'px'}">${esc(d.label)}</b>${d.inline ? '' : '<br/>'}`
+    : d.inline ? `<b${PAx('label', i, d)} style="font-weight:${lw}">${esc(labelOf(d.label))}</b> : ` : `<b${PAx('label', i, d)} style="font-weight:${lw};display:block">${esc(labelOf(d.label))}</b>`;
   // 가로형은 상세를 한 행에 가로로 푼다(일화 970: 접수기간·모집부문 라벨 2개 한 줄 / 중앙 템플릿 상세 4칸 한 행)
-  const detailRow = useRef && (L.shape === 'wide' || gv?.detailFlow === 'row') && detailLines.every(d => d.inline);
+  const detailRow = useRef && gv?.detailFlow === 'row' && detailLines.every(d => d.inline);
   // 쌓기 값: 항목은 ㅣ로 잇고(참고 예시처럼 띄어쓰기 없이) 줄은 ㅣ 뒤에서만 끊는다 — 항목 안의 '/'(전시/컨벤션)에서 끊기면 "전시/ / 컨벤션"이 된다
   // 11-10 밤(눈 검수 「연구개발 | / 기술영업 | / 경영지원 — 줄 끝에 ㅣ」): 태그는 줄에 채우다 넘치면 항목 사이에서 줄을 바꾼다 — 줄 끝·줄 머리에 ㅣ 를 남기지 않는다
   const fmtVal = v => { if (!stackTags) return String(v); const its = String(v).split(/\s*,\s*/).filter(Boolean).map(it => it.replace(/\//g, '\u2060/\u2060'));
@@ -2855,7 +2925,7 @@ function renderAdBase(ctx, style, spec) {
     if (cur) lines.push(cur); return lines.join('\n'); };
   const detailBlock = () => detailLines.length
     ? `<div data-field="detail"${detailLines.some(d => sampleText.has(d.value)) ? ' data-sample="1"' : ''} style="font-size:${z.dFs}px;font-weight:${fwOf('detailValue', z.dFs)};line-height:${dLine};color:${detailFg};text-align:${align};margin-top:${detailGap(z)}px;${WRAP};text-wrap:pretty${detailW > textW ? `;width:${detailW}px;max-width:none` : ''}${detailRow ? `;display:flex;flex-wrap:wrap;gap:${chipRowGap(z)}px ${Math.round(z.dFs * 1.2)}px` : ''}">${detailLines.map((d, i) =>
-        `<div${!detailRow && i > 0 && chipRowGap(z) ? ` style="margin-top:${chipRowGap(z)}px"` : ''}>${label(d)}${esc(nb(fmtVal(d.value))).replace(/\n/g, '<br/>')}</div>`).join('')}</div>` : '';
+        `<div${!detailRow && i > 0 && chipRowGap(z) ? ` style="margin-top:${chipRowGap(z)}px"` : ''}>${label(d, i)}${PVx(i, d, esc(nb(fmtVal(d.value))).replace(/\n/g, '<br/>'))}</div>`).join('')}</div>` : '';
   // 로고 폭 상한(CANON logoCap): 메인 글자 크기 × 2.4, 그리고 캔버스 폭의 12%(폭 320 이하 세로 띠는 25%) — 높이 기준(logoH)만 두면 가로로 긴 워드마크(3.4:1)가 메인보다 커 보인다
   // (Figma 9월 공채: 디자이너 로고 폭 ÷ 메인 px 1.3~2.4, 우리 인스타 4.5·자소설 팝업 3.8). 템플릿 로고 칸 안에서도 이 폭을 넘지 않는다
   const LC = guide?.logoCap ?? null;
@@ -2866,7 +2936,9 @@ function renderAdBase(ctx, style, spec) {
   const lockedMold = !!(mold && (officialMold || CANON.lockedMedia.includes(spec.medium) || CANON.lockedMedia.some(m => String(spec.id ?? '').startsWith(m + '-'))));   // 11-10 밤: 잠긴 매체 틀은 오늘 넣은 틀 고침을 안 받는다
   // 12-02 사용자 「16%로 키워」(AI 시안 판정 「로고 너무 작아서 안 보임」): 가로형 로고(가로:세로 ≥ logoFloor.wideAr)는 폭 상한을 캔버스 폭 × wideW 아래로 두지 않는다 — 메인 × 2.4·폭 12% 상한이 8:1 워드마크를 10~11%로 묶었다
   const logoAr0 = style.logoMeta?.px ? style.logoMeta.px[0] / Math.max(1, style.logoMeta.px[1]) : null, wideLogo0 = !!(logoAr0 && logoAr0 >= (CANON.logoFloor?.wideAr ?? 4));
-  const wideFloorW = wideLogo0 && !officialMold ? Math.round(w * (CANON.logoFloor?.wideW ?? 0.16)) : 0;
+  const LFL = CANON.logoFloor ?? {}, midLogo0 = !!(logoAr0 && !wideLogo0 && LFL.midAr && logoAr0 >= LFL.midAr);   // 12-07 가로 로고(심볼 + 글자 2.5~4:1)
+  const floorWOf = ar => ar >= (LFL.wideAr ?? 4) ? Math.round(w * (LFL.wideW ?? 0.16)) : Math.round(Math.min(w * (LFL.midW ?? 0.10), h * (LFL.midH ?? 0.13) * ar));
+  const wideFloorW = (wideLogo0 || midLogo0) && !officialMold ? floorWOf(logoAr0) : 0;
   const logoCapW = (LC && !mold) ? Math.max(24, wideFloorW, Math.round(Math.min(mainFs * LC.perMainPx, w * (w <= 320 ? LC.wRatioTower : LC.wRatio))))
     : (LC && mold && !officialMold && moldMainPx && !moldLogoObj) ? Math.max(24, wideFloorW, Math.round(moldMainPx * LC.perMainPx)) : Infinity;   // 로고가 오브젝트 자리를 맡으면(moldLogoObj) 글자 대비 상한을 안 건다
   const capW = mw => Math.min(mw, logoCapW);
@@ -2953,8 +3025,8 @@ function renderAdBase(ctx, style, spec) {
   //   매체 규정이 아닌 틀(글꼴 고정·공식 칸·면적 상한·흰 상자 없음)에서 덩어리형이면 칸 높이를 짧은 변 5%까지(칸 높이 1.4배 상한, 폭은 칸 안) 키운다 — 칸 가운데 기준
   if (tLogo && mold && !mold.slotOfficial && !mold?.logo?.maxArea && !LB && !mr?.fonts?.required && !moldLogoH && !mold?.logo?.fitH) {
     const ar0 = style.logoMeta?.px ? style.logoMeta.px[0] / Math.max(1, style.logoMeta.px[1]) : null;
-    if (ar0 && ar0 >= (CANON.logoFloor?.wideAr ?? 4)) {   // 12-02 가로형: 보이는 폭 ≥ 캔버스 폭 × wideW — 칸 폭을 정렬 반대쪽으로 넓히고, 높이가 모자라면 높이도(칸 가운데 기준)
-      const needW = Math.round(w * (CANON.logoFloor?.wideW ?? 0.16)), visW = Math.min(tLogo.w, tLogo.h * ar0);
+    if (ar0 && ar0 >= (LFL.midAr ?? LFL.wideAr ?? 4)) {   // 12-02 가로형: 보이는 폭 ≥ 캔버스 폭 × wideW — 칸 폭을 정렬 반대쪽으로 넓히고, 높이가 모자라면 높이도(칸 가운데 기준). 12-07 가로 로고(midAr~)는 높이 상한 midH
+      const needW = floorWOf(ar0), visW = Math.min(tLogo.w, tLogo.h * ar0);
       if (visW < needW - 1) {
         const nw = Math.max(tLogo.w, needW), nh = Math.max(tLogo.h, Math.ceil(needW / ar0)), al = mold?.logo?.align ?? 'center';
         const nx = al === 'right' ? tLogo.x + tLogo.w - nw : al === 'left' ? tLogo.x : Math.round(tLogo.x - (nw - tLogo.w) / 2);
@@ -2962,14 +3034,16 @@ function renderAdBase(ctx, style, spec) {
         tLogo = { ...tLogo, x: Math.max(0, Math.min(w - nw, nx)), y: Math.max(0, tLogo.y - dy), w: nw, h: nh }; fired('logoFloor');
       }
     }
-    if (ar0 && ar0 < (CANON.logoFloor?.wideAr ?? 4)) {
+    if (ar0 && ar0 < (LFL.wideAr ?? 4)) {   // 덩어리형 높이 하한 — 가로 로고(midAr~wideAr)도 위 폭 하한과 함께 받는다
       const want = Math.round(Math.min(w, h) * (CANON.logoFloor?.compactH ?? 0.05)), fitH = Math.min(tLogo.h, tLogo.w / ar0);
       const nh = Math.min(want, Math.round(tLogo.h * (CANON.logoFloor?.slotGrow ?? 1.4)), Math.floor(tLogo.w / ar0));
       if (fitH < want && nh > tLogo.h) { const dy = mold?.logo?.valign === 'top' ? 0 : mold?.logo?.valign === 'bottom' ? nh - tLogo.h : Math.round((nh - tLogo.h) / 2); tLogo = { ...tLogo, y: Math.max(0, tLogo.y - dy), h: nh }; fired('logoFloor'); }
     }
   }
   const tplLogo = (allowLogo && logoSrc && tLogo && !logoAsObject)
-    ? `<div data-logo-slot="1"${LB ? ' data-logo-box="1"' : ''} style="position:absolute;left:${tLogo.x}px;top:${tLogo.y}px;width:${tLogo.w}px;height:${tLogo.h}px;display:flex;align-items:${({ bottom: 'flex-end', top: 'flex-start' }[mold?.logo?.valign ?? ''] ?? 'center')};justify-content:${AM?.logo === 'center' ? 'center' : mold?.logo?.align ? ({ right: 'flex-end', left: 'flex-start' }[AM?.logo === 'mirror' ? flipLR(mold.logo.align) : mold.logo.align] ?? 'center') : (tpl?.logoHorizontal && !tpl?.logo) ? 'flex-end' : 'center'};${boxCss}${mold ? 'z-index:2;' : ''}"><img data-logo="1" src="${esc(LB ? style.logo : logoSrc)}" alt="" style="display:block;max-width:${Number.isFinite(logoCapW) ? `min(100%,${logoCapW}px)` : '100%'};max-height:100%;width:auto;height:${moldLogoH ? `${moldLogoH}px` : mold?.logo?.fitH ? `${Math.round(mold.logo.fitH * tScale)}px` : 'auto'};object-fit:contain;${LB ? '' : logoFilter}"/></div>${(() => { const L2 = (mold?.logo2 && style.logo2) ? rect(mold.logo2, tScale) : null; if (!L2) return ''; /* 보조 로고 칸(ABL 샘플의 그룹 로고)은 보조 자산(style.logo2)이 있을 때만 — 같은 로고를 두 번 넣지 않는다(10-15 밤) */ fired('templateMold.logo2'); return `<div data-logo-slot="2" style="position:absolute;left:${L2.x}px;top:${L2.y}px;width:${L2.w}px;height:${L2.h}px;display:flex;align-items:center;justify-content:${mold.logo2.align === 'left' ? 'flex-start' : 'flex-end'}"><img data-logo="2" src="${esc(style.logo2)}" alt="" style="display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;${logoFilter}"/></div>`; })()}`
+    ? `<div data-logo-slot="1"${LB ? ' data-logo-box="1"' : ''} style="position:absolute;left:${tLogo.x}px;top:${tLogo.y}px;width:${tLogo.w}px;height:${tLogo.h}px;display:flex;align-items:${({ bottom: 'flex-end', top: 'flex-start' }[mold?.logo?.valign ?? ''] ?? 'center')};justify-content:${AM?.logo === 'center' ? 'center' : mold?.logo?.align ? ({ right: 'flex-end', left: 'flex-start' }[AM?.logo === 'mirror' ? flipLR(mold.logo.align) : mold.logo.align] ?? 'center') : (tpl?.logoHorizontal && !tpl?.logo) ? 'flex-end' : 'center'};${boxCss}${mold ? 'z-index:2;' : ''}">${(() => { const css = `display:block;max-width:${Number.isFinite(logoCapW) ? `min(100%,${logoCapW}px)` : '100%'};max-height:100%;width:auto;height:${moldLogoH ? `${moldLogoH}px` : mold?.logo?.fitH ? `${Math.round(mold.logo.fitH * tScale)}px` : 'auto'};object-fit:contain`;
+      // 12-07 생성 품질: 틀 로고 칸도 심볼 원색 유지(logoTag) — 예전엔 이 길만 빠져 앱 아이콘형 심볼(파랑 판 + 흰 N)이 흰 네모가 됐다
+      return LB ? `<img data-logo="1" src="${esc(style.logo)}" alt="" style="${css};"/>` : logoTag(css, true); })()}</div>${(() => { const L2 = (mold?.logo2 && style.logo2) ? rect(mold.logo2, tScale) : null; if (!L2) return ''; /* 보조 로고 칸(ABL 샘플의 그룹 로고)은 보조 자산(style.logo2)이 있을 때만 — 같은 로고를 두 번 넣지 않는다(10-15 밤) */ fired('templateMold.logo2'); return `<div data-logo-slot="2" style="position:absolute;left:${L2.x}px;top:${L2.y}px;width:${L2.w}px;height:${L2.h}px;display:flex;align-items:center;justify-content:${mold.logo2.align === 'left' ? 'flex-start' : 'flex-end'}"><img data-logo="2" src="${esc(style.logo2)}" alt="" style="display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;${logoFilter}"/></div>`; })()}`
     : '';
   if (LB && tplLogo) fired('templateMold.logoBox');
   // 사진은 윗변이 평평하지 않다 — 하단 칸에 제 크기로 놓아도 윗변을 지면으로 녹인다(한독 사옥 → 파랑 지면으로 번짐)
@@ -3087,7 +3161,11 @@ function renderAdBase(ctx, style, spec) {
 
   // 하단 띠(구글 '좌측중앙 정렬' 템플릿 42px: 비씨월드 네이비 띠) — 밝은 지면엔 브랜드색, 어두운 지면엔 흰색
   const bandEl = band ? `<div data-band="1" style="position:absolute;left:0;right:0;bottom:0;height:${band}px;background:${fgIsDark ? (p.primary ?? '#000000') : '#FFFFFF'}"></div>` : '';
-  const lb = (mirrorX && logoBox) ? { ...logoBox, left: logoBox.right, right: logoBox.left } : logoBox;   // 왼쪽 배치면 로고 자리도 좌우로
+  const lb0 = (mirrorX && logoBox) ? { ...logoBox, left: logoBox.right, right: logoBox.left } : logoBox;   // 왼쪽 배치면 로고 자리도 좌우로
+  // 12-10 노션 「[인스타그램] 로고 영역도 여백(상하좌우 70px) 안으로」: 매체가 로고 여백(safeArea.logoInset, 규격 px)을 정하면 자유 배치 로고 자리도 그 안쪽으로(인스타 스토리 위 65 → 70)
+  const LI = typeof rules.safeArea?.logoInset === 'number' ? rules.safeArea.logoInset : null;
+  const lb = (lb0 && LI != null) ? { ...lb0, top: Math.max(lb0.top ?? LI, LI), ...(lb0.left != null ? { left: Math.max(lb0.left, LI) } : {}), ...(lb0.right != null ? { right: Math.max(lb0.right, LI) } : {}) } : lb0;
+  if (lb && lb0 && (lb.top !== lb0.top || lb.left !== lb0.left || lb.right !== lb0.right)) fired('logoInset');
   const absLogoEl = (absLogo && lb)
     ? `<div data-logo-slot="1" style="position:absolute;top:${lb.top}px;${lb.left != null && lb.right != null ? `left:${lb.left}px;right:${lb.right}px;justify-content:center` : lb.left != null ? `left:${lb.left}px;justify-content:flex-start` : `right:${lb.right}px;justify-content:flex-end`};height:${lb.h}px;display:flex;align-items:center">${logoTag(`display:block;height:100%;width:auto;max-width:${capW(logoBox.maxW)}px;object-fit:contain`, true)}</div>`
     : '';
@@ -3418,7 +3496,7 @@ ${tplLogo}${kvWrap(tplObject)}
     //   (에브리타임 홈배너 1:1309 「모집기간: …」 둘째 줄 · 캐치 이미지형 기타문구 — 10-15 틀 확장). 행 수는 틀 칸 폭·글꼴 폭으로
     let moldRowsShown = null;   // 11-10 틀 상세에 실제로 들어간 행(추가 행 빠짐 경고용)
     const hangIndent = spec.medium === 'jasoseol' && !!MR.detail && !MR.detail.labelCol && !MR.detail.labelRow;   // 11-18 노션 내어쓰기(아래 rowOf · 상세 행 HTML)
-    const moldDetailSrc = (() => {
+    const moldDetailOf = () => {
       if (!MR.detail?.items) return detailLines;
       // 11-10 피드백 56(네이버 모바일 DA 1250×560, 「가이드에 맞게」): ① 날짜는 줄바꿈 금지라 상세 칸(440)을 넘으면 잘렸다 — 글자를 줄이지 않고 칸을 글자 칸 안(mold.w 740 = 규정 좌우 여백 안)까지 넓힌다(값 열 상한도 함께).
       //   ② 매체 규정 「광고 문구 최대 N줄」(네이버 로고 제외 4줄)이면 상세는 메인 줄 수를 뺀 만큼만 — 넘치는 행은 짧은 후보로, 그래도 넘치면 뺀다
@@ -3463,7 +3541,22 @@ ${tplLogo}${kvWrap(tplObject)}
           const r = rows0[i], k0 = r._opts.findIndex(o => o.value === r.value); rows0[i] = { ...r._opts[k0 + 1], _opts: r._opts };
         } }
       return rows0;
-    })();
+    };
+    let moldDetailSrc = moldDetailOf();
+    // 12-14 공통 가이드 「문구 임의 삭제·축약 금지」: 틀이 짧은 후보(「… 등」·「~10.12」)를 골랐으면 고정 가이드 매체가 아닐 때 상세 글자를 줄여(처음의 80%·10px까지) 온전한 문구를 다시 맞춘다. 그래도 안 들어가면 줄인 크기에서 온전한 문구 그대로(넘침 표시)
+    const moldNoCut = !lockedMold && !fixedTextGuide(spec) && !!MR.detail?.items;
+    const moldShort = src => src.some(r => !r.extraRow && r._opts?.length && r.value !== r._opts[0].value);
+    if (moldNoCut && moldShort(moldDetailSrc)) {
+      const px0 = MR.detail.px;
+      const mediaLines = (inLimits ?? []).find(t => t.lines && /광고 문구|메인/.test(String(t.field ?? '')))?.lines ?? null;   // 매체 규정 줄 수(네이버 「광고 문구 최대 4줄」)가 있으면 넘기지 않는다 — 규정이 이긴다
+      // 12-14 부작용 정정(300×600 상세가 너무 작아짐): 가독 하한 = 매체 최소(pxMin) · 처음의 90% 중 큰 값 — 그 아래로 줄이지 않고, 남는 건 줄 수를 늘리고 그림을 내린다(아래 bandDrop).
+      //   매체 규정 줄 수가 있으면 줄을 늘릴 수 없으니 축약 대신 80%(매체 최소 위)까지
+      const scFloor = Math.min(1, Math.max(MR.detail.pxMin ? MR.detail.pxMin / px0 : 0, mediaLines ? 0.8 : 0.9));
+      for (const sc of [0.94, 0.88, 0.82, 0.8].filter(v => v > scFloor + 1e-6).concat([scFloor])) { if (sc >= 1 || pxOf({ ...MR.detail, px: px0 * sc }) < 10) break; MR.detail = { ...MR.detail, px: px0 * sc }; moldDetailSrc = moldDetailOf(); if (!moldShort(moldDetailSrc)) break; }
+      if (moldShort(moldDetailSrc) && mediaLines) fired('guide.detailShortByRule');
+      else if (moldShort(moldDetailSrc)) { moldDetailSrc = moldDetailOf().map(r => (!r.extraRow && r._opts?.length) ? { ...r._opts[0], _opts: [r._opts[0]], extraRow: false } : r); TR.detailOverflow = true; fired('guide.detailOverflow'); }
+      else fired('guide.detailShrink');
+    }
     if (MR.detail && moldDetailSrc.length) {
       const dR0 = { ...MR.detail, ...(MR.detail.byMainLines?.[String(mainN)] ?? {}) };   // PC메인: 메인 2줄이면 상세는 둘째 줄부터 2행(「메인 문구가 두 줄인 경우 상세 1행 입력 불가」)
       // 채용공고(160×600): 상세 블록은 마지막 메인 줄 y + 57.5 — 메인 줄 수 따라 내려간다(샘플 6개 전수 실측, 세아 메인 3줄 185.7 → 242.8)
@@ -3473,8 +3566,9 @@ ${tplLogo}${kvWrap(tplObject)}
       if (dateGone) fired('templateMold.detailUp');
       const dLw = dR.labelWeight ?? 700; const cap = dR.lines ?? 3;
       const rows = []; let n = 0;
-      for (const d0 of moldDetailSrc.filter(d => !dR.items || moldItemOk(dR, d))) { const d = d0.rows <= cap - n ? d0 : d0._opts?.find(o => o.rows <= cap - n); if (!d) break; n += d.rows; rows.push(d); }
+      for (const d0 of moldDetailSrc.filter(d => !dR.items || moldItemOk(dR, d))) { const d = d0.rows <= cap - n ? d0 : d0._opts?.find(o => o.rows <= cap - n) ?? (moldNoCut && TR.detailOverflow && !d0.extraRow && n < cap ? d0 : null);   /* 12-14: 줄인 크기에서도 넘치면 남은 칸이 있는 행만 온전히(칸 수 자체는 늘리지 않는다 — 930×180 상세 1줄) */ if (!d) break; n += d.rows; rows.push(d); }
       moldRowsShown = rows;   // 메인 2줄이면 상세 칸이 줄어든다 — 항목을 버리기 전에 짧은 후보(「~ 등」)로(11-02 노션: M메인 모집직무 자동 삭제)   // 틀이 정한 항목만(세아: 모집일정·모집직무 — 고용형태 줄 없음)
+      const PA = PAx;   // 12-10 노션 「상세문구 라벨과 내용 분리 편집」(s8_label.png 3·4번): 라벨·값 조각에 data-part — core/elementedit.js partId(detail:label:i · detail:value:i)
       const sep = dR.labelSep ?? ' :';   // M메인 샘플 「접수기간 ㅣ 값」(FITI 1:10459) — 라벨 뒤 구분자
       // 알약 칩 라벨(mold.rows.detail.chip — 구글 ABL 「모집분야」 흰 칩 Bold #0074E5 + 값 SemiBold/Medium, 세로형은 칩 아래 가운데 여러 줄, 10-15 저녁): 라벨은 칩에, 상세 행은 값만
       const CH = dR.chip ?? null;
@@ -3495,21 +3589,34 @@ ${tplLogo}${kvWrap(tplObject)}
       // 11-10 사용자 「서브텍스트는 라벨 : 내용 / 라벨 ㅣ 내용 / 뱃지(+태그)만」: 라벨 없이 값만(valuesOnly)은 매체 공식 템플릿일 때만 — 디자이너 샘플(인스타 1080)은 「라벨 : 값」으로
       if (dR.valuesOnly && !lockedMold && !CH) { dR.valuesOnly = false; fired('templateMold.valuesOnlyLabeled'); }
       const moldBrand = p.primary ?? field?.stops?.[0] ?? '#000000', moldPillBg = fgIsDark ? moldBrand : '#FFFFFF', moldPillFg = fgIsDark ? '#FFFFFF' : (contrast(moldBrand, WHITE) >= 4.5 ? moldBrand : brandDeep(moldBrand)[0]);
-      const inner = (CH || dR.valuesOnly)   /* valuesOnly: 라벨 없이 값만(인스타 1080 수정본 10-16 — 직무 값 가운데 2줄). 쉼표 항목 안에서는 안 끊는다(「상품/계리/리스크」가 / 에서 갈라지지 않게) */
-        ? rows.map(d => `<div>${dR.valuesOnly ? String(d.value).split(/,\s*/).map(it => `<span style="white-space:nowrap">${esc(nb(it))}</span>`).join(', ') : esc(nb(d.value)).replace(/\n/g, '<br/>')}</div>`).join('')
+      // 12-10 노션 「[NAPDSP] 새 가이드라인」(s6_nap.png · s7_nap.png): 라벨 칩 + 값(mold.rows.detail.chipLabel) — inline = 같은 줄 [칩][값](띠배너), row = 칩 줄 아래 값 줄(전면배너).
+      //   칩은 흰 바탕 + 브랜드색 글자(어두운 지면) / 브랜드색 바탕 + 흰 글자(밝은 지면). 잠긴 매체(NAP)에서도 틀이 정했으니 그린다(labelBadge 와 다름)
+      const CL = dR.chipLabel ?? null;
+      const CLH = (CL && rows.length) ? (() => {
+        const chH = Math.round((CL.h ?? 14) * k), cpx = Math.round((CL.px ?? 9) * k), padX = Math.round((CL.padX ?? 4) * k), rad = Math.round((CL.radius ?? 3) * k), g1 = Math.round((CL.gap ?? 4) * k), g2 = Math.round((CL.itemGap ?? 6) * k), gx = Math.round((CL.valueGap ?? 4) * k), pt = pitchOf(dR);
+        const chip = (d, i) => `<span data-chip="1"${PAx('label', i, d, true)} style="display:inline-flex;align-items:center;flex:none;box-sizing:border-box;height:${chH}px;padding:0 ${padX}px;border-radius:${rad}px;background:${moldPillBg};color:${moldPillFg};font-size:${cpx}px;line-height:1;font-weight:${CL.weight ?? 700};white-space:nowrap">${esc(labelOf(d.label))}</span>`;
+        let H = 0; const parts = rows.map((d, i) => { const last = i === rows.length - 1;
+          if (CL.mode === 'inline') { const rh = Math.max(chH, pt); H += rh + (last ? 0 : g2); return `<div data-detail-row="${i}" style="display:flex;align-items:center;height:${rh}px;white-space:nowrap${last ? '' : `;margin-bottom:${g2}px`}">${chip(d, i)}<span${PAx('value', i, d, true)} style="margin-left:${gx}px;white-space:nowrap">${esc(nb(d.value))}</span></div>`; }
+          const vr = Math.max(1, (d.rows ?? 2) - 1); H += chH + g1 + vr * pt + (last ? 0 : g2);
+          return `<div data-detail-row="${i}"${last ? '' : ` style="margin-bottom:${g2}px"`}><div style="height:${chH}px;margin-bottom:${g1}px;display:flex">${chip(d, i)}</div><div${PAx('value', i, d, true)}${d.label === '접수기간' ? ' style="white-space:nowrap"' : ''}>${esc(nb(d.value)).replace(/\n/g, '<br/>')}</div></div>`; });
+        fired('templateMold.chipLabel.' + (CL.mode === 'inline' ? 'inline' : 'row'));
+        return { html: parts.join(''), h: H, lines: Math.max(1, Math.ceil(H / Math.max(1, pt) - 0.01)) };
+      })() : null;
+      const inner = CLH ? CLH.html : (CH || dR.valuesOnly)   /* valuesOnly: 라벨 없이 값만(인스타 1080 수정본 10-16 — 직무 값 가운데 2줄). 쉼표 항목 안에서는 안 끊는다(「상품/계리/리스크」가 / 에서 갈라지지 않게) */
+        ? rows.map((d, i) => `<div${PA('value', i, d)}>${dR.valuesOnly ? String(d.value).split(/,\s*/).map(it => `<span style="white-space:nowrap">${esc(nb(it))}</span>`).join(', ') : esc(nb(d.value)).replace(/\n/g, '<br/>')}</div>`).join('')
         : dR.labelCol
-        ? rows.map((d, i) => `<div style="display:flex;align-items:flex-start;line-height:${lhOf(d)}px;${i < rows.length - 1 ? `margin-bottom:${gapPx}px;` : ''}"><b style="flex:0 0 ${colW}px;font-weight:${dLw}">${esc(labelOf(d.label))}</b><span style="flex:1 1 auto;min-width:0${d.label === '접수기간' ? ';white-space:nowrap' : dR.valueW ? `;max-width:${Math.round(dR.valueW * k)}px` : ''}">${esc(nb(d.value)).replace(/\n/g, '<br/>')}</span></div>`).join('')
-        : rows.map(d => d.inline
-        ? (IT?.label && !IT?.date ? `<div>${tagHtml('label', null, labelOf(d.label), Math.max(tagFs(0, 0), Math.round(dpx2 * 0.86)), `vertical-align:middle;display:inline-flex;margin-right:${Math.round(dpx2 * 0.4)}px`)}${esc(nb(d.value)).replace(/\n/g, '<br/>')}</div>`   // 라벨 태그(infoTag): 「라벨 :」 대신 각진 태그 + 값(같은 줄 오른쪽)
-          : (hangIndent && d.rows > 1) ? `<div style="display:flex;align-items:flex-start"><b style="flex:0 0 auto;white-space:pre;font-weight:${dLw}">${esc(labelOf(d.label))}${esc(sep)} </b><span style="flex:1 1 auto;min-width:0">${esc(nb(d.value)).replace(/\n/g, '<br/>')}</span></div>`   // 11-18 노션 내어쓰기(값 시작 자리에 다음 줄)
-          : `<div><b style="font-weight:${dLw}">${esc(labelOf(d.label))}${esc(sep)}</b> ${esc(nb(d.value)).replace(/\n/g, '<br/>')}</div>`)
+        ? rows.map((d, i) => `<div style="display:flex;align-items:flex-start;line-height:${lhOf(d)}px;${i < rows.length - 1 ? `margin-bottom:${gapPx}px;` : ''}"><b${PA('label', i, d)} style="flex:0 0 ${colW}px;font-weight:${dLw}">${esc(labelOf(d.label))}</b><span${PA('value', i, d)} style="flex:1 1 auto;min-width:0${d.label === '접수기간' ? ';white-space:nowrap' : dR.valueW ? `;max-width:${Math.round(dR.valueW * k)}px` : ''}">${esc(nb(d.value)).replace(/\n/g, '<br/>')}</span></div>`).join('')
+        : rows.map((d, i) => d.inline
+        ? (IT?.label && !IT?.date ? `<div>${tagHtml('label', null, labelOf(d.label), Math.max(tagFs(0, 0), Math.round(dpx2 * 0.86)), `vertical-align:middle;display:inline-flex;margin-right:${Math.round(dpx2 * 0.4)}px`).replace('<span', `<span${PA('label', i, d)}`)}${PVx(i, d, esc(nb(d.value)).replace(/\n/g, '<br/>'))}</div>`   // 라벨 태그(infoTag): 「라벨 :」 대신 각진 태그 + 값(같은 줄 오른쪽)
+          : (hangIndent && d.rows > 1) ? `<div style="display:flex;align-items:flex-start"><b${PA('label', i, d)} style="flex:0 0 auto;white-space:pre;font-weight:${dLw}">${esc(labelOf(d.label))}${esc(sep)} </b><span${PA('value', i, d)} style="flex:1 1 auto;min-width:0">${esc(nb(d.value)).replace(/\n/g, '<br/>')}</span></div>`   // 11-18 노션 내어쓰기(값 시작 자리에 다음 줄)
+          : `<div><b${PA('label', i, d)} style="font-weight:${dLw}">${esc(labelOf(d.label))}${esc(sep)}</b> ${PVx(i, d, esc(nb(d.value)).replace(/\n/g, '<br/>'))}</div>`)
         : (!lockedMold && dR.labelBadge)
         // 11-10 피드백 28(구글 300×1050 「모집분야」) · 사용자 「서브텍스트는 라벨 : 내용 / 라벨 ㅣ 내용 / 뱃지(+태그)만」: 라벨만 따로 선 줄은 뱃지(둥근 알약, 좌우 여백 좁게)로, 값은 태그(ㅣ로 잇기) — 공식 템플릿은 그대로
-        ? `<div style="margin-bottom:${Math.round(dpx2 * CANON.detailGap.label)}px"><span data-chip="1" style="display:inline-flex;align-items:center;height:${Math.round(dpx2 * 1.5)}px;padding:0 ${Math.round(dpx2 * 0.5)}px;border-radius:999px;background:${moldPillBg};color:${moldPillFg};font-weight:${dLw};font-size:${Math.round(dpx2 * 0.9)}px;line-height:1">${esc(labelOf(d.label))}</span></div><div${align === 'center' ? ' style="text-wrap:balance;word-break:keep-all;overflow-wrap:normal"' : ''}>${String(d.value).split(/,\s*/).map(it => `<span style="white-space:nowrap">${esc(nb(it))}</span>`).join('ㅣ\u200B')}</div>`
-        : `<div><b style="font-weight:${dLw}">${esc(labelOf(d.label))}</b></div><div${align === 'center' ? ' style="text-wrap:balance;word-break:keep-all;overflow-wrap:normal"' : ''}>${align === 'center' ? String(d.value).split(/,\s*/).map(it => `<span style="white-space:nowrap">${esc(nb(it))}</span>`).join(', ') : esc(nb(d.value)).replace(/\n/g, '<br/>')}</div>`).join('');   /* 가운데 정렬 틀(NAP 320×480 수정본 10-16)은 값 줄을 쉼표 항목 단위로 고르게 */
+        ? `<div style="margin-bottom:${Math.round(dpx2 * CANON.detailGap.label)}px"><span data-chip="1"${PA('label', i, d)} style="display:inline-flex;align-items:center;height:${Math.round(dpx2 * 1.5)}px;padding:0 ${Math.round(dpx2 * 0.5)}px;border-radius:999px;background:${moldPillBg};color:${moldPillFg};font-weight:${dLw};font-size:${Math.round(dpx2 * 0.9)}px;line-height:1">${esc(labelOf(d.label))}</span></div><div${PA('value', i, d)}${align === 'center' ? ' style="text-wrap:balance;word-break:keep-all;overflow-wrap:normal"' : ''}>${String(d.value).split(/,\s*/).map(it => `<span style="white-space:nowrap">${esc(nb(it))}</span>`).join('ㅣ\u200B')}</div>`
+        : `<div><b${PA('label', i, d)} style="font-weight:${dLw}">${esc(labelOf(d.label))}</b></div><div${PA('value', i, d)}${align === 'center' ? ' style="text-wrap:balance;word-break:keep-all;overflow-wrap:normal"' : ''}>${align === 'center' ? String(d.value).split(/,\s*/).map(it => `<span style="white-space:nowrap">${esc(nb(it))}</span>`).join(', ') : esc(nb(d.value)).replace(/\n/g, '<br/>')}</div>`).join('');   /* 가운데 정렬 틀(NAP 320×480 수정본 10-16)은 값 줄을 쉼표 항목 단위로 고르게 */
       // 「상세 입력 시 하단부터」(M메인 템플릿 1:8625): 쓰는 줄이 적으면 아래 줄부터 채운다 — 블록 y 를 빈 줄만큼 내린다
       const dRow = dR.fillFromBottom ? { ...dR, y: dR.y + Math.max(0, cap - n) * (dR.pitch ?? dR.px * 1.2) } : dR;
-      if (rows.length) put('detail', dRow, dR.labelCol ? Math.min(cap, Math.max(1, Math.ceil(colH / pitchOf(dR)))) : Math.min(cap, Math.max(1, n)), dR.weight ?? fwOf('detailValue', pxOf(dR)), detailFg, `<div style="text-wrap:${dR.valuesOnly ? 'balance' : 'pretty'}${dR.valuesOnly ? ';word-break:keep-all;overflow-wrap:normal' : ''}">${inner}</div>`, rows.map(d => d.value).join(' '));   /* valuesOnly(인스타 가운데 2줄)는 두 줄 길이를 고르게 */
+      if (rows.length) put('detail', dRow, CLH ? CLH.lines : dR.labelCol ? Math.min(cap, Math.max(1, Math.ceil(colH / pitchOf(dR)))) : (moldNoCut && TR.detailOverflow ? Math.max(1, n) : Math.min(cap, Math.max(1, n))) /* 12-14: 넘침이면 실제 줄 수로 덩어리 높이(그림 비키기 bandDrop 이 바닥을 바로 보게) */, dR.weight ?? fwOf('detailValue', pxOf(dR)), detailFg, `<div style="text-wrap:${dR.valuesOnly ? 'balance' : 'pretty'}${dR.valuesOnly ? ';word-break:keep-all;overflow-wrap:normal' : ''}">${inner}</div>`, rows.map(d => d.value).join(' '));   /* valuesOnly(인스타 가운데 2줄)는 두 줄 길이를 고르게 */
       if (used.detail) Object.assign(used.detail, { items: rows.map(d => ({ label: labelOf(d.label), value: String(d.value ?? ''), rows: d.rows ?? 1, col: !!d.col, inline: !!d.inline })), labelCol: Math.round((dR.labelCol ?? 0) * k), valueW: MR.detail.valueW ? Math.round(MR.detail.valueW * k) : null, gap: dR.labelCol ? Math.round((dR.gap ?? 0) * k) : 0 });   /* 겹침 교정(overlapFix)이 행마다 실제 글자 폭을 어림하려고 — 라벨 열·값 열 폭·줄 수 */
     }
     if (MR.date && mR && (copy.date || ctx.core?.deadline || ctx.kind === 'recruit')) {   // 달력 마감일 줄(1:8706~8776): 마지막 메인 줄 y + 59.3, Regular 32(2배), 「~5/26」(0 없이). 이 줄만 색이 달라도 된다 — 지금은 같은 색
@@ -3590,7 +3697,19 @@ ${tplLogo}${kvWrap(tplObject)}
     if (liftC) fired('scrim.center.lift');
     const vOff = (mold.vCenter && blocks.length) ? Math.round((h / 2 - (top00 + bot0) / 2) * 10) / 10 : -liftC;
     if (vOff) { for (const b of blocks) b.t = Math.round((b.t + vOff) * 10) / 10; for (const u of Object.values(used)) { u.top = Math.round((u.top + vOff) * 10) / 10; u.y = Math.round((u.y + vOff) * 10) / 10; } if (mold.vCenter) fired('templateMold.vCenter'); }
-    const top0 = top00 + vOff, bot = bot0 + vOff;
+    // 12-10 사용자 「기본안은 이렇게 여백 없게 생성되는건 조정하는 규칙없나요?」(GS 가로 띠: 메인 2줄 + 정보 2줄이 실측 「메인 top」부터 쌓여 「모집직무」가 바닥에 붙음 — r1 970×250 위 65·아래 5px).
+    //   가로로 긴 틀(폭 ≥ 높이 2.5배)에서 글 덩어리 아래 여백이 위 여백보다 작으면 위아래가 같아지도록 올린다(공식 예시 970 아래 35~49px ≈ 위와 비슷).
+    //   규정·잠긴 매체 틀(줄 y 가 매체 규정)은 건드리지 않는다. 매체 안전영역(숫자)이 있으면 그 위·아래를 먼저 지키고, 로고가 글 위 같은 열에 있으면 로고 아래 + 4% 위로는 안 올린다. 사람이 글자를 옮겼거나(manual)·세로 기준(textAnchor)을 골랐으면 손대지 않는다.
+    let vBal = 0;
+    if (blocks.length && !mold.vCenter && !liftC && w / h >= 2.5 && !MAN?.text && !ED?.textAnchor && !lockedMold && !officialMold && !mold.slotOfficial) {   // 규정 매체 틀(자소설·리멤버·에브리타임 등 y 실측이 규정)은 그대로
+      const sa = rules?.safeArea ?? {}, tt = top00 + vOff, bb = h - (bot0 + vOff);
+      const logoAbove = tLogo && tLogo.y + tLogo.h <= tt && tLogo.x < sx + colW && tLogo.x + tLogo.w > sx;
+      const minTop = Math.max(typeof sa.top === 'number' ? sa.top : 0, logoAbove ? tLogo.y + tLogo.h + Math.round(h * 0.04) : 0, Math.round(h * 0.08));
+      const minBot = typeof sa.bottom === 'number' ? sa.bottom : 0;
+      if (bb < tt || bb < minBot) { const want = Math.max((tt - bb) / 2, minBot - bb); vBal = -Math.max(0, Math.min(want, tt - minTop)); vBal = Math.round(vBal * 10) / 10; }
+      if (vBal) { for (const b of blocks) b.t = Math.round((b.t + vBal) * 10) / 10; for (const u of Object.values(used)) { u.top = Math.round((u.top + vBal) * 10) / 10; u.y = Math.round((u.y + vBal) * 10) / 10; } fired('templateMold.vBalance'); }
+    }
+    const top0 = top00 + vOff + vBal, bot = bot0 + vOff + vBal;
     if (mold.font) fired('templateMold.font');   // 틀 글꼴(mold.font — NAP HS화성 샘플 A2Z 7 Bold = 에이투지체, 10-15 밤): 틀 글 덩어리에만
     const textCol = `<div data-text-col="1" style="position:absolute;left:${sx}px;top:${top0}px;width:${colW}px;height:${Math.round((bot - top0) * 10) / 10}px${mold.font ? `;font-family:${fontStack(mold.font)}` : ''}">${blocks.map(b => b.html.replace('top:@@px', `top:${Math.round((b.t - top0) * 10) / 10}px`)).join('\n')}</div>`;
     // 지면 처리가 영역이면(PC메인 왼쪽 350×280) 브랜드 지면은 그 영역에만 — 나머지는 템플릿 고정 바탕(bgCss)
@@ -3600,7 +3719,44 @@ ${tplLogo}${kvWrap(tplObject)}
     //   하단 띠(native/contain/cover + 윗변 녹임), 왼쪽 열(cover + 오른변 녹임). 사각형으로 뚝 잘라 넣지 않는다 — tplObject(위 템플릿 칸 문법)를 그대로 쓴다
     // KV: 자유 배치면 일반 경로와 같은 그림(오른쪽 열 bleedRight · 아래 띠 bleedBottom · 가이드 모서리/누끼 상자는 tplObject), 자소설은 샘플 그림 칸(tplObject)
     if (moldFreeKv) fired('templateMold.freeKv');
-    const moldKv = kvWrap((AM && AM.kv !== 'keep' && AM.kv && imgCorner) ? alignObjectHtml(tplObject, TA) : tplObject);   // 정렬 프리셋(10-19): 거울 모서리 칸은 녹임 방향·배경 위치 낱말도 뒤집는다(왼쪽 열·아래 띠는 기존 분기가 그대로 맞다)
+    // 12-08 생성 품질(누리테크 데모, 사용자 「글자 뒤로 올려」): 아래 띠(cover)는 띠 높이만큼만 그려 주인공(3D 원판) 아래가 잘렸다(인스타 1080 원판 30%) —
+    //   글자 덩어리가 실제로 끝난 줄(bot) 아래로 주인공이 다 들어가면 띠를 위로 늘려(윗변 녹임은 그대로) 글자 뒤 지면까지 그림을 올린다. 주인공 윗변은 글자 바닥 + 3% 아래,
+    //   아랫변은 지면 바닥 − 3% 위. 주인공이 그 사이에 다 안 들어가면(구글 580 — 원판이 글자 아래 남은 높이보다 크다) 지금보다 많이 보일 때만 올린다. 사진은 하지 않는다(글자 뒤에 장면이 깔린다)
+    const bandLift = (() => {
+      if (!(tImage && imgBottomBand && bandMode === 'cover' && hasKv && !cutout && !isCutout && !transparent && !bandCrop && !colFit?.fit && kvAR && kvAR < tImage.w / tImage.h && blocks.length && !kvKindPhoto)) return null;
+      const f = profileFocus(style.kvMeta?.field); if (!f?.h) return null;
+      const m0 = /url\('[^']*'\) (\S+) (\S+)\/cover/.exec(tplObject); if (!m0) return null;
+      const dispH = tImage.w / kvAR, bh = tImage.h, t = m0[2];
+      const oy = /px$/.test(t) ? parseFloat(t) : /%$/.test(t) ? (bh - dispH) * parseFloat(t) / 100 : t === 'bottom' ? bh - dispH : t === 'top' ? 0 : t === 'center' ? (bh - dispH) / 2 : null; if (oy == null || !Number.isFinite(oy)) return null;
+      const MF = (parseFloat(/data-melt="([\d.]+)"/.exec(tplObject)?.[1] ?? '37') || 37) / 100;
+      const fy0 = (f.y - f.h / 2) * dispH, fy1 = (f.y + f.h / 2) * dispH, edge = Math.round(h * 0.03);
+      const vis = (T, bt) => Math.max(0, Math.min(T + fy1, h) - Math.max(T + fy0, bt + MF * (h - bt) * 0.5)) / Math.max(1, fy1 - fy0);   // 녹임 절반 아래부터 보인다고 친다
+      const T = Math.round(Math.max(h - dispH, h - edge - fy1, bot + edge - fy0));
+      // 띠 윗변 = 글자 바닥 − 6%(글자 뒤는 거의 투명), 녹임은 그 윗변에서 주인공 윗변까지 — 주인공은 원색, 글자 뒤엔 그림 속 다른 사물(원통·궤도 선)이 비치지 않게
+      const nt = Math.max(0, Math.round(Math.min(tImage.y, Math.max(T, bot - h * 0.06))));
+      const fadeTo = Math.max(1, Math.min(100, Math.round((T + fy0 - nt) / (h - nt) * 1000) / 10));
+      const v0 = vis(tImage.y + oy, tImage.y), v1 = Math.min(1, Math.max(0, Math.min(T + fy1, h) - Math.max(T + fy0, nt)) / Math.max(1, fy1 - fy0));
+      if (nt >= tImage.y || v1 < v0 + 0.08) return null;
+      return { top: nt, oy: T - nt, fadeTo, v0: Math.round(v0 * 100) / 100, v1: Math.round(v1 * 100) / 100 };
+    })();
+    const liftMask = bandLift ? `-webkit-mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,0.35) ${Math.round(bandLift.fadeTo * 50) / 100}%,#000 ${bandLift.fadeTo}%);mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,0.35) ${Math.round(bandLift.fadeTo * 50) / 100}%,#000 ${bandLift.fadeTo}%);` : '';
+    const tplObjectB = bandLift ? tplObject.replace(/<div data-object="1"[^>]*>/, tag => tag.replace(`top:${tImage.y}px`, `top:${bandLift.top}px`).replace(`height:${tImage.h}px`, `height:${h - bandLift.top}px`).replace(/(url\('[^']*'\) \S+ )\S+(\/cover)/, `$1${bandLift.oy}px$2`)
+      .replace(/-webkit-mask-image:[^;]*;mask-image:[^;]*;/, liftMask).replace(/data-melt="[\d.]+"/, `data-melt="${bandLift.fadeTo}"`)) : tplObject;
+    if (bandLift && tplObjectB !== tplObject) { fired('templateMold.bandLift'); TR.bandLift = bandLift; }
+    // 12-14 부작용 정정(일러스트 케이스 580×400: 상세가 3줄이 되며 아래 띠 그림과 겹침): 아래 띠 그림이 글 덩어리 바닥(bot) + 2% 보다 위에서 보이기 시작하면(녹임 절반 지점 기준)
+    //   (띠 윗변 기준) 띠를 그만큼 내린다(칸 높이를 줄이고 그림 위치는 칸 기준 그대로 — 그림째 내려가 아래가 잘린다). 띠 높이의 40% 까지만, 그 이상은 넘침 표시(guide.textOnImage). 규정·잠긴 틀은 그대로
+    const bandDrop = (() => {
+      if (bandLift || !(tImage && imgBottomBand && hasKv && blocks.length && moldNoCut && TR.detailOverflow && !officialMold)   /* 상세가 넘쳐 늘어난 경우만(넘침 없는 사진 띠는 예전 녹임 그대로) */ || tImage.y + tImage.h < h - 1) return null;
+      const MF = (parseFloat(/data-melt="([\d.]+)"/.exec(tplObject)?.[1] ?? '37') || 37) / 100;
+      const need = bot + Math.round(h * 0.02) - tImage.y;   // 띠 윗변이 글 바닥 + 2% 아래(일러스트·누끼는 주인공이 띠 윗변부터 보여 녹임 절반 기준으론 머리가 글에 닿았다)
+      if (MF < 0) return null;
+      if (need <= 0.5) return null;
+      const dy = Math.min(Math.ceil(need), Math.round(tImage.h * 0.4));
+      return { dy, top: tImage.y + dy, full: dy >= need - 0.5 };
+    })();
+    const tplObjectD = bandDrop ? tplObjectB.replace(/<div data-object="1"[^>]*>/, tag => tag.replace(`top:${tImage.y}px`, `top:${bandDrop.top}px`).replace(`height:${tImage.h}px`, `height:${tImage.h - bandDrop.dy}px`)) : tplObjectB;
+    if (bandDrop && tplObjectD !== tplObjectB) { fired('templateMold.bandDrop'); TR.bandDrop = bandDrop; if (!bandDrop.full) fired('guide.textOnImage'); }
+    const moldKv = kvWrap((AM && AM.kv !== 'keep' && AM.kv && imgCorner) ? alignObjectHtml(tplObjectD, TA) : tplObjectD);   // 정렬 프리셋(10-19): 거울 모서리 칸은 녹임 방향·배경 위치 낱말도 뒤집는다(왼쪽 열·아래 띠는 기존 분기가 그대로 맞다)
     TR.mode = 'templateMold';
     TR.place = { ...TR.place, mode: 'mold', tImage, imgCol: imgLeftCol ? 'left' : imgRightCol ? 'right' : imgBottomBand ? 'bottom' : imgCorner ? 'corner' : null, zone: { ...(TR.place?.zone ?? {}), col: { x: sx, y: top0, w: colW, h: Math.round(bot - top0) }, cut: null, side: 'template', align: TA ?? mold.align ?? 'left', v: 'top', margin: { left: sx, top: top0, right: w - sx - colW, bottom: h - bot } } };
     TR.copy = { ...(TR.copy ?? {}), main: copy.main, sub: used.sub ? copy.sub : null, date: used.date ? copy.date : (TR.copy?.date ?? null), details: used.detail ? moldDetailSrc.filter(d => !d.extraRow || (moldRowsShown ?? []).some(r => r.label === d.label)).map(d => d.label) : [] };   // main: 틀 사다리가 바꾼 뒤의 문구(11-09: 전달 시트·검수 표가 렌더와 어긋나던 것)
@@ -3629,7 +3785,20 @@ ${tplLogo}${kvWrap(tplObject)}
     if (ALB && style.logo && !style.logoKv && hasKv && tImage && !tplLogo.includes('data-logo="1"')) {
       const cutAL = tImage.h >= h - 1, r = cutAL ? ALB.cutout : ALB.thumbnail;
       if (r) { const ax = Math.round(tImage.x + (r.dx ?? 0)), ay = Math.round(tImage.y + (r.dy ?? 0));
-        adLabelLogo = `<div data-logo-slot="adlabel" style="position:absolute;left:${ax}px;top:${ay}px;width:${r.w}px;height:${r.h}px;display:flex;align-items:center;justify-content:flex-start;z-index:3;pointer-events:none"><img data-logo="1" src="${esc(logoSrc ?? style.logo)}" alt="" style="display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;${cutAL ? logoFilter : ''}"/></div>`;   // 오브젝트형(지면 위)은 지면에 맞춘 로고 톤(흰 로고 → 단색), 썸네일형(사진 위)은 원본
+        // 12-08 생성 품질(누리테크 데모): 썸네일형도 원본 고정이면 파랑 그림 위 남색 글자 로고가 묻혔다 — 썸네일 왼쪽 위 사분면 색(kvMeta.field.quadrants.tl, 위 logoUnder 와 같은 자료)과
+        //   로고 실측 색 대비가 3:1 미만인 몫이 30% 이상이면 단색(어두운 그림 → 흰색, 밝은 그림 → 검정)으로, 심볼은 원색 유지. 대비가 되면 예전처럼 원본
+        const alUnder = (!cutAL && (style.kvMeta?.field?.opaque ?? 1) >= 0.5) ? (style.kvMeta?.field?.quadrants?.tl ?? null) : null;
+        const alCs = style.logoMeta?.colors ?? null;
+        const alLow = (alUnder && alCs?.length) ? alCs.filter(c => contrast(c.hex, alUnder) < 3).reduce((a, c) => a + c.share, 0) / (alCs.reduce((a, c) => a + c.share, 0) || 1) : 0;
+        const alFilter = cutAL ? logoFilter : alLow >= 0.3 ? (contrast(alUnder, WHITE) >= 3 ? 'filter:brightness(0) invert(1)' : 'filter:brightness(0)') : '';
+        if (!cutAL && alFilter) fired(alFilter.includes('invert') ? 'templateMold.adLabelLogo.white' : 'templateMold.adLabelLogo.black');
+        const alSrc = (!cutAL && alFilter) ? (style.logoMono ?? style.logo) : !cutAL ? style.logo : (logoSrc ?? style.logo);
+        const alEm = (!cutAL && alFilter && style.logoMeta?.emblem?.x1) ? Math.round(style.logoMeta.emblem.x1 * 1000) / 10 : null;
+        const alCss = 'display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain';
+        const alMk = (a, b) => `-webkit-mask-image:linear-gradient(to right,${a} ${alEm}%,${b} ${alEm}%);mask-image:linear-gradient(to right,${a} ${alEm}%,${b} ${alEm}%)`;
+        const alImg = alEm == null ? `<img data-logo="1" src="${esc(alSrc)}" alt="" style="${alCss};${alFilter}"/>`
+          : `<span data-logo-keep="${alEm}" style="position:relative;display:block;width:fit-content;max-width:100%;max-height:100%;line-height:0"><img data-logo-emblem="1" src="${esc(style.logo)}" alt="" style="${alCss};${alMk('#000', 'transparent')}"/><img data-logo="1" src="${esc(alSrc)}" alt="" style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;${alFilter};${alMk('transparent', '#000')}"/></span>`;
+        adLabelLogo = `<div data-logo-slot="adlabel" style="position:absolute;left:${ax}px;top:${ay}px;width:${r.w}px;height:${r.h}px;display:flex;align-items:center;justify-content:flex-start;z-index:3;pointer-events:none">${alImg}</div>`;   // 오브젝트형(지면 위)은 지면에 맞춘 로고 톤(흰 로고 → 단색), 썸네일형(사진 위)은 대비가 모자랄 때만 단색
         TR.logo = { ...(TR.logo ?? {}), adLabel: { x: ax, y: ay, w: r.w, h: r.h, kind: cutAL ? 'cutout' : 'thumbnail' } }; fired('templateMold.adLabelLogo'); }
     }
     return `${open('')}

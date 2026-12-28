@@ -34,7 +34,7 @@ const log = (...a) => console.log('[freejobs]', ...a);
 
 const newId = () => `fj-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 const modeOf = b => MODES.includes(b?.mode) ? b.mode : 'suggest';
-const dedupKey = b => b?.campaignId != null ? `${modeOf(b)}::${b.specId}::${b.campaignId}` : null;
+const dedupKey = b => b?.campaignId != null ? `${modeOf(b)}${b.refill ? '-refill' : ''}::${b.specId}::${b.campaignId}` : null;   // 12-10: 앱 검수 탈락 칸 다시 채우기(refill)는 본 작업과 따로
 export const positionOf = id => id === RUNNING ? 0 : QUEUE.indexOf(id) + 1;   // running 0 · 큐 1부터 · 끝났으면 0
 const isLegacyTones = s => Array.isArray(s) && s.length === DEFAULT_STYLES.length && s.every((x, i) => x === DEFAULT_STYLES[i]);
 
@@ -141,7 +141,9 @@ export function enqueue(body, deps = {}) {
   // 옛 앱이 보내던 톤 3종(typo/bright/dark)은 「지정 없음」으로 — 11-09 부터 방향은 구성 축(KV 유형별 pickCompositions)
   const styles = Array.isArray(body.styles) && body.styles.length && !isLegacyTones(body.styles) ? body.styles : null;
   const engine = body.engine === 'api' && API_ENGINE_ENABLED ? 'api' : 'claude-code';
-  const nb = { ...body, mode, specId, styles: styles ?? undefined, engine, review: body.review === true };
+  // 12-10 「다 비슷한느낌」: 같은 캠페인·규격의 몇 번째 생성인지 → 표현 축 세트(server/freedesign.js EXPR_SETS) 를 돌려 쓴다. 앱이 보내면 그 값(새로고침·서버 재시작에도 이어짐), 없으면 이 서버가 본 작업 수
+  const exprSeed = Number.isFinite(Number(body.exprSeed)) && body.exprSeed != null ? Number(body.exprSeed) : [...JOBS.values()].filter(x => x.mode === 'suggest' && x.specId === specId && x.campaignId != null && x.campaignId === (body.campaignId ?? null)).length;
+  const nb = { ...body, mode, specId, styles: styles ?? undefined, engine, review: body.review !== false, exprSeed };   // 12-10 사용자 결정: 자기 검토 기본 켬(렌더 PNG 를 보고 KV–지면 이음·넘침·중복을 스스로 고친다). 끄려면 review:false
   const j = { id: newId(), mode, status: 'queued', stage: 'queued', specId, specIds: mode === 'spread' ? [...body.specIds] : null, campaignId: body.campaignId ?? null, dedupKey: key, styles, createdAt: Date.now(), partial: [], calls: [], progress: { done: 0, total: totalOf(nb, mode) }, body: nb,
     deps: { engines: { suggest: deps.freeDesign ?? realFreeDesign, revise: deps.freeRevise ?? realFreeRevise, spread: deps.freeSpread ?? realFreeSpread }, client: deps.client ?? null, dir: deps.dir ?? JOBS_DIR } };
   JOBS.set(j.id, j); QUEUE.push(j.id);

@@ -60,6 +60,12 @@ export const FILE_NAME_RULES = {
   'naver-gfa-native-mo-342x228': '{company}_네이버(M통합 네이티브)',   // 엑셀 밖: M통합 네이티브 — PC 와 이름이 겹치지 않게
   'naver-gfa-native-pc-profile-300': '{company}_네이버(네이티브_로고)',
   'naver-gfa-native-mo-profile-300': '{company}_네이버(M통합 네이티브_로고)',
+  // 디맨드젠 (엑셀 밖 — 12-28 노션 검수 「[디맨드젠] 파일명·규격」 표). 크기 표기는 「x」(엑셀 「*」가 아니라 노션 표 그대로)
+  'demandgen-square-1200x1200': '{company}_디맨드젠_정사각형(1200x1200)',
+  'demandgen-portrait-960x1200': '{company}_디맨드젠_세로_카테고리(960x1200)',
+  'demandgen-landscape-1200x628': '{company}_디맨드젠_가로(1200x628)',
+  'demandgen-vertical-1080x1920': '{company}_디맨드젠_세로_9x16(1080x1920)',
+  'demandgen-logo-1200': '{company}_디맨드젠_로고(1200x1200)',
   // 블라인드 (44~45)
   'blind-feed-image': '{company}_블라인드(피드광고)',
   'blind-post-banner': '{company}_블라인드(게시글 배너,띠배너)',

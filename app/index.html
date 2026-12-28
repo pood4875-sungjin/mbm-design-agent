@@ -1559,7 +1559,7 @@
   #hero h1{font-weight:600;letter-spacing:-.03em}   /* 사용자 「semibold」 */
   .inputCard:is(#b,*){background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid var(--border);border-radius:28px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:16px 14px 12px 24px}
   .inputCard:is(#b,*):focus-within{border-color:var(--border2);box-shadow:0 2px 14px rgba(0,0,0,.12)}
-  .inputCard textarea:is(#b,*){min-height:52px;font-size:15px;line-height:1.55}
+  .inputCard textarea:is(#b,*){min-height:52px;font-size:15px;line-height:1.55;overflow-y:hidden}
   .inputCard .bar{margin-top:2px}
   .inputCard .sendb:is(#b,*){width:36px;height:36px;border-radius:50%}
   .inputCard .iconb:is(#b,*){margin-left:-10px}
@@ -2057,6 +2057,25 @@
   #inspector label.fchk:is(#b,*){display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:11px;line-height:16px}
   #inspector label.fchk > input:is(#b,*){flex:none;margin:0}
   #inspector .lnk[data-goall]:is(#b,*){display:inline-flex;align-items:center;padding:4px 0;margin-left:0;min-height:0;height:auto}
+  /* 12-10 노션 「매체 추가 생성 팝업 크기 및 탭 위치 고정」: 팝업 폭·목록 높이를 고정하고, 탭은 고른 것만 굵어지며 폭이 바뀌어 줄이 밀리던 것을 막는다(모든 탭 같은 굵기 · 탭 칸 높이 고정) */
+  #modal:has(.pkgtabs){width:min(640px,94vw)}
+  .pkgtabs button:is(#b,*),.pkgtabs button.on:is(#b,*){font-weight:600}
+  .pkgtabs + .pkgpick{height:min(52vh,460px);max-height:none}
+  /* 12-28 노션 「SVG 불러오기」 — 빈 페이지 가운데 파일 놓는 칸(프로토타입: 샘플 소재 판 위 「파일 추가 · 홈으로 이동」) */
+  #blankDrop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:3}
+  #blankDrop .bdCard{pointer-events:auto;width:min(620px,calc(100% - 48px));background:var(--panel,#fff);border:1px solid var(--border);border-radius:var(--k-r-card,12px);box-shadow:0 1px 2px rgba(0,0,0,.04);padding:16px}
+  #blankDrop .bdHead{display:flex;align-items:baseline;gap:8px;margin-bottom:12px}
+  #blankDrop .bdHead b{font-size:13px;font-weight:600;color:var(--ink)}
+  #blankDrop .bdHead span{font-size:12px;color:var(--sub)}
+  #blankDrop .bdZone{border:1px dashed var(--border2);border-radius:var(--r-sm,8px);background:var(--soft);padding:36px 20px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+  #blankDrop .bdZone.over{border-color:var(--focus,#0D99FF);background:color-mix(in srgb,var(--focus,#0D99FF) 8%,var(--soft))}
+  #blankDrop .bdZone svg.ic{width:28px;height:28px;stroke:var(--sub);fill:none;stroke-width:1.5}
+  #blankDrop .bdZone p{margin:0;font-size:13px;line-height:1.55;color:var(--ink)}
+  #blankDrop .bdZone small{font-size:11.5px;color:var(--sub)}
+  #blankDrop .bdBtns{display:flex;gap:8px;margin-top:8px}
+  #blankDrop .bdMsg{font-size:12px;color:var(--sub);min-height:16px}
+  #blankDrop .bdMsg.bad{color:var(--danger,#D92D20)}
+  #blankDrop .bdFoot{font-size:11.5px;color:var(--sub);margin-top:10px;text-align:center}
 </style>
 <script>
   // 12-04 화면 테마 전환(사용자 「다크 라이트 모드 있었으면」): 시스템 → 라이트 → 다크. 고른 값은 localStorage 'mbm-theme'.
@@ -2376,7 +2395,7 @@
     if ($('sbNew')) $('sbNew').onclick = function () { $('tabAdd').click(); };
     if ($('sbRecent')) $('sbRecent').onclick = function () { var q = $('searchIn'); if (q && q.value) { q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); } var l = $('campList'); if (l) l.scrollTop = 0; };
     if ($('sbFold')) $('sbFold').onclick = function () { var open = this.getAttribute('aria-expanded') !== 'true'; this.setAttribute('aria-expanded', open ? 'true' : 'false'); $('campList').hidden = !open; };
-    $('tabAdd').onclick = function () { var t = loadTabs(); if (!t.some(function (y) { return y.id === 'new'; })) { t.push({ id: 'new', name: '새 캠페인' }); var bt = $('briefText'); if (bt) bt.value = ''; } saveTabs(t); openTab({ id: 'new' }); };   // 새 탭은 빈 입력 칸에서(앞 캠페인 브리프가 남아 있지 않게)
+    $('tabAdd').onclick = function () { var t = loadTabs(); if (!t.some(function (y) { return y.id === 'new'; })) { t.push({ id: 'new', name: '새 캠페인' }); var bt = $('briefText'); if (bt) { bt.value = ''; if (window.__fitBrief) window.__fitBrief(); } } saveTabs(t); openTab({ id: 'new' }); };   // 새 탭은 빈 입력 칸에서(앞 캠페인 브리프가 남아 있지 않게)
     new MutationObserver(function () {
       var v = document.body.getAttribute('data-view');
       if (v === 'home' && cur !== 'new') cur = null;

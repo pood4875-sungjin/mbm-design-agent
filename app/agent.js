@@ -29,7 +29,8 @@ const MEDIA_KO = Object.fromEntries(MEDIA.map(m => [m.id, m.name]));
 // 매체 키워드 — core/media 에 매체를 더하면 여기도 함께 늘려야 규칙 진행자가 알아듣는다
 const MEDIA_KW = {
   jasoseol: /자소설/, remember: /리멤버/, jobda: /잡다/, catch: /캐치/,
-  'google-gdn': /구글|GDN|google/i, 'nap-dsp': /NAP|나스미디어|DSP/i, kakao: /카카오/, instagram: /인스타|instagram/i, 'naver-gfa': /네이버|GFA/i,
+  // 12-28 노션 GDN·디맨드젠 통합 — 「구글」「GDN」이라고 써도 디맨드젠으로 읽는다(GDN 은 새로 고르는 목록에서 빠짐)
+  demandgen: /디맨드\s?젠|디멘드\s?젠|demand\s?gen|구글|GDN|google/i, 'nap-dsp': /NAP|나스미디어|DSP/i, kakao: /카카오/, instagram: /인스타|instagram/i, 'naver-gfa': /네이버|GFA/i,
   everytime: /에브리타임|에타/, blind: /블라인드/, daangn: /당근/, specup: /스펙업/, albamon: /알바몬/, gamejob: /게임잡/,
 };
 

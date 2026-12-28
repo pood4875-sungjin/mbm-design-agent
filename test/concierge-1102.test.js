@@ -19,8 +19,8 @@ const ctx = createContext(fields, 'recruit');
 const cut = normalizeStyle({ colors: ['#1E4FD8'], keyVisual: PNG, kvMeta: CUT, logo: PNG, logoTone: 'dark' });
 const traceOf = html => JSON.parse(html.match(/data-trace="([^"]*)"/)[1].replace(/&quot;/g, '"'));
 
-test('리멤버 누끼 → 오브젝트형 칸(mold.imageCutout) 6규격: 칸 그대로 center/contain · 블리드 없음 · 썸네일 열 아님', () => {
-  const Z = { 'remember-main-top-pc': [1316, 38, 844, 284], 'remember-main-top-mo': [605, 28, 346, 304], 'remember-main-mid-pc': [1303, 24, 880, 192], 'remember-main-mid-mo': [605, 28, 346, 304], 'remember-job-top-pc': [1303, 24, 880, 192], 'remember-job-top-mo': [689, 12, 412, 252] };
+test('리멤버 누끼 → 오브젝트형 칸(mold.imageCutout) 4규격(12-10 공고 상세 상단 2규격은 썸네일형만): 칸 그대로 center/contain · 블리드 없음 · 썸네일 열 아님', () => {
+  const Z = { 'remember-main-top-pc': [1316, 38, 844, 284], 'remember-main-top-mo': [605, 28, 346, 304], 'remember-main-mid-pc': [1303, 24, 880, 192], 'remember-main-mid-mo': [605, 28, 346, 304] };   // 12-10 노션: 공고 상세 상단 PC·MO 는 썸네일형만 — 오브젝트형 칸 없음(test/notion-1210.test.js)
   for (const [id, [x, y, w, h]] of Object.entries(Z)) {
     const html = renderAd(ctx, cut, specs[id]); const tr = traceOf(html);
     assert.ok(tr.rules.includes('templateMold.cutoutZone'), id);

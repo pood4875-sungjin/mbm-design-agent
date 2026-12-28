@@ -140,7 +140,8 @@
         "px": 43,
         "pitch": 54,
         "note": "공식 2-2 메인카피 두줄형: Pretendard Bold 43pt 행간 54px · 서브 38pt. 두 줄 각각 최소 240px",
-        "source": "공식 가이드 https://kakaobusiness.gitbook.io/main/ad/moment/performance/talkboard/content-guide · 외부DSP https://kakaobusiness.gitbook.io/dsp/dsp-1/960x300 (guide-collector 수집, 2026-11-02 읽음)"
+        "source": "공식 가이드 https://kakaobusiness.gitbook.io/main/ad/moment/performance/talkboard/content-guide · 외부DSP https://kakaobusiness.gitbook.io/dsp/dsp-1/960x300 (guide-collector 수집, 2026-11-02 읽음)",
+        "note1228": "12-28 피그마 두줄형: 메인 1·2 43px(줄 상자 43) · 상자 top 72·126 → 줄 간격 54 그대로"
       },
       "platform": "MO",
       "tool": "포토샵",
@@ -176,21 +177,27 @@
             "font": "Pretendard",
             "rows": {
               "main": {
-                "y": 91,
+                "y": 93.4,
                 "px": 46,
-                "pitch": 57,
+                "pitch": 58,
                 "weight": 700,
                 "lines": 1,
                 "x": 43,
                 "w": 526,
                 "color": "#191919",
-                "twoLineY": 65.5,
-                "note": "한 줄 y91 · 두 줄 y65.5"
+                "twoLineY": 67.7,
+                "note": "한줄형: 글상자 (43,92) 526×58 · 46px 행간 58 → y = 92 + (58 − 46×1.2)/2 = 93.4(y = 글리프 상자 top, core/guidecheck.js glyphTop 과 같은 기준). 두줄형: 43px 줄 상자 (43,72)·(43,126) 526×43 → 줄 간격 54(mainTwoLine.pitch) · 첫 줄 가운데 93.5 = top + 27 → twoLineY = 66.5 + (54 − 43×1.2)/2 = 67.7",
+                "before1228": {
+                  "y": 91,
+                  "pitch": 57,
+                  "twoLineY": 65.5
+                },
+                "source1228": "12-28 노션 검수 「[카카오] 비즈보드 가이드 규격 업데이트」 — 피그마 「카카오 비즈보드(MO)」 960×300 글상자 실측"
               },
               "sub": {
-                "y": 162,
+                "y": 160.2,
                 "px": 38,
-                "pitch": 47,
+                "pitch": 44,
                 "weight": 400,
                 "lines": 1,
                 "x": 43,
@@ -200,10 +207,21 @@
                 "sep": " ",
                 "byMainLines": {
                   "2": {
-                    "y": 187.5
+                    "y": 185.2
                   }
                 },
-                "note": "둘째 줄 글감 = 접수기간 날짜만, 라벨 없이(보드 샘플 12/12)"
+                "note": "둘째 줄 글감 = 접수기간 날짜만, 라벨 없이(보드 샘플 12/12). 12-28 피그마 「상세 문구」: 38px 자간 −0.1% 행간 44 · 한줄형 글상자 (43,161) 526×44 → y = 161 + (44 − 45.6)/2 = 160.2 · 두줄형 (43,186) 526×44 → y 185.2",
+                "before1228": {
+                  "y": 162,
+                  "pitch": 47,
+                  "byMainLines": {
+                    "2": {
+                      "y": 187.5
+                    }
+                  }
+                },
+                "ls": -0.1,
+                "source1228": "12-28 노션 검수 「[카카오] 비즈보드 가이드 규격 업데이트」 — 피그마 「카카오 비즈보드(MO)」 960×300 글상자 실측"
               }
             },
             "image": {

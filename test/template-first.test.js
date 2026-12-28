@@ -242,25 +242,20 @@ test('잡다 MO 343×160 틀 — 템플릿 1:6071 + 샘플 7: 메인 20/700 (20,
   assert.match(html, /data-object="1" style="position:absolute;left:\d+px;top:\d+px;width:\d+px;height:\d+px;/);
 });
 
-test('에브리타임 틀 — 커뮤니티보드 1:771(메인 45 y79 · 날짜 35 y144, 굵기는 틀 없음 → 가이드 800 · 오브젝트 칸 320×258@658,0) · 홈배너 1:785(메인 30/700 y45 · 「모집기간: 값」 30/500 y94 짧은 날짜로 1줄 · 칸 220×200@400,0) · 홈카드 1:802(서브 31/700 y42 · 메인 52/800 y98 간격 68 · 「모집직무」 줄 + 값 줄 y253 · 로고 우상단 칸 · 오브젝트 401×258@329,228)', () => {
+// 12-28 노션 검수 「[에브리타임] 소재 가이드 업데이트 + 레이아웃 선택」(그림 8·9·10)으로 틀 수치가 바뀌었다 — 예전 값(1:771·1:785·1:802 실측)은 각 틀 before1228. y = 글상자 top + (행간 − 글자×1.2)/2
+test('에브리타임 틀(12-28 가이드) — 커뮤니티보드 세줄형 자동(메인 45 · 서브 36 · 날짜 25, 로고 칸 834,28) · 홈배너 메인 32 두 줄 간격 49 + 「모집기간: 값」 24 · 홈카드 서브 40 · 메인 50 간격 68 · 상세 26 두 줄 간격 58 · 로고 칸 465,20', () => {
   const cb = renderAd(ctx, flat, specs['everytime-community-board']); const t1 = traceOf(cb), R1 = t1.mold.rows;
-  assert.equal(t1.mode, 'templateMold');
-  assert.deepEqual([R1.main.y, R1.main.px, R1.main.weight, R1.date.y, R1.date.px, R1.date.weight], [79, 45, 700, 144, 35, 600]);   // 10-16 샘플 실측: 템플릿 Bold 45 · SemiBold 35, DN Bold/SemiBold
+  assert.equal(t1.mode, 'templateMold'); assert.equal(t1.moldType.id, 'B', '접수기간이 있으면 세줄형');
+  assert.deepEqual([R1.main.y, R1.main.px, R1.main.weight, R1.date.y, R1.date.px], [47.5, 45, 700, 173.5, 25]);
   assert.match(cb, /data-field="date"[^>]*>9\.22\(월\) - 10\.12\(일\)</);
   const hb = renderAd(ctx, flat, specs['everytime-home-banner']); const t2 = traceOf(hb), R2 = t2.mold.rows;
-  assert.deepEqual([R2.main.y, R2.main.px, R2.main.weight, R2.detail.y, R2.detail.px, R2.detail.weight, R2.detail.lines], [45, 30, 700, 94, 30, 500, 1]);
-  assert.match(hb, /<b style="font-weight:500">모집기간:<\/b> (~10\.12\(일\)|9\.22\(월\) - 10\.12\(일\))/, '1줄 칸(369px, 10-16 템플릿 글자 상자 폭)에 들어가는 날짜');
+  assert.deepEqual([R2.main.y, R2.main.px, R2.main.pitch, R2.main.weight, R2.sub.y, R2.sub.px], [32.8, 32, 49, 700, 137.1, 24]);
+  assert.match(hb, /data-field="sub"[^>]*>모집기간: (~10\.12\(일\)|9\.22\(월\) - 10\.12\(일\))/, '서브 줄 = 접수기간');
   assert.match(hb, /data-object="1" style="position:absolute;left:\d+px;top:0px;width:\d+px;height:200px;/);
-  const hc = renderAd(ctx, { ...flat, __fix: {} }, specs['everytime-home-card-image']); const t3 = traceOf(hc), R3 = t3.mold.rows;   // __fix {}: 겹침 교정 사다리 끔(10-19) — 이 픽스처의 긴 직무 값이 그림 칸 밑으로 흘러 사다리가 글자를 0.84 로 줄인다(의도된 동작, test/overlap-fix.test.js). 여기선 틀 실측값만 확인
-  assert.deepEqual([R3.sub.y, R3.sub.px, R3.main.y, R3.main.px, R3.main.pitch, R3.main.weight, R3.detail.y, R3.detail.px, R3.detail.pitch], [42, 31, 98, 52, 68, 800, 309, 23, 30]);   // 10-16 코엑스 최종 67:910: 「모집분야」 알약(50,253 118×39) + 값 Bold 23 y309
-  assert.match(hc, /data-field="chip" style="position:absolute;left:0px;top:[\d.]+px;width:118px;height:39px;[^"]*justify-content:flex-start;border-radius:0px;background:transparent/, '「모집분야」 라벨 글자만 — 10-16 사용자 「라운드 없애 줘」(알약 없이 같은 자리)');
-  assert.doesNotMatch(hc, /data-chip="1"/, '홈카드에 알약 없음');
-  assert.match(hc, /data-field="detail"[^>]*font-size:23px;line-height:30px;font-weight:700;[^>]*><div style="text-wrap:pretty"><div>자유직무/, '값 Bold 23, 라벨 없이');
-  assert.ok(t3.rules.includes('templateMold.plainLabel') && !t3.rules.includes('templateMold.chipLabel') && !t3.rules.includes('templateMold.freeKv'), t3.rules.join(','));
-  assert.match(hc, /data-logo-slot="1" style="position:absolute;left:530px;top:30px;width:160px;height:40px;[^"]*justify-content:flex-end/);
-  const ob = hc.match(/data-object="1"(?: data-bleed="1")? style="position:absolute;left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px/);   // 10-15 밤: 모서리 칸 누끼는 블리드(data-bleed) 허용 — 칸의 왼쪽·위 경계만 지킨다
-  assert.ok(ob && +ob[1] >= 329 && +ob[1] + +ob[3] <= 730 && +ob[2] + +ob[4] <= 486, '누끼는 글자 상자를 피한 칸(오른쪽 열·모서리, 10-15 밤 자유 배치) 안: ' + (ob && ob[0]));
-  { const ti = t3.place.tImage; assert.ok(ti.x >= 329 && ti.x + ti.w <= 730 && ti.y + ti.h <= 486, `KV 는 글자 상자를 피한 칸(오른쪽 열 또는 모서리, 10-15 밤 자유 배치): ${JSON.stringify(ti)}`); }
+  const hc = renderAd(ctx, { ...flat, __fix: {} }, specs['everytime-home-card-image']); const t3 = traceOf(hc), R3 = t3.mold.rows;
+  assert.deepEqual([R3.main.y, R3.main.px, R3.main.pitch, R3.main.weight, R3.detail.y, R3.detail.px, R3.detail.pitch], [128, 50, 68, 800, 326.4, 26, 58]);
+  assert.doesNotMatch(hc, /data-field="chip"/, '새 가이드에는 「모집분야」 칩 자리가 없다');
+  assert.match(hc, /data-logo-slot="1" style="position:absolute;left:465px;top:20px;width:155px;height:35px;[^"]*justify-content:flex-end/);
 });
 
 test('캐치 이미지형 틀 — PC 1:5765(서브 20 y56 · 타이틀 40 y93 1줄 · 기타문구 19 y164 간격 24.5 3줄 접수기간·모집직무 · 그림 칸 393×295@863,0) · MO 1:5782(서브 22 y87 · 타이틀 42 y129 간격 67 2줄 · 기타 24 y296 간격 44 · 그림 칸 전체) — 굵기·색은 틀 없음(FREE), 서브는 슬로건(가로형 날짜→서브 규칙 안 탐)', () => {
@@ -377,7 +372,7 @@ test.skip('NAP-DSP 틀(HS화성 디자이너 샘플 77:497·518·541·567, 사�
 
 test('네이버 모바일 DA·블라인드 피드/게시글 틀(공식 템플릿, 10-15 저녁) — 네이버 메인 52/800 pitch 56 + 서브 32 · 블라인드 피드 메인 85 pitch 104 + 날짜 48 + 상세 38 · 게시글 메인 56 pitch 69.4 + 날짜(라벨 없이, 템플릿 서브 자리) + 모집직무 · 카카오 비즈보드·인스타(템플릿 3종 갈림)·네이버 네이티브는 틀 없음', () => {
   const tn = traceOf(renderAd(ctx, glass, specs['naver-gfa-mobile-da-1250x560']));
-  assert.equal(tn.mode, 'templateMold'); assert.deepEqual([tn.mold.rows.main.y, tn.mold.rows.main.px, tn.mold.rows.main.pitch, tn.mold.rows.main.weight, tn.mold.rows.sub, tn.mold.rows.detail?.y, tn.mold.rows.detail?.px, tn.mold.rows.detail?.weight, specs['naver-gfa-mobile-da-1250x560'].rules.safeArea.measuredFromTemplate.mold.rows.detail.labelWeight, specs['naver-gfa-mobile-da-1250x560'].rules.safeArea.measuredFromTemplate.mold.rows.detail.labelCol], [62.3, 56, 73, 700, undefined, 228.2, 31, 400, 700, 130]);   // 10-16 오후 107:657: 서브 줄 없이 상세 2항목(모집 기간·모집 직무) 라벨 Bold 열 + 값 Regular 열(x400)   // 10-16 사용자 수정본 100:613: 글자 x270(규정 좌우 270), 메인 Bold 56 y62.3 행간 auto, 「모집 기간 | 날짜」 Medium 31 y228.2 · 키비주얼 칸 (553,262) 444×278 누끼 contain(mold.kv slot)
+  assert.equal(tn.mode, 'templateMold'); assert.deepEqual([tn.mold.rows.main.y, tn.mold.rows.main.px, tn.mold.rows.main.pitch, tn.mold.rows.main.weight, tn.mold.rows.sub, tn.mold.rows.detail?.y, tn.mold.rows.detail?.px, tn.mold.rows.detail?.weight, specs['naver-gfa-mobile-da-1250x560'].rules.safeArea.measuredFromTemplate.mold.rows.detail.labelWeight, specs['naver-gfa-mobile-da-1250x560'].rules.safeArea.measuredFromTemplate.mold.rows.detail.labelCol], [62.3, 56, 73, 700, undefined, 228.2, 25, 400, 700, 130]);   // 10-16 오후 107:657: 서브 줄 없이 상세 2항목(모집 기간·모집 직무) 라벨 Bold 열 + 값 Regular 열(x400)   // 10-16 사용자 수정본 100:613: 글자 x270(규정 좌우 270), 메인 Bold 56 y62.3 행간 auto, 「모집 기간 | 날짜」 Medium 31 y228.2 · 키비주얼 칸 (553,262) 444×278 누끼 contain(mold.kv slot)   // 12-14 공통 가이드 「축약 금지」: 이 브리프는 모집직무가 31px 4줄 칸에 안 들어가 예전엔 「… 등」 — 이제 글자를 줄여(31 → 25) 온전히
   assert.equal(tn.mold.rows.main.x, 270); assert.deepEqual(tn.place.tImage, { x: 553, y: 262, w: 444, h: 278 }); assert.ok(!tn.rules.includes('templateMold.freeKv'), '네이버 DA 는 칸 고정(kv slot)');
   const hn = renderAd(ctx, glass, specs['naver-gfa-mobile-da-1250x560']);
   assert.match(hn, /<b style="flex:0 0 130px;font-weight:700">모집 기간<\/b><span[^>]*>9\.22\(월\) - 10\.12\(일\)</, '「모집 기간」 라벨 열 + 날짜 값 열(107:657)');
@@ -402,11 +397,11 @@ test('네이버 모바일 DA·블라인드 피드/게시글 틀(공식 템플릿
   assert.equal(ti.mode, 'templateMold', '인스타 1080 은 10-16 사용자 수정본 틀');
   assert.deepEqual([ti.mold.rows.main.px, ti.mold.rows.main.weight, ti.mold.rows.main.align, ti.mold.rows.sub?.px, ti.mold.rows.detail?.px], [90, 700, 'center', 50, 40]);
   assert.match(detailOf(hi), /모집직무 ㅣ/, '12-02 새 가이드: 상세는 「라벨 ㅣ 내용」');
-  assert.match(hi, /data-logo-slot="1" style="position:absolute;left:835px;top:45px;width:195px;height:54px;[^"]*justify-content:flex-end/, '로고 오른쪽 위 (835,45) 195×39 틀 — 12-02 덩어리형 로고(1043×304, 가로:세로 3.4)는 칸 높이를 짧은 변 5%(54)까지(CANON.logoFloor)');
+  assert.match(hi, /data-logo-slot="1" style="position:absolute;left:815px;top:70px;width:195px;height:54px;[^"]*justify-content:flex-end/, '12-10 노션: 로고는 70px 안전 여백 안(815,70 · 오른쪽 끝 1010) — 전 (835,45) 195×39 틀 — 12-02 덩어리형 로고(1043×304, 가로:세로 3.4)는 칸 높이를 짧은 변 5%(54)까지(CANON.logoFloor)');
   { const wide = renderAd(ctx, normalizeStyle({ colors: ['#00146E'], keyVisual: PNG, kvMeta: RING, logo: PNG, logoTone: 'dark', logoMeta: { px: [1550, 182], tone: 'dark', solid: 0.56, colors: [{ hex: '#0F0F0F', share: 1 }] } }), specs['instagram-feed-1080']);
-    assert.match(wide, /data-logo-slot="1" style="position:absolute;left:835px;top:45px;width:195px;height:39px;/, '가로형 워드마크(8.5:1)는 틀 칸 195×39 그대로'); }
-  assert.deepEqual(ti.mold.logo, { x: 835, y: 45, w: 195, h: 54 });   // 12-02 덩어리형 로고 하한으로 그린 칸(틀 39 → 54) assert.deepEqual(ti.mold.image, { x: 131, y: 587, w: 818, h: 493 });   // 10-19: 786 → 818 (오른쪽 가장자리까지) · 11-10: 누끼면 칸이 가운데(실제 그린 칸)
-  const tk = traceOf(renderAd(ctx, glass, specs['kakao-bizboard-mo'])); assert.equal(tk.mode, 'templateMold'); assert.deepEqual([tk.mold.rows.main.y, tk.mold.rows.main.px, tk.mold.rows.main.pitch, tk.mold.rows.main.weight, tk.mold.rows.sub.y, tk.mold.rows.sub.px, tk.mold.rows.sub.weight], [91, 46, 57, 700, 162, 38, 400], '카카오 비즈보드 960×300 공식: 메인 Bold 46 · 서브 Regular 38'); assert.deepEqual(tk.place.tImage, { x: 603, y: 0, w: 314, h: 300 });   /* glass 는 누끼 → 공식 오브젝트 칸 */
+    assert.match(wide, /data-logo-slot="1" style="position:absolute;left:815px;top:70px;width:195px;height:39px;/, '가로형 워드마크(8.5:1)는 틀 칸 195×39 그대로(12-10 칸 자리 815,70 — 70px 여백 안)'); }
+  assert.deepEqual(ti.mold.logo, { x: 815, y: 70, w: 195, h: 54 });   // 12-10 로고 70px 여백 안(전 835,45) · 12-02 덩어리형 로고 하한으로 그린 칸(틀 39 → 54) assert.deepEqual(ti.mold.image, { x: 131, y: 587, w: 818, h: 493 });   // 10-19: 786 → 818 (오른쪽 가장자리까지) · 11-10: 누끼면 칸이 가운데(실제 그린 칸)
+  const tk = traceOf(renderAd(ctx, glass, specs['kakao-bizboard-mo'])); assert.equal(tk.mode, 'templateMold'); assert.deepEqual([tk.mold.rows.main.y, tk.mold.rows.main.px, tk.mold.rows.main.pitch, tk.mold.rows.main.weight, tk.mold.rows.sub.y, tk.mold.rows.sub.px, tk.mold.rows.sub.weight], [93.4, 46, 58, 700, 160.2, 38, 400], '카카오 비즈보드 960×300 공식: 메인 Bold 46 · 서브 Regular 38 (12-28 피그마: 메인 글상자 92 행간 58 · 상세 161 행간 44)'); assert.deepEqual(tk.place.tImage, { x: 603, y: 0, w: 314, h: 300 });   /* glass 는 누끼 → 공식 오브젝트 칸 */
 });
 
 test('카카오 PC디스플레이 1200×600 틀 — 한국앤컴퍼니 샘플(421:5491 픽셀 실측): 로고 왼쪽 위 (78,57) 127×50 · 메인 ExtraBold 72 2줄 y131 행간 88 · 날짜 Bold 52 y337 라벨 없이 · 키비주얼은 칸 고정 없이 기존 가이드(10-16)', () => {

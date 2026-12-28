@@ -158,12 +158,12 @@ export function createAiDesign(D) {
     const run = mine.filter(j => active(j) && j.mode !== 'spread').pop() ?? null;
     const spread = mine.filter(j => active(j) && j.mode === 'spread').pop() ?? null;
     const incoming = [...jobs.values()].some(j => j.cid === c.id && j.mode === 'spread' && active(j) && j.key !== keyOf(a) && (j.specIds ?? []).includes(a.specId) && !(j.doneSpecs ?? []).includes(a.specId));
-    const last = mine.filter(j => j.mode !== 'spread').pop() ?? null;
+    const last = mine.filter(j => j.mode !== 'spread' && !j.refillOf).pop() ?? null;   // 12-10: 검수 탈락 칸 다시 만들기(refill)는 본 작업 안내에 묶는다
     const parts = [];
     if (run) parts.push(statusHtml(run));
     if (spread) parts.push(`<div class="ai-status ai-spread" role="status"><div class="ai-line"><b>다른 규격으로 펼치는 중</b> <span class="ai-n">${spread.progress?.done ?? (spread.doneSpecs ?? []).length}/${spread.progress?.total ?? spread.specIds.length}</span></div><progress max="${spread.progress?.total ?? spread.specIds.length}" value="${spread.progress?.done ?? (spread.doneSpecs ?? []).length}" aria-label="펼치기 진행률"></progress><div class="ai-time" data-tjob="${esc(spread.id)}">${esc(etaText(spread))}</div><div class="ai-hint">끝난 규격부터 그 소재의 「다른 시안」 맨 앞에 들어가요</div><button type="button" class="lnk ai-cancel" data-cancel="${esc(spread.id)}">취소</button></div>`);
     if (incoming) parts.push('<div class="ai-hint ai-incoming">다른 소재에서 이 규격으로 펼치는 중 — 곧 도착해요</div>');
-    if (last?.rejected) parts.push(`<div class="ai-rej" role="note" title="${esc((last.rejWhy ?? []).join('\n'))}">${!run && last.status === 'done' && !(last.arrived > 0) ? `${last.rejected}안 모두 가이드에 안 맞아 숨겼어요 — 다시 누르면 새로 만들어요${last.rejWhy?.[0] ? `<small>예: ${esc(last.rejWhy[0].replace(/^겹침 [\w-]+: /, ''))}</small>` : ''}` : `가이드에 안 맞아 ${last.rejected}안 제외`}</div>`);
+    if (last?.rejected) parts.push(`<div class="ai-rej" role="note" title="${esc((last.rejWhy ?? []).join('\n'))}">${!run && last.status === 'done' && !(last.arrived > 0) ? `${last.rejected}안 모두 검수 탈락이라 숨겼어요 — 다시 누르면 새로 만들어요${last.rejWhy?.[0] ? `<small>예: ${esc(last.rejWhy[0].replace(/^겹침 [\w-]+: /, ''))}</small>` : ''}` : `${last.rejected}개는 검수 탈락${(last.refills ?? 0) > 0 ? ` — ${last.refills}개 다시 만드는 중·완료` : ''}`}</div>`);
     if (last?.status === 'failed' && !run) parts.push(`<div class="ai-err" role="alert">실패: ${esc(String(last.error ?? '사유 없음').slice(0, 120))}</div>`);
     if (last?.status === 'cancelled' && !run) parts.push('<div class="ai-hint">취소했어요 — 이미 도착한 안은 남겨 둬요</div>');
     // 12-07 사용자 「이거 삭제」 — 빈 상태 안내 문구(새 디자인 3안 · 예상 시간)는 뺐다
@@ -263,6 +263,7 @@ export function createAiDesign(D) {
     addJob(job); const t = trackOf(c.id, key); t.draft = ''; repaint(a); paintBoard(); say('AI 제안을 시작했어요. 카드 3개가 차례로 채워져요');
     try {
       const { body, kvSent } = await D.FREE.jobBody(a, c, { mode: 'suggest', prompt: prompt || undefined, parallel: true });
+      body.exprSeed = job.exprSeed = new Set(trackOf(c.id, key).cards.map(x => x.batch).filter(x => x != null)).size;   // 12-10 「다 비슷한느낌」: 몇 번째 생성인지 — 서버가 표현 축 세트를 바꿔 첫 생성과 다른 조합으로
       const r = await postJob(body);
       jobs.delete(tmp); job.id = r.jobId; job.status = r.status ?? 'running'; job.kvSent = kvSent; job.position = r.position ?? 0; jobs.set(job.id, job); saveJobs();
       D.log(`AI 제안 접수: ${job.label}${prompt ? ` 「${prompt}」` : ''} (${r.jobId})`);
@@ -366,10 +367,26 @@ export function createAiDesign(D) {
     const c = curC();
     if (cd.badge === 'reject') {
       const t = trackOf(c.id, keyOf(a)); t.cards = t.cards.filter(x => x !== cd);
-      const j = jobs.get(cd.jobId); if (j) { j.rejected = (j.rejected ?? 0) + 1; j.arrived = Math.max(0, (j.arrived ?? 1) - 1); }
-      D.log(`AI 안 제외(가이드 위반): ${(cd.gate?.reasons ?? []).slice(0, 2).join(' / ')}`);
+      const j = jobs.get(cd.jobId); if (j) { j.rejected = (j.rejected ?? 0) + 1; j.arrived = Math.max(0, (j.arrived ?? 1) - 1); (j.rejWhy ??= []).push(String((cd.gate?.reasons ?? [])[0] ?? '앱 검수').slice(0, 140)); }
+      D.log(`AI 안 검수 탈락(앱 검수): ${(cd.gate?.reasons ?? []).slice(0, 2).join(' / ')}`);
+      refill(a, c, cd, j);   // 12-10 「두 번째 생성이 3칸 중 2개만」: 서버를 통과했지만 앱 검수(글자-주인공 겹침·로고 가림)에서 떨어진 칸은 같은 방향으로 한 번 다시
     } else if (cd.storeAs) { D.FREE.storeSuggestion(c, a, cd.storeAs); cd.storeAs = null; }
     refresh(a);
+  }
+
+  // 앱 검수 탈락 칸 다시 채우기 — 작업당 최대 3번, 다시 만든 안이 또 떨어지면 더 안 한다(「n개는 검수 탈락」으로 남는다)
+  async function refill(a, c, cd, parent) {
+    if (!parent || parent.mode !== 'suggest' || parent.refillOf || (parent.refills ?? 0) >= 3 || !c?.style?.keyVisual) return;
+    parent.refills = (parent.refills ?? 0) + 1;
+    const job = { id: `tmp-${Date.now().toString(36)}-r`, mode: 'suggest', cid: c.id, key: keyOf(a), specId: a.specId, label: shortLabel(a), t0: Date.now(), status: 'queued', stage: 'kv', slots: 1, arrived: 0, rejected: 0, seen: new Set(), prompt: '', refillOf: parent.id };
+    addJob(job);
+    try {
+      const { body, kvSent } = await D.FREE.jobBody(a, c, { mode: 'suggest', parallel: true });
+      Object.assign(body, { refill: true, n: 1, styles: cd.style?.id ? [cd.style.id] : undefined, exprSeed: (parent.exprSeed ?? 0) + 1 });
+      const r = await postJob(body);
+      jobs.delete(job.id); job.id = r.jobId; job.status = r.status ?? 'running'; job.kvSent = kvSent; jobs.set(job.id, job); saveJobs();
+      D.log(`검수 탈락 칸 다시 만들기: ${cd.style?.name ?? ''} (${r.jobId})`); startPolling(); refresh(a);
+    } catch (e) { job.status = 'failed'; job.error = e.message; saveJobs(); D.log(`검수 탈락 칸 다시 만들기 실패: ${e.message}`); }
   }
 
   /* ── 도착 처리 ── */

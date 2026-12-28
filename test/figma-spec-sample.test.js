@@ -23,7 +23,7 @@ const celltrion = createContext({ client: '셀트리온', hiringType: '신입/�
 
 test('샘플 실측(sampleText)이 매체 JSON 에 들어 있다 — 29규격, 쌍둥이 규격(자소설 채용공고배너 2종)은 같은 값', () => {
   const withSample = Object.values(specs).filter(s => s.rules.sampleText?.measuredFromSamples?.roles);
-  assert.ok(withSample.length >= 29, `sampleText 규격 ${withSample.length}`);
+  assert.ok(withSample.length >= 28, `sampleText 규격 ${withSample.length}`);   // 12-10 리멤버 공고 상세 상단 MO 는 사이드 MO 와 같은 규격이라 샘플 실측을 뺐다(29 → 28)
   assert.deepEqual(specOf('jasoseol-pc-premium-jobpost-pc').sampleText.measuredFromSamples.roles, specOf('jasoseol-pc-standard-jobpost-pc').sampleText.measuredFromSamples.roles);
   assert.equal(adSpecGroups(['jasoseol']).filter(g => g.entry.channel === 'ad').length, 7, '소재 묶기 7장 그대로(전달물 2 제외)');
 });

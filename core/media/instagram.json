@@ -151,13 +151,13 @@
               }
             },
             "logo": {
-              "x": 835,
-              "y": 45,
+              "x": 815,
+              "y": 70,
               "w": 195,
               "h": 39,
               "align": "right",
               "valign": "top",
-              "note": "수정본 (835,44.9) 195×38.5 — 오른쪽·위 여백 50"
+              "note": "12-10 노션 「[인스타그램] 로고 영역도 여백(상하좌우 70px) 안으로」(추가요청 12.03): 1080 기준 오른쪽·위 여백 70 — x = 1080 − 70 − 195. 전: 수정본 (835,44.9) 195×38.5 오른쪽·위 여백 50"
             },
             "image": {
               "x": 0,
@@ -196,9 +196,20 @@
               "period": "모집기간",
               "role": "모집직무"
             },
-            "note1202": "12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」: 서브 / 메인 / 상세(라벨 ㅣ 값) — 메인·서브 행간 130% Bold, 상세 160% Medium, 최소 크기(pxMin)만 제한"
+            "note1202": "12-02 노션 「NAPDSP·인스타그램·GDN 공통 설정」·「기본 설정」: 서브 / 메인 / 상세(라벨 ㅣ 값) — 메인·서브 행간 130% Bold, 상세 160% Medium, 최소 크기(pxMin)만 제한",
+            "logoBefore1210": {
+              "x": 835,
+              "y": 45,
+              "w": 195,
+              "h": 39,
+              "align": "right",
+              "valign": "top",
+              "note": "수정본 (835,44.9) 195×38.5 — 오른쪽·위 여백 50"
+            }
           }
-        }
+        },
+        "logoInset": 70,
+        "logoInsetNote": "12-10 노션 「[인스타그램] 로고 영역도 여백 안으로」: 로고는 1080 기준 상하좌우 70px 안(core/lint.js logoInset · core/renderers/ad.js 로고 칸)"
       },
       "textLimits": [],
       "logo": {
@@ -351,7 +362,9 @@
         "top": null,
         "right": null,
         "bottom": null,
-        "left": null
+        "left": null,
+        "logoInset": 70,
+        "logoInsetNote": "12-10 노션 「[인스타그램] 로고 영역도 여백 안으로」: 로고는 1080 기준 상하좌우 70px 안(core/lint.js logoInset · core/renderers/ad.js 로고 칸)"
       },
       "textLimits": [],
       "logo": {

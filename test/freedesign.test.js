@@ -12,7 +12,7 @@ const goodGdn = (kv = KV, logo = LOGO) => `<div data-ad="1" data-spec="google-gd
 <img data-logo="1" src="${logo}" style="position:absolute;left:38px;top:34px;width:88px">
 <div data-field="sub" style="position:absolute;left:38px;top:118px;font-size:16px;letter-spacing:-0.01em">자소서 없는 간편지원</div>
 <div data-field="main" style="position:absolute;left:38px;top:146px;font-size:42px;font-weight:700;letter-spacing:-0.035em">마이다스<br>대규모 공개채용</div>
-<div data-field="date" style="position:absolute;left:38px;top:270px;font-size:16px">모집기간 9.22(월) ~ 10.12(일)</div>
+<div data-field="date" style="position:absolute;left:38px;top:270px;font-size:16px">모집기간 9.22(월) ~ 10.12(일)</div><div data-field="detail" style="position:absolute;left:30px;top:292px;font-size:13px;line-height:16px">모집직무 자유직무, 경영·제품·사업 분야</div>
 </div>`;
 
 test('rulesForSpec — 계약 rules 모양: 리멤버는 Pretendard 고정·로고 불가·금지 배경색·글자색, 인스타는 로고 1', () => {
@@ -116,7 +116,7 @@ test('프롬프트 — 스타일 방향·정보 블록 프리셋 3종·4항 간�
   assert.deepEqual(DEFAULT_STYLES, ['typo', 'bright', 'dark']); assert.ok(STYLE_DIRECTIONS.length >= 6 && STYLE_DIRECTIONS.every(s => s.id && s.name && s.hint));
   const p = buildFreePrompt(input('google-gdn-580x400'), { images: { kv: '/tmp/x/kv.png' }, style: 'dark' });
   assert.ok(p.includes('## 스타일 방향: 어두운 비주얼형(dark)') && p.includes('스크림'));
-  for (const pr of INFO_PRESETS) assert.ok(p.includes(pr.html) && p.includes(pr.name), pr.id);
+  for (const pr of INFO_PRESETS) assert.equal(p.includes(pr.html), pr.id !== 'divider', pr.id);   // 12-09 rq7: 구분선형(divider)은 선 금지와 부딪혀 프롬프트에서 뺀다
   assert.ok(p.includes('서브→메인 ≥ 0.3em') && p.includes('정보 블록 행 ≥ 0.6em') && p.includes('참고 분포(검증하지 않음') && p.includes('규격 분포 n=131'));
   const lines = typoRuleLines('jasoseol-pc-premium-popup-pc', rulesForSpec('jasoseol-pc-premium-popup-pc')); assert.ok(lines.join('\n').includes('전 규격 합산 중앙값'));
   const N = typoNormsFor('google-gdn-580x400'); assert.equal(N.gap.hi, 0.996); assert.equal(N.padL.lo, 0.06);
@@ -178,7 +178,7 @@ test('freeDesign — 3방향 × 자기 검토(mock): 방향마다 생성 1회 + 
   assert.equal(calls.length, 6, '방향 3 × (생성 1 + 검토 1)');
   assert.ok(calls[0].includes('타이포 강조형') && calls[2].includes('밝은 비주얼형') && calls[4].includes('어두운 비주얼형'));
   for (const c of REVIEW_CHECKLIST) assert.ok(calls[1].includes(c));
-  assert.ok(calls[1].includes('검증기가 이미 잡은 것') && calls[1].includes('라벨 스타일 섞임') && calls[1].includes('## 현재 HTML') && calls[1].includes(KV_PLACEHOLDER));
+  assert.ok(calls[1].includes('측정이 본 것') && calls[1].includes('라벨 스타일 섞임') && calls[1].includes('## 현재 HTML') && calls[1].includes(KV_PLACEHOLDER));
   const v0 = out.variants[0];
   assert.deepEqual(v0.review.issues, ['날짜·직무 라벨이 섞임', '메인→날짜 붙음']); assert.equal(v0.review.fixed, true); assert.ok(v0.html.includes('top:280px') && v0.html.includes(KV)); assert.equal(v0.notes, '간격 손봄');
   assert.deepEqual(v0.review.auto, ['3항 라벨 스타일 섞임: date=뱃지 · detail=볼드 라벨']);

@@ -34,7 +34,9 @@ function measureFree(d, root) {
   const fields = {};
   for (const el of root.querySelectorAll('[data-field]')) {
     const cs = getComputedStyle(el), fontPx = parseFloat(cs.fontSize);
-    const rg = d.createRange(); rg.selectNodeContents(el); const ink = box(rg.getBoundingClientRect());
+    // 12-07 생성 품질: 요소 전체 range 는 inline-block 라벨(접수기간 <b style="display:inline-block">)의 줄 상자(line-height)까지 잡아 정보 행 간격이 0px 로 재졌다(rq5 한림 PC 메인 9안 전부 반려, 실제 글자 간격 8.5px) — 글자 노드 상자만 합친다(아래 kvOverlap 의 ink 와 같은 방식)
+    const tr = []; { const tw = d.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) { if (!n.data.trim()) continue; const r = d.createRange(); r.selectNodeContents(n); for (const b of r.getClientRects()) if (b.width > 0.5 && b.height > 0.5) tr.push(b); } }
+    const rg = d.createRange(); rg.selectNodeContents(el); const ink = tr.length ? (() => { const x0 = Math.min(...tr.map(b => b.left)), y0 = Math.min(...tr.map(b => b.top)), x1 = Math.max(...tr.map(b => b.right)), y1 = Math.max(...tr.map(b => b.bottom)); return { x: x0 - rr.left, y: y0 - rr.top, w: x1 - x0, h: y1 - y0 }; })() : box(rg.getBoundingClientRect());
     const lhPx = parseFloat(cs.lineHeight); const lh = lhPx ? lhPx / fontPx : null;
     // 낱말 안 줄바꿈 — 글자 하나씩 줄(top)을 따라가며, 앞 글자가 공백·<br> 아닌데 줄이 바뀌면 낱말 안
     let wb = false, prevTop = null, prevCh = ' ';
@@ -77,6 +79,30 @@ ${clipBoxOf.toString()}
 // 11-09 6단계: 앱 디자인 검수(core/adcheck.js)와 같은 재료 — 오브젝트 상자(요소)·그림이 그려진 네모(drawnImage 와 같은 환산)·글자 잉크(텍스트 노드 Range)·로고 상자와 z-index 위 여부
 // 둥근 창: 요소 자신 또는 지면 안 조상(overflow 숨김)이 둥글면 — 원형·라운드 창 안에 담은 그림은 잘림이 의도(11-09 r3 행성 원형 창). core/adcheck.js 3항과 같은 기준
 function roundedWin(e, root) { for (let x = e; x && x !== root; x = x.parentElement) { const c = getComputedStyle(x); if (parseFloat(c.borderTopLeftRadius || '0') > 4 && (x === e || c.overflow !== 'visible' || (c.clipPath && c.clipPath !== 'none'))) return true; if (x !== e && c.clipPath && c.clipPath !== 'none') return true; } return false; }
+// 12-10 사용자 「이건 아직도 뭔가 비주얼이 끊겨 보인다」(GS 인스타 1080 타이포 주도): CSS 마스크는 상자 끝에서 투명인데 상자 안 그림(560px auto, no-repeat)이 상자보다 작아
+//   그림 자체의 왼쪽·위 끝이 마스크 40% 자리에서 직선으로 보였다 → 렌더 픽셀로 잰다. 보이는 그림 네모(상자 ∩ 그림이 그려진 네모)의 네 변 중 캔버스 안쪽 변마다
+//   변을 따라 안쪽 띠(3~9px)·바깥 띠의 평균 색 ΔE(Lab)를 재고, ΔE > 5 인 점이 변의 30% 이상 + 직선으로 60px(또는 변 방향 캔버스 10%) 이상 이어지면 「끊긴 경계」 — 12-10 보정: 사용자 경계 2건 49·51%, rq9 93안 최대 14%. 글자 뺀 렌더(nt) 기준.
+function measureSeams(nt, S, subj) {
+  if (!nt || !subj?.objects?.length) return [];
+  const W = subj.objects[0].W, H = subj.objects[0].H, cw = nt.canvas.width, ch = nt.canvas.height; const out = [];
+  const lab = (r, g, b) => { const f = c => { c /= 255; return c > 0.04045 ? Math.pow((c + 0.055) / 1.055, 2.4) : c / 12.92; }; const R = f(r), G = f(g), B = f(b); const X = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047, Y = R * 0.2126 + G * 0.7152 + B * 0.0722, Z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883; const q = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; return [116 * q(Y) - 16, 500 * (q(X) - q(Y)), 200 * (q(Y) - q(Z))]; };
+  const band = (x, y, nx, ny) => { let r = 0, g = 0, b = 0, n = 0; for (let k = 3; k <= 9; k += 2) { const px = Math.round((x + nx * k) * S), py = Math.round((y + ny * k) * S); if (px < 0 || py < 0 || px >= cw || py >= ch) continue; const d = nt.getImageData(px, py, 1, 1).data; r += d[0]; g += d[1]; b += d[2]; n++; } return n ? lab(r / n, g / n, b / n) : null; };
+  for (const [i, o] of subj.objects.entries()) {
+    if (o.rounded) continue; const b = o.box, dr = o.drawn ?? b;
+    const x0 = Math.max(b.x, dr.x, 0), y0 = Math.max(b.y, dr.y, 0), x1 = Math.min(b.x + b.w, dr.x + dr.w, W), y1 = Math.min(b.y + b.h, dr.y + dr.h, H);
+    if (x1 - x0 < 20 || y1 - y0 < 20) continue;
+    const sides = [['왼쪽', x0 > 2, [x0, y0], [x0, y1], [-1, 0]], ['오른쪽', x1 < W - 2, [x1, y0], [x1, y1], [1, 0]], ['위', y0 > 2, [x0, y0], [x1, y0], [0, -1]], ['아래', y1 < H - 2, [x0, y1], [x1, y1], [0, 1]]];
+    for (const [name, inside, a, z, [nx, ny]] of sides) {
+      if (!inside) continue; const len = Math.hypot(z[0] - a[0], z[1] - a[1]); if (len < 0.1 * (nx ? H : W)) continue;
+      const N = Math.max(8, Math.min(60, Math.round(len / 8))); let hit = 0, n = 0, run = 0, best = 0, sum = 0; const des = [];
+      for (let k = 1; k < N; k++) { const t = k / N, x = a[0] + (z[0] - a[0]) * t, y = a[1] + (z[1] - a[1]) * t; const L1 = band(x, y, nx, ny), L2 = band(x, y, -nx, -ny); if (!L1 || !L2) continue; n++;
+        const de = Math.hypot(L1[0] - L2[0], L1[1] - L2[1], L1[2] - L2[2]); sum += de; des.push(Math.round(de * 10) / 10); if (de > 5) { hit++; run++; best = Math.max(best, run); } else run = 0; }
+      if (!n) continue; const frac = hit / n, runPx = best / N * len;
+      out.push({ obj: i, side: name, len: Math.round(len), frac: Math.round(frac * 100) / 100, runPx: Math.round(runPx), mean: Math.round(sum / n * 10) / 10, des, N, at: name === '왼쪽' || name === '오른쪽' ? Math.round(a[0]) : Math.round(a[1]), seam: frac >= 0.3 && runPx >= Math.max(60, 0.1 * (nx ? H : W)) });
+    }
+  }
+  return out;
+}
 function measureSubjects(d, root) {
   const rr = root.getBoundingClientRect(); const R = el => { const b = el.getBoundingClientRect(); return { x: b.left - rr.left, y: b.top - rr.top, w: b.width, h: b.height }; };
   const nat = window.__kvNat; const ar = nat && nat.h ? nat.w / nat.h : null;
@@ -86,8 +112,8 @@ function measureSubjects(d, root) {
     const cs = getComputedStyle(el); const size = cs.backgroundSize || 'auto', pos = cs.backgroundPosition || '0% 0%'; let iw, ih;
     if (/contain/.test(size)) { if (r.w / r.h > ar) { ih = r.h; iw = ih * ar; } else { iw = r.w; ih = iw / ar; } }
     else if (/cover/.test(size)) { if (r.w / r.h > ar) { iw = r.w; ih = iw / ar; } else { ih = r.h; iw = ih * ar; } }
-    else { const parts = size.split(/\s+/); const px = (v, ref) => !v || v === 'auto' ? null : /%$/.test(v) ? parseFloat(v) / 100 * ref : /px$/.test(v) ? parseFloat(v) : null; const pw = px(parts[0], r.w), ph = px(parts[1], r.h); if (pw != null && ph != null) { iw = pw; ih = ph; } else if (pw != null) { iw = pw; ih = pw / ar; } else if (ph != null) { ih = ph; iw = ph * ar; } else { iw = r.w; ih = r.h; } }
-    const [sx, sy] = pos.split(/\s+/); const off = (v, box, img) => (v && v.endsWith('%')) ? (box - img) * parseFloat(v) / 100 : parseFloat(v || '0') || 0;
+    else { const parts = size.split(/\\s+/); const px = (v, ref) => !v || v === 'auto' ? null : /%$/.test(v) ? parseFloat(v) / 100 * ref : /px$/.test(v) ? parseFloat(v) : null; const pw = px(parts[0], r.w), ph = px(parts[1], r.h); if (pw != null && ph != null) { iw = pw; ih = ph; } else if (pw != null) { iw = pw; ih = pw / ar; } else if (ph != null) { ih = ph; iw = ph * ar; } else { iw = r.w; ih = r.h; } }
+    const [sx, sy] = pos.split(/\\s+/); const off = (v, box, img) => (v && v.endsWith('%')) ? (box - img) * parseFloat(v) / 100 : parseFloat(v || '0') || 0;
     return { x: r.x + off(sx, r.w, iw), y: r.y + off(sy, r.h, ih), w: iw, h: ih };
   };
   const objects = [...root.querySelectorAll('[data-object],img[data-kv="1"]')].filter(e => e.getAttribute('data-object') !== 'logo' && e.getClientRects().length).map(e => { const r = R(e); let clip = null; try { clip = clipBoxOf(getComputedStyle(e).clipPath, r); } catch {} const cs = getComputedStyle(e); const masked = (cs.maskImage && cs.maskImage !== 'none') || (cs.webkitMaskImage && cs.webkitMaskImage !== 'none'); return { box: r, clip, drawn: drawn(e, r), masked: !!masked, rounded: roundedWin(e, root), W: rr.width, H: rr.height }; });
@@ -153,7 +179,7 @@ async function measureLogo(d, root, nt, S) {
   const ar = lg.naturalWidth / lg.naturalHeight; let w = b.width, h = b.height; const fit = getComputedStyle(lg).objectFit;
   if (fit === 'contain' || fit === 'scale-down') { if (b.width / b.height > ar) { h = b.height; w = h * ar; } else { w = b.width; h = w / ar; } }
   const ox = bx + (b.width - w) / 2, oy = by + (b.height - h) / 2;
-  const c = d.createElement('canvas'); c.width = Math.max(1, Math.round(w * S)); c.height = Math.max(1, Math.round(h * S)); const cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(lg, 0, 0, c.width, c.height);
+  const c = d.createElement('canvas'); c.width = Math.max(1, Math.round(w * S)); c.height = Math.max(1, Math.round(h * S)); const cx = c.getContext('2d', { willReadFrequently: true }); { const lf = getComputedStyle(lg).filter; if (lf && lf !== 'none') cx.filter = lf; } cx.drawImage(lg, 0, 0, c.width, c.height);   // 12-08 rq7: CSS filter(흰 단색 brightness(0) invert(1))를 캔버스에도 — 안 입히면 흰 로고를 원래 어두운 색으로 재서 「로고 묻힘 0%」로 반려(LT 7안)
   const ld = cx.getImageData(0, 0, c.width, c.height).data; const NW = nt.canvas.width, NH = nt.canvas.height; const nd = nt.getImageData(0, 0, NW, NH).data;
   const lum = (r, g, bb) => { const f = v => { v /= 255; return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(bb); };
   let n = 0, vis = 0; const step = Math.max(1, Math.floor(Math.sqrt(c.width * c.height / 1600)));
@@ -201,6 +227,14 @@ addEventListener('error', e => __out({ error: String(e.error?.stack ?? e.message
         const c = bg.match(/[\\d.]+/g).map(Number); const hex = '#' + c.slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
         res.push({ role: f.getAttribute('data-field'), k, fs: parseFloat(cs.fontSize), h: +r.height.toFixed(1), inkTop: +(base - a.actualBoundingBoxAscent - r.top).toFixed(1), inkBot: +(base + a.actualBoundingBoxDescent - r.top).toFixed(1), color: c.length > 3 && c[3] < 1 ? bg : hex }); } }
     return res; })(); } catch (e) { out.hl = null; }
+  // 12-10 공통 가이드 6-2 외톨이 글자 — 글자 요소마다 글자 하나씩 Range 로 줄(위치 top)을 묶어 줄별 글자. 마지막 줄(강제 줄바꿈 단락마다)이 한 글자면 widow
+  try { out.lineEnds = (() => { const res = []; const rg = document.createRange();
+    for (const f of root.querySelectorAll('[data-field]')) { const fs = parseFloat(getComputedStyle(f).fontSize) || 16; const lines = []; const tw = document.createTreeWalker(f, NodeFilter.SHOW_TEXT);
+      let n; while ((n = tw.nextNode())) { const t = n.nodeValue; for (let i = 0; i < t.length; i++) { if (/\\s/.test(t[i])) continue; rg.setStart(n, i); rg.setEnd(n, i + 1); const r = rg.getClientRects()[0]; if (!r || !r.width) continue;
+        let L = lines.find(l => Math.abs(l.y - (r.top + r.height / 2)) < fs * 0.45); if (!L) { L = { y: r.top + r.height / 2, s: '' }; lines.push(L); } L.s += t[i]; } }
+      lines.sort((p, q) => p.y - q.y); const role = f.getAttribute('data-field');
+      if (lines.length >= 2) { const last = lines[lines.length - 1].s.replace(/[.,·)\\]」』!?~]/g, ''); res.push({ role, n: lines.length, last: lines[lines.length - 1].s, widow: last.length === 1 && /[가-힣A-Za-z0-9]/.test(last) }); } }
+    return res; })(); } catch (e) { out.lineEnds = null; }
   // 11-24 AI 지면 대표색 — 메인 글자 상자 둘레 10~22px(글자·로고·그림 상자 제외) 채널별 중앙값(포인트색·지면색 참고 — core/aiquality.js)
   try { out.aiGround = (() => { const Wc = cv.width, Hc = cv.height, data = cx.getImageData(0, 0, Wc, Hc).data; const mt = out.m.texts.find(t => t.role === 'main') ?? out.m.texts[0]; if (!mt) return null; const S0 = ${scale};
     const ex = [...out.m.texts.map(t => t.bbox), out.m.logo?.bbox, ...(out.m.objects ?? []).map(o => o.bbox)].filter(Boolean).map(b => ({ x: b.x * S0 - 3, y: b.y * S0 - 3, w: b.w * S0 + 6, h: b.h * S0 + 6 }));
@@ -217,7 +251,7 @@ addEventListener('error', e => __out({ error: String(e.error?.stack ?? e.message
   out.bgColors = bg.length ? [...new Set(bg)] : null; out.transparent = alpha; out.pngPx = [cv.width, cv.height];
   const lum = ([r, g, b]) => { const f = c => { c /= 255; return c > 0.04045 ? Math.pow((c + 0.055) / 1.055, 2.4) : c / 12.92; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
   const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  try { let nt = null; const nurl = ${JSON.stringify(noTextUrl)}; if (nurl) { const ni = new Image(); await new Promise((res, rej) => { ni.onload = res; ni.onerror = () => rej(new Error('notext png')); ni.src = nurl; }); const c2 = document.createElement('canvas'); c2.width = ni.naturalWidth; c2.height = ni.naturalHeight; nt = c2.getContext('2d', { willReadFrequently: true }); nt.drawImage(ni, 0, 0); } out.overlap = measureOverlap(document, root, out.free, out.m.texts, nt, S, cx); try { out.logoVis = await measureLogo(document, root, nt, S); } catch (e) { out.logoVis = { error: String(e?.message ?? e) }; } } catch (e) { out.overlap = { error: String(e?.message ?? e) }; }
+  try { let nt = null; const nurl = ${JSON.stringify(noTextUrl)}; if (nurl) { const ni = new Image(); await new Promise((res, rej) => { ni.onload = res; ni.onerror = () => rej(new Error('notext png')); ni.src = nurl; }); const c2 = document.createElement('canvas'); c2.width = ni.naturalWidth; c2.height = ni.naturalHeight; nt = c2.getContext('2d', { willReadFrequently: true }); nt.drawImage(ni, 0, 0); } out.overlap = measureOverlap(document, root, out.free, out.m.texts, nt, S, cx); try { out.seams = measureSeams(nt, S, out.subj && !out.subj.error ? out.subj : null); } catch (e) { out.seams = { error: String(e?.message ?? e) }; } try { out.logoVis = await measureLogo(document, root, nt, S); } catch (e) { out.logoVis = { error: String(e?.message ?? e) }; } } catch (e) { out.overlap = { error: String(e?.message ?? e) }; }
   out.contrast = out.m.texts.map(t => { const b = t.bbox; const pts = []; const x0 = Math.round(b.x * S), y0 = Math.round(b.y * S), x1 = Math.round((b.x + b.w) * S), y1 = Math.round((b.y + b.h) * S); for (let i = 0; i <= 8; i++) { const x = x0 + (x1 - x0) * i / 8; pts.push([x, y0 - 4], [x, y1 + 4]); const y = y0 + (y1 - y0) * i / 8; pts.push([x0 - 4, y], [x1 + 4, y]); } let n = 0, L = 0; for (const [x, y] of pts) { if (x < 0 || y < 0 || x >= cv.width || y >= cv.height) continue; const d = cx.getImageData(Math.round(x), Math.round(y), 1, 1).data; if (d[3] < 128) continue; L += lum(d); n++; } if (!n || !t.color) return { role: t.role, ratio: null }; const lb = L / n, lt = lum(hexRgb(t.color)); const ratio = (Math.max(lb, lt) + 0.05) / (Math.min(lb, lt) + 0.05); return { role: t.role, ratio: Math.round(ratio * 10) / 10, bg: Math.round(lb * 1000) / 1000 }; });
 } catch (e) { out.error = String(e?.stack ?? e); } __out(out); })();
 </script>`;
@@ -305,7 +339,13 @@ function renderFinish(P, dom) {
   const logoMin = measure?.logo?.bbox ? logoMinNeed({ logo: measure.logo.bbox, logoNat: q.logoNat ?? null, W: spec.w, H: spec.h }) : null;
   const kvPalette = km?.colors ?? null;
   const hints = measure ? [...pointColorNotes({ html: e.html, kvPalette, aiGround: q.aiGround ?? null }), ...layoutQualityNotes({ texts: measure.texts, objects: measure.objects, W: spec.w, H: spec.h, specId: e.specId, regulated: !!rules?.regulated }), ...emphasisNotes(e.html, brief?.client), ...badgeHighlightNotes(hl)] : [];
-  const audit = { measureError: q.error ? String(q.error).slice(0, 300) : null, hl, hlIssues: highlightIssues(hl), logoNat: q.logoNat ?? null, logoMin, aiGround: q.aiGround ?? null, hints, logoVis, logoIssues, subject, overlap, specId: e.specId, caseId: e.caseId ?? null, png: base + '.png', ms: Date.now() - P.t0, bytes, kvLoaded: q.kvLoaded ?? null, validate: v, lint, typo, info, typoRules, free, contrast: q.contrast ?? null, lowContrast, imgArea: q.imgArea ?? null, measure, notes: e.notes ?? '' };
+  // 12-10 사용자 「샘플 보낸거 다 이상함」(일러스트 케이스: 그림이 작게 떠 있음 · 누끼가 캔버스 끝에서 잘림) — KV 종류 · 가장 큰 그림 객체가 캔버스 밖으로 나간 비율(그린 그림 기준)
+  let kvClip = null;
+  if (q.subj && !q.subj.error && q.subj.objects?.length) { const o = [...q.subj.objects].sort((p, r) => r.box.w * r.box.h - p.box.w * p.box.h)[0]; const dr = o.drawn ?? o.box, CW = o.W ?? spec.w, CH = o.H ?? spec.h;
+    const vb = o.clip ?? o.box;   // 12-10 rq13: 그림이 자기 상자(cover)에서 잘리는 것도 잘림 — 보이는 영역 = 상자(clip) ∩ 캔버스
+    const V = { x0: Math.max(0, vb.x), y0: Math.max(0, vb.y), x1: Math.min(CW, vb.x + vb.w), y1: Math.min(CH, vb.y + vb.h) };
+    if (dr?.w > 0 && dr?.h > 0) kvClip = { left: +(Math.max(0, V.x0 - dr.x) / dr.w).toFixed(3), top: +(Math.max(0, V.y0 - dr.y) / dr.h).toFixed(3), right: +(Math.max(0, dr.x + dr.w - V.x1) / dr.w).toFixed(3), bottom: +(Math.max(0, dr.y + dr.h - V.y1) / dr.h).toFixed(3) }; }
+  const audit = { kvKind: P.kvKind ?? km?.field?.kind ?? km?.kind ?? null, kvClip, lineEnds: Array.isArray(q.lineEnds) ? q.lineEnds : null, seams: Array.isArray(q.seams) ? q.seams : null, measureError: q.error ? String(q.error).slice(0, 300) : null, hl, hlIssues: highlightIssues(hl), logoNat: q.logoNat ?? null, logoMin, aiGround: q.aiGround ?? null, hints, logoVis, logoIssues, subject, overlap, specId: e.specId, caseId: e.caseId ?? null, png: base + '.png', ms: Date.now() - P.t0, bytes, kvLoaded: q.kvLoaded ?? null, validate: v, lint, typo, info, typoRules, free, contrast: q.contrast ?? null, lowContrast, imgArea: q.imgArea ?? null, measure, notes: e.notes ?? '' };
   // 12-02: 측정 일부가 빠지면 그 검사(글자–사진 겹침·로고 보임·주인공)가 조용히 통과로 보였다(동시 렌더 중 Chrome 이 종료 단계에서 실패) → 빠진 것을 적어 두고 게이트가 막는다
   audit.partial = measure ? [
     ...(!existsSync(base + '.notext.png') ? ['글자 뺀 렌더'] : []),

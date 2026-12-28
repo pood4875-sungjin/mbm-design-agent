@@ -162,7 +162,8 @@ export function logoEmblem(d, W, H) {
   }
   if (!op) return null;
   const ls = light / op, cs = colr / op;
-  if (ls < 0.15 || ls > 0.75 || cs < 0.2) return null;   // 속 무늬(밝은 몫)와 색 면(채도 몫)이 함께 있어야 심볼
+  // 12-07 생성 품질(누리테크 데모): 앱 아이콘형 심볼(파랑 판 + 흰 N) 속 무늬가 14% 라 0.15 에 걸려 흰 네모(■)가 됐다 — 굵은 글자 하나짜리 심볼은 무늬가 10% 안팎이라 0.06 까지
+  if (ls < 0.06 || ls > 0.75 || cs < 0.2) return null;   // 속 무늬(밝은 몫)와 색 면(채도 몫)이 함께 있어야 심볼
   let gapEnd = x1; while (gapEnd < W && col[gapEnd] === 0) gapEnd++;
   return { x1: Math.round((x1 + gapEnd) / 2 / W * 1000) / 1000, light: Math.round(ls * 100) / 100 };
 }

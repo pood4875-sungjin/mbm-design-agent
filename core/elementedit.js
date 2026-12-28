@@ -21,8 +21,38 @@ export const elementId = (role, n = 0) => (n ? `${role}#${n}` : role);
 //   line = 줄 번호(0부터), 없으면 null. role·n 은 그 줄이 든 요소 그대로 — 역할로 판단하는 곳은 그대로 돈다
 export const lineId = (id, i) => `${String(id).split('~')[0]}~${i}`;
 export const lineBase = id => String(id).split('~')[0];
-export function parseElementId(id) { const [base, ln] = String(id).split('~'); const [role, n] = base.split('#'); return ln != null && ln !== '' ? { role, n: +n || 0, line: +ln } : { role, n: +n || 0 }; }   // 줄이 아니면 line 키 없음(옛 모양 그대로)
-export function elementName(id) { const { role, n, line } = parseElementId(id); return `${ROLE_NAME[role] ?? role}${n ? ` ${n + 1}` : ''}${line != null ? ` · ${line + 1}번째 줄` : ''}`; }
+// 12-10 노션 「[공통] 상세문구 라벨과 내용 분리 편집」(s8_label.png 3번 라벨 · 4번 내용): 상세 행의 라벨·값 조각 — `detail:label:0`(첫 행 라벨) · `detail:value:1`(둘째 행 값) · `detail#1:label:0`.
+//   렌더러(core/renderers/ad.js detailPartAttr)가 상세 요소 안 조각에 data-part="label|value" data-row="i" data-row-label="입력 행 이름" 을 단다 — 그 i 번째 행의 조각
+export const PARTS = ['label', 'value'];
+export const PART_NAME = { label: '라벨', value: '내용' };
+export const partId = (id, part, row = 0) => `${lineBase(String(id).split(':')[0])}:${part}:${row}`;
+export const isPartId = id => /^[^:~]+:(label|value):\d+$/.test(String(id));
+export function parseElementId(id) {
+  const sid = String(id);
+  if (isPartId(sid)) { const [base, part, row] = sid.split(':'); const [role, n] = base.split('#'); return { role, n: +n || 0, part, row: +row }; }
+  const [base, ln] = sid.split('~'); const [role, n] = base.split('#'); return ln != null && ln !== '' ? { role, n: +n || 0, line: +ln } : { role, n: +n || 0 };
+}   // 줄이 아니면 line 키 없음(옛 모양 그대로)
+export function elementName(id) { const { role, n, line, part, row } = parseElementId(id); return `${ROLE_NAME[role] ?? role}${n ? ` ${n + 1}` : ''}${line != null ? ` · ${line + 1}번째 줄` : ''}${part ? ` · ${row + 1}행 ${PART_NAME[part] ?? part}` : ''}`; }
+// 상세 요소(host) 안의 조각 태그 — data-part="label|value" + data-row="row" 인 첫 태그. 없으면 null
+export function partTag(html, host, part, row) {
+  const end = closeEnd(html, host.t, host.name, host.oe), attr = `data-part="${part}" data-row="${row}"`;
+  const at = html.indexOf(attr, host.oe); if (at < 0 || at > end) return null;
+  const t = html.lastIndexOf('<', at), oe = openEnd(html, t); if (t < host.oe || oe < 0) return null;
+  const name = /^<([a-zA-Z0-9]+)/.exec(html.slice(t, t + 16))?.[1]?.toLowerCase() ?? 'span';
+  return { t, oe, name };
+}
+// 화면이 조각 목록을 만들 때 — 상세 요소(role·n)에 든 조각 [{ id, part, row, label(입력 행 이름), text }]
+export function listParts(html, role = 'detail', n = 0) {
+  const host = findTag(html, `data-field="${role}"`, n); if (!host) return [];
+  const end = closeEnd(html, host.t, host.name, host.oe), out = [], re = /data-part="(label|value)" data-row="(\d+)" data-row-label="([^"]*)"/g;
+  re.lastIndex = host.oe; let m;
+  while ((m = re.exec(html)) && m.index < end) {
+    const t = html.lastIndexOf('<', m.index), oe = openEnd(html, t), name = /^<([a-zA-Z0-9]+)/.exec(html.slice(t, t + 16))?.[1]?.toLowerCase() ?? 'span';
+    const inner = html.slice(oe + 1, closeEnd(html, t, name, oe) - `</${name}>`.length);
+    out.push({ id: partId(elementId(role, n), m[1], +m[2]), part: m[1], row: +m[2], label: decodeEnt(m[3]), text: textOfInner(inner).trim() });
+  }
+  return out;
+}
 
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const round1 = v => Math.round(v * 10) / 10;
@@ -248,7 +278,7 @@ function runGrowth(inner, runs, basePx, ratio) {
   for (const p of parts) { const a = pos, b = pos + p.length; const mx = Math.max(0, ...R.filter(r => r.s < b && r.e > a).map(r => r.px)); if (mx > basePx) grow += (mx - basePx) * ratio; pos = b; }
   return grow;
 }
-function patchText(html, tag, e) {
+function patchText(html, tag, e, opts = {}) {
   let grow = 0;
   const end = closeEnd(html, tag.t, tag.name, tag.oe);
   let open = html.slice(tag.t, tag.oe + 1), inner = html.slice(tag.oe + 1, end);
@@ -299,7 +329,9 @@ function patchText(html, tag, e) {
     s = `${dropDecl(s, /(^|;)\s*(position|left|top|right|bottom|margin[a-z-]*)\s*:[^;]*/g)};position:absolute;left:${round1(num(e.fx) + num(e.dx))}px;top:${round1(num(e.fy) + num(e.dy))}px${num(e.fw) > 0 ? `;width:${round1(num(e.fw))}px;box-sizing:border-box;max-width:none` : ''};margin:0`;
   }
   else s = moveStyle(s, num(e.dx), num(e.dy) + (moved ? num(e.sdy) - stackNow : 0));
-  if (num(e.bw) > 0) { s = `${dropDecl(s, /(^|;)\s*(width|max-width|min-width|height|min-height|max-height|flex[a-z-]*)\s*:[^;]*/g)};width:${num(e.bw)}px;max-width:none;min-width:0;flex:none;box-sizing:border-box${num(e.bh) > 0 ? `;min-height:${num(e.bh)}px;height:auto` : ''};max-height:none`; open = addAttr(open, 'data-bw="1"'); }
+  // 12-10 노션 「[공통] 텍스트 박스 자동 크기」: 폭을 정한 글상자도 글이 늘면 높이가 따라간다 — 줄 수 상한(line-clamp)·넘침 숨김·말줄임까지 풀어야 잘리지 않는다(전: max-height 만 풀어 line-clamp 에 잘렸다).
+  //   고정 가이드 소재(루트 data-text-box="fixed")는 예전 그대로 — 높이만 늘고 렌더러의 줄 상한은 둔다
+  if (num(e.bw) > 0) { const fixedBox = !!opts.fixedText; s = `${dropDecl(s, fixedBox ? /(^|;)\s*(width|max-width|min-width|height|min-height|max-height|flex[a-z-]*)\s*:[^;]*/g : /(^|;)\s*(width|max-width|min-width|height|min-height|max-height|flex[a-z-]*|-webkit-line-clamp|-webkit-box-orient|text-overflow|overflow)\s*:[^;]*/g)};width:${num(e.bw)}px;max-width:none;min-width:0;flex:none;box-sizing:border-box${num(e.bh) > 0 ? `;min-height:${num(e.bh)}px;height:auto` : ''};max-height:none`; if (!fixedBox) s = s.replace(/(^|;)(\s*display\s*:\s*)-webkit-box/, '$1$2block'); open = addAttr(open, 'data-bw="1"'); }
   if (moved) open = addAttr(open, 'data-free="1"');
   return html.slice(0, tag.t) + ph + setStyle(open, s) + inner + html.slice(end);
 }
@@ -419,13 +451,22 @@ export function applyElementEdits(html, edits, size = null) {
   let out = html;
   // 줄 편집은 그 줄이 든 요소 편집 뒤에(요소 색·굵기가 안쪽 선언을 지우므로)
   const ents = Object.entries(E).sort((p, q) => (p[0].includes('~') ? 1 : 0) - (q[0].includes('~') ? 1 : 0));
+  const fixedText = /data-text-box="fixed"/.test(out.slice(0, 4000));
   for (const [id, e] of ents) {
+    if (isPartId(id)) {   // 12-10 상세 라벨·값 조각 — 모양(색·굵기·글꼴·크기·자간·칠·범위)과 상대 이동(dx·dy)만. 글상자 크기·자유 위치(fx·fy·bw)는 상세 요소째로
+      const { role, n, part, row } = parseElementId(id);
+      const host = findTag(out, `data-field="${role}"`, n); if (!host) continue;
+      const pt = partTag(out, host, part, row); if (!pt) continue;
+      const { fx, fy, fw, fh, sdy, bw, bh, ...look } = e;
+      if (Object.keys(look).length) out = patchText(out, pt, look, { fixedText });
+      continue;
+    }
     if (id.includes('~')) {
       const { role, n, line } = parseElementId(id);
       const host = findTag(out, `data-field="${role}"`, n); if (!host) continue;
       const lt = lineTags(out, host)[line]; if (!lt) continue;
       const { dx, dy, fx, fy, fw, sdy, bw, bh, ...look } = e;   // 줄은 모양만(자리는 요소째로 옮긴다)
-      if (Object.keys(look).length) out = patchText(out, { t: lt.t, oe: lt.oe, name: lt.name }, look);
+      if (Object.keys(look).length) out = patchText(out, { t: lt.t, oe: lt.oe, name: lt.name }, look, { fixedText });
       continue;
     }
     if (id === 'kv' || id === 'logo') {
@@ -435,7 +476,7 @@ export function applyElementEdits(html, edits, size = null) {
     }
     const { role, n } = parseElementId(id);
     const tag = findTag(out, `data-field="${role}"`, n);
-    if (tag) { out = patchText(out, tag, e); out = stackBelow(out, findTag(out, `data-field="${role}"`, n)); }
+    if (tag) { out = patchText(out, tag, e, { fixedText }); out = stackBelow(out, findTag(out, `data-field="${role}"`, n)); }
   }
   return out;
 }
