@@ -135,3 +135,12 @@ export function parsePlan(raw, { keys = [], selectedKey = null } = {}) {
   }).filter(Boolean);
   return { say, steps };
 }
+
+// 12-28 재검수: 글자 바꾸기(swap) — from 을 모두 to 로. to 가 「… 상반기」처럼 낱말로 끝나고 원래 글이 바로 뒤에 같은 낱말을 이미 갖고 있으면
+//   (「2026년 상반기」에서 「2026년」 → 「2027년도 상반기」) 겹친 낱말 하나를 지운다(「2027년도 상반기 상반기」 방지)
+export function swapText(text, from, to) {
+  let out = String(text ?? '').split(from).join(to);
+  const last = /\s/.test(to.trim()) ? to.trim().split(/\s+/).pop() : null;
+  if (last) { const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); out = out.replace(new RegExp(`${esc(to)}(\\s+)${esc(last)}(?![가-힣A-Za-z0-9])`, 'g'), to); }
+  return out;
+}

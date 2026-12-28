@@ -1032,17 +1032,26 @@ function bindKvFade(insp, c, restyle) {
 }
 // 12-02 노션 [NAPDSP] 「320x50·320x100 유형 3가지」: 틀이 유형(mold.types)을 두면 소재 패널에서 고른다 — 고른 유형은 이 소재 개별값(overrides.style.moldType)
 const moldTypesOf = a => SPECS[a?.specId]?.rules?.safeArea?.measuredFromTemplate?.mold?.types ?? null;
+// 12-28 노션 재검수: 틀이 typeAuto(NAP 줄 수 · 에브리타임 접수기간·사진)면 고른 값이 없을 때 렌더가 유형을 스스로 고른다 —
+//   예전엔 버튼이 첫 유형(A)을 켠 것으로 보여 실제(D 썸네일 세줄)와 달랐다. 렌더 기록(data-trace moldType)의 유형을 켜고 「자동」 표시, 고르면 그 유형으로 고정, 「자동」으로 되돌린다
+const moldAutoOf = a => { try { const m = JSON.parse(a.html.match(/data-trace="([^"]*)"/)[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'))?.moldType; return m?.auto ? m.id : null; } catch { return null; } };
+const moldTypeAutoOn = a => !!SPECS[a?.specId]?.rules?.safeArea?.measuredFromTemplate?.mold?.typeAuto;
 function moldTypeHtml(a) {
   const T = moldTypesOf(a); if (!T?.length) return '';
-  const cur = a.overrides?.style?.moldType ?? T[0].id;
-  return `<section class="isec" id="secMoldType"><h3>유형</h3><div class="fseg mtypes" role="group" aria-label="배너 유형">${T.map(t => `<button type="button" class="${t.id === cur ? 'on' : ''}" data-mtype="${escH(t.id)}" aria-pressed="${t.id === cur}">${escH(t.id)} · ${escH(t.name)}</button>`).join('')}</div></section>`;
+  const pick = a.overrides?.style?.moldType, autoOn = moldTypeAutoOn(a), autoId = !pick && autoOn ? moldAutoOf(a) : null;
+  const cur = pick ?? autoId ?? T[0].id;
+  const head = autoOn ? `<h3>유형 <span class="hint">${pick ? '직접 고름' : '자동'}</span></h3>` : '<h3>유형</h3>';
+  const back = autoOn && pick ? '<button type="button" class="lnk" id="iMoldAuto">자동으로 되돌리기</button>' : '';
+  return `<section class="isec" id="secMoldType">${head}<div class="fseg mtypes" role="group" aria-label="배너 유형">${T.map(t => `<button type="button" class="${t.id === cur ? 'on' : ''}" data-mtype="${escH(t.id)}" aria-pressed="${t.id === cur}">${escH(t.id)} · ${escH(t.name)}</button>`).join('')}</div>${back}</section>`;
 }
 function bindMoldType(insp, a) {
   insp.querySelectorAll('#secMoldType [data-mtype]').forEach(b => b.onclick = () => {
     const T = moldTypesOf(a), id = b.dataset.mtype, st = { ...(a.overrides.style ?? {}) };
-    if (id === T?.[0]?.id) delete st.moldType; else st.moldType = id;
+    if (moldTypeAutoOn(a)) st.moldType = id;   // 자동 틀: 고른 유형으로 고정(첫 유형도 — 지우면 다시 자동)
+    else if (id === T?.[0]?.id) delete st.moldType; else st.moldType = id;
     elCommit(a, { style: st }, `유형 ${id}`); renderInspector();
   });
+  insp.querySelector('#iMoldAuto')?.addEventListener('click', () => { const st = { ...(a.overrides.style ?? {}) }; delete st.moldType; elCommit(a, { style: st }, '유형 자동'); renderInspector(); });
 }
 function folderSection(g, st, idx) {
   // 12-04 사용자 「폴더 없음은 왜 이동·삭제 안 돼?」: 「폴더 없음」은 진짜 폴더가 아니라 폴더에 안 넣은 캠페인 자리 — 피그마처럼 머리 없이 폴더들 아래에 바로 나열(끌어 놓으면 폴더에서 빼기)
@@ -1383,7 +1392,7 @@ function openBlankWork() {
   SEL.setOn(false);
   state.intake = null;
   state.campaign = {
-    id: uniqueCampaignId('blank'), context: createContext({}, 'recruit'),
+    id: uniqueCampaignId('새-캠페인'), context: { ...createContext({}, 'recruit'), userName: '새 캠페인' },   // 이름 없는 캠페인 — 사이드바·탭 모두 「새 캠페인」(탭 더블클릭으로 고침)
     style: normalizeStyle({ keyVisual: null, logo: null, mode: 'light', background: { mode: 'auto' }, colors: ['#0A3D91', '#11095F', '#B56705'], fonts: { heading: DEFAULT_FONT, body: DEFAULT_FONT }, mood: [] }),
     channels: [], signage: {}, kind: 'recruit', track: 'online', media: [], adSpecIds: [], roster: [], artifacts: [], log: [], excluded: optionalSpecIds([]), blank: true,
   };
@@ -3527,7 +3536,9 @@ function commitBrief(c, f, v, note = () => {}) {
 }
 // 지금 찍히는 문구(칸에 보여 줄 자동값) — 고른 소재, 없으면 그 요소가 있는 첫 매체 소재의 실제 렌더 글자(줄바꿈 그대로)
 function liveText(c, role) {
-  const list = c.artifacts.filter(x => x.channel === 'ad' && !Object.keys(x.overrides?.core ?? {}).length);   // 캔버스에서 따로 고친 소재는 빼고
+  const ads = c.artifacts.filter(x => x.channel === 'ad'), clean = ads.filter(x => !Object.keys(x.overrides?.core ?? {}).length);
+  // 캔버스에서 따로 고친 소재는 빼고 — 12-28 재검수: 에이전트 「모두 바꿔」(swap)처럼 절반 넘게 고쳤으면 모든 소재로 센다(예전엔 안 고친 몇 장의 날짜가 「서브」 칸에 떴다)
+  const list = clean.length >= (ads.length - clean.length) * 2 ? clean : ads;   // 따로 고친 소재가 1/3 을 넘으면 모든 소재로
   const cnt = new Map();
   for (const a of list) {
     try { const d = frames.get(a.key ?? a.specId)?.iframe?.contentDocument; const el = d?.querySelector(`[data-field="${role}"]:not([data-sample])`); const t = el ? el.innerText.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim() : ''; if (t) cnt.set(t, (cnt.get(t) ?? 0) + 1); } catch {}

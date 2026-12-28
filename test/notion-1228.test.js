@@ -39,3 +39,11 @@ test('SVG 아닌 파일·깨진 SVG 는 불러오기 전에 이유와 함께 막
   assert.match(svgFileProblem('a.svg', '', '<svg width="10" height="10"><rect'), /끊긴/);
   assert.equal(svgFileProblem('a.svg', '', '<svg width="10" height="10"></svg>\n'), null);
 });
+
+test('글자 바꾸기: 뒤에 같은 낱말이 이미 있으면 겹치지 않게', async () => {
+  const { swapText } = await import('../core/agentchat.js');
+  assert.equal(swapText('2026년 상반기', '2026년', '2027년도 상반기'), '2027년도 상반기');
+  assert.equal(swapText('2026년\n상반기 신입', '2026년', '2027년도 상반기'), '2027년도 상반기 신입');
+  assert.equal(swapText('2026년 신입 공채', '2026년', '2027년도 상반기'), '2027년도 상반기 신입 공채');
+  assert.equal(swapText('접수 2026년', '2026년', '2027년'), '접수 2027년');
+});

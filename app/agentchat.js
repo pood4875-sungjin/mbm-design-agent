@@ -6,7 +6,7 @@
 //     · 「"…"로 바꿔」 = 글자 내용(캔버스 글자 고치기와 같은 길) · 「빼 줘」 = 요소 빼기
 //   한 번 고칠 때마다 대화에 무엇을 했는지 한 줄 + 「되돌리기」(마지막 답에만). 대화는 캠페인마다 이 브라우저에 남는다(localStorage mbm-agent-chat:<캠페인 id>, 최근 60개).
 //   API 키는 쓰지 않는다 — AI 단계는 로컬 서버의 Claude 계정(claude -p)만.
-import { readAgentInstr, pickElement, agentSuggestions, josa, agentPlanBody } from '../core/agentchat.js';
+import { readAgentInstr, pickElement, agentSuggestions, josa, agentPlanBody, swapText } from '../core/agentchat.js';
 import { elementName, parseElementId } from '../core/elementedit.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -181,7 +181,7 @@ export function createAgentChat(deps) {
       for (const a of arts) for (const e of deps.elements(a)) {
         if (!e.text || !e.text.includes(from) || String(e.id).includes(':') || /~\d/.test(String(e.id))) continue;   // 조각·줄은 건너뛴다(부모 요소에서 바꾼다)
         if (st.role && String(e.id).split('#')[0] !== st.role) continue;
-        if (deps.replaceText(a, e.id, e.text.split(from).join(to))) { n++; arts1.add(a); touched.push({ key: deps.keyOf(a), id: e.id }); }
+        if (deps.replaceText(a, e.id, swapText(e.text, from, to))) { n++; arts1.add(a); touched.push({ key: deps.keyOf(a), id: e.id }); }
       }
       if (n) return { done: true, steps: n, touched, line: `「${from}」${josa(from, '을를').slice(from.length)} 「${to}」${/[가-힣]$/.test(to) ? josa(to, '으로로').slice(to.length) : '(으)로'} 바꿨어요 — 소재 ${arts1.size}개 · 글자 ${n}곳.` };
     }
